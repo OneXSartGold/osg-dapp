@@ -5638,7 +5638,9 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
         var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
         var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
-        var shown = pass.steps.filter(function (st) { return pass.qualified ? st.qualified : (!st.hidden || st.failed); });
+        var anyOpen = pass.steps.some(function (st) { return !st.hidden && !st.closed; });
+        // Closed steps drop off the card while another step is still open or upcoming.
+        var shown = pass.steps.filter(function (st) { return pass.qualified ? st.qualified : ((!st.hidden && !(st.closed && anyOpen)) || st.failed); });
         var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
         var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
         return (
