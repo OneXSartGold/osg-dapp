@@ -1434,7 +1434,9 @@ async function eventPassCheck(runner, who) {
       steps.find(function (x) { return x.started && !x.closed; }) ||
       steps.find(function (x) { return !x.started; }) ||
       steps[steps.length - 1];
-    return Object.assign({}, best, { steps: steps, title: cfg.title || "Event pass", note: cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
+    // "next" switches the title and note at a set moment (e.g. a new pass month).
+    const nx = cfg.next && cfg.next.from && now >= Math.floor(Date.parse(cfg.next.from) / 1000) ? cfg.next : null;
+    return Object.assign({}, best, { steps: steps, title: (nx && nx.title) || cfg.title || "Event pass", nextTitle: !nx && cfg.next ? cfg.next.title || "" : "", note: (nx && nx.note) || cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
   } catch (err) {
     return { error: true };
   }
@@ -5638,7 +5640,18 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
         var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
         var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
-        var shown = pass.steps.filter(function (st) { return pass.qualified ? st.qualified : (!st.hidden || st.failed); });
+        var liveNow = pass.steps.some(function (st) { return !st.hidden && st.started && !st.closed; });
+        var anyOpen = pass.steps.some(function (st) { return !st.hidden && !st.closed; });
+        // While a step is live, only live steps show (upcoming ones wait for their
+        // start). Closed steps drop off while another step is open or upcoming.
+        var shown = pass.steps.filter(function (st) {
+          if (pass.qualified) return st.qualified;
+          if (st.failed) return true;
+          if (st.hidden) return false;
+          if (st.closed && anyOpen) return false;
+          if (!st.started && liveNow) return false;
+          return true;
+        });
         var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
         var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
         return (
@@ -5712,6 +5725,32 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 </div>
               );
             })}
+            {!pass.qualified && liveNow && (function () {
+              // Preview of the next pass while the current one is still running.
+              var up = pass.steps.filter(function (st) { return !st.hidden && !st.started && !st.closed; });
+              if (!up.length) return null;
+              var from = up.reduce(function (m, st) { return Math.min(m, st.startsAt); }, Infinity);
+              return (
+                <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,#FFF6E0,#FFFBF0)", border: "1.5px dashed #E9B949" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontWeight: 800, fontSize: 14.5, color: PF.ink }}>{"Coming next: " + (pass.nextTitle || "next pass")}</div>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "#E9B949", color: "#3A2600", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
+                  </div>
+                  {up.map(function (st) {
+                    var isCount = st.kind === "directs";
+                    var want = Number(f18(st.need));
+                    var lab = st.label || (isCount ? "Directs with a pass" : "Directs' new LP");
+                    return (
+                      <div key={st.batch} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 13, color: "#5A4A20", fontWeight: 600 }}>
+                        <span>{lab + " · " + day(st.startsAt) + " – " + day(st.endsAt - 1)}</span>
+                        <b style={{ color: PF.ink, whiteSpace: "nowrap" }}>{isCount ? String(want) + " directs" : fmt(want, 0) + " OSG"}</b>
+                      </div>
+                    );
+                  })}
+                  <div style={{ fontSize: 11.5, color: "#7A6630", marginTop: 8 }}>Any one is enough. Passes already earned keep counting.</div>
+                </div>
+              );
+            })()}
             {pass.qualified && (
               <div style={{ marginTop: 12, textAlign: "center", padding: 16, borderRadius: 16, background: "linear-gradient(135deg," + PF.green + ",#0E7A36)", color: "#fff" }}>
                 <div style={{ fontWeight: 800, fontSize: 20 }}>🎉 Your pass is ready</div>

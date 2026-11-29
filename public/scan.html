@@ -331,7 +331,7 @@ document.getElementById("clearBtn").onclick = function () {
 };
 
 refreshCounts();
-getCfg().then(function (c) { if (c && c.title) document.getElementById("evTitle").textContent = "ENTRY SCANNER · " + c.title.toUpperCase(); });
+getCfg().then(function (c) { if (!c) return; var nx = c.next && c.next.from && Date.now() >= Date.parse(c.next.from) ? c.next : null; var tt = (nx && nx.title) || c.title; if (tt) document.getElementById("evTitle").textContent = "ENTRY SCANNER · " + tt.toUpperCase(); });
 </script>
 </body>
 </html>
