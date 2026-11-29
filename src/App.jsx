@@ -1434,7 +1434,9 @@ async function eventPassCheck(runner, who) {
       steps.find(function (x) { return x.started && !x.closed; }) ||
       steps.find(function (x) { return !x.started; }) ||
       steps[steps.length - 1];
-    return Object.assign({}, best, { steps: steps, title: cfg.title || "Event pass", note: cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
+    // "next" switches the title and note at a set moment (e.g. a new pass month).
+    const nx = cfg.next && cfg.next.from && now >= Math.floor(Date.parse(cfg.next.from) / 1000) ? cfg.next : null;
+    return Object.assign({}, best, { steps: steps, title: (nx && nx.title) || cfg.title || "Event pass", note: (nx && nx.note) || cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
   } catch (err) {
     return { error: true };
   }
@@ -5638,9 +5640,18 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
         var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
         var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
+        var liveNow = pass.steps.some(function (st) { return !st.hidden && st.started && !st.closed; });
         var anyOpen = pass.steps.some(function (st) { return !st.hidden && !st.closed; });
-        // Closed steps drop off the card while another step is still open or upcoming.
-        var shown = pass.steps.filter(function (st) { return pass.qualified ? st.qualified : ((!st.hidden && !(st.closed && anyOpen)) || st.failed); });
+        // While a step is live, only live steps show (upcoming ones wait for their
+        // start). Closed steps drop off while another step is open or upcoming.
+        var shown = pass.steps.filter(function (st) {
+          if (pass.qualified) return st.qualified;
+          if (st.failed) return true;
+          if (st.hidden) return false;
+          if (st.closed && anyOpen) return false;
+          if (!st.started && liveNow) return false;
+          return true;
+        });
         var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
         var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
         return (

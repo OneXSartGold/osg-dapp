@@ -1,6 +1,12 @@
 {
-  "title": "Thailand Trip Pass",
-  "note": "December: counts the full value of the new LP your direct members lock (OSG + POL side, measured in OSG) in 180 / 365 / 540-day locks. Open positions only. Term stake does not count.",
+  "title": "Foreign Training Entry Pass",
+  "note": "Counts only the OSG your direct members put into new LP (180 / 365 / 540-day locks), not the paired POL. Open positions only. Term stake does not count.",
+  "next": {
+    "from": "2026-12-01T00:00:00+05:30",
+    "title": "Thailand Trip Pass",
+    "note": "December: counts the full value of the new LP your direct members lock (OSG + POL side, measured in OSG) in 180 / 365 / 540-day locks. Open positions only. Term stake does not count."
+  },
+  "revoked": [],
   "batches": [
     {
       "id": "d1",
@@ -163,6 +169,5 @@
       "end": "2026-10-21T00:00:00+05:30",
       "minDirects": 3
     }
-  ],
-  "revoked": []
+  ]
 }
