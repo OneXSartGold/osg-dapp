@@ -2,7 +2,7 @@
   "title": "Foreign Training Entry Pass",
   "note": "Counts only the OSG your direct members put into new LP (180 / 365 / 540-day locks), not the paired POL. Open positions only. Term stake does not count.",
   "next": {
-    "from": "2026-12-01T00:00:00+05:30",
+    "from": "2026-12-04T00:00:00+05:30",
     "title": "Thailand Trip Pass",
     "note": "December: counts the full value of the new LP your direct members lock (OSG + POL side, measured in OSG) in 180 / 365 / 540-day locks. Open positions only. Term stake does not count."
   },
@@ -17,7 +17,7 @@
       ],
       "lpFull": true,
       "label": "Directs' new LP · total value",
-      "start": "2026-12-01T00:00:00+05:30",
+      "start": "2026-12-05T00:00:00+05:30",
       "end": "2027-01-01T00:00:00+05:30",
       "minNew": 6000
     },
@@ -35,7 +35,7 @@
         "t30"
       ],
       "label": "3 directs who hold a pass",
-      "start": "2026-12-01T00:00:00+05:30",
+      "start": "2026-12-05T00:00:00+05:30",
       "end": "2027-01-01T00:00:00+05:30",
       "minDirects": 3
     },
@@ -60,7 +60,7 @@
       ],
       "label": "Directs' new LP",
       "start": "2026-11-11T00:00:00+05:30",
-      "end": "2026-12-01T00:00:00+05:30",
+      "end": "2026-12-04T00:00:00+05:30",
       "minNew": 2500
     },
     {
@@ -76,7 +76,7 @@
         "t30"
       ],
       "start": "2026-11-01T00:00:00+05:30",
-      "end": "2026-12-01T00:00:00+05:30",
+      "end": "2026-12-04T00:00:00+05:30",
       "minDirects": 3,
       "label": "3 directs who hold a pass"
     },
