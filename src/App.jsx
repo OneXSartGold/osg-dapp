@@ -1436,7 +1436,7 @@ async function eventPassCheck(runner, who) {
       steps[steps.length - 1];
     // "next" switches the title and note at a set moment (e.g. a new pass month).
     const nx = cfg.next && cfg.next.from && now >= Math.floor(Date.parse(cfg.next.from) / 1000) ? cfg.next : null;
-    return Object.assign({}, best, { steps: steps, title: (nx && nx.title) || cfg.title || "Event pass", nextTitle: !nx && cfg.next ? cfg.next.title || "" : "", note: (nx && nx.note) || cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
+    return Object.assign({}, best, { steps: steps, title: (nx && nx.title) || cfg.title || "Event pass", nextTitle: !nx && cfg.next ? cfg.next.title || "" : "", image: (nx && nx.image) || cfg.image || "", nextImage: !nx && cfg.next ? cfg.next.image || "" : "", note: (nx && nx.note) || cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
   } catch (err) {
     return { error: true };
   }
@@ -5674,6 +5674,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
             </div>
           </div>
           <div style={{ padding: "6px 14px 14px" }}>
+            {pass.image && <img src={pass.image} alt={pass.title} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
             {shown.map(function (st, i) {
               var isCount = st.kind === "directs";
               var have = Number(f18(st.total));
@@ -5732,6 +5733,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
               var from = up.reduce(function (m, st) { return Math.min(m, st.startsAt); }, Infinity);
               return (
                 <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,#FFF6E0,#FFFBF0)", border: "1.5px dashed #E9B949" }}>
+                  {pass.nextImage && <img src={pass.nextImage} alt={pass.nextTitle} style={{ display: "block", width: "100%", height: "auto", marginBottom: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <div style={{ fontWeight: 800, fontSize: 14.5, color: PF.ink }}>{"Coming next: " + (pass.nextTitle || "next pass")}</div>
                     <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "#E9B949", color: "#3A2600", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
