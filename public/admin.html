@@ -7,75 +7,110 @@
 <title>OSG Admin</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js" integrity="sha384-gpR0Q6Hx/O+uevlbpbANbS0LWjbejPV1sqD/8w422l/fW8whGY0EPmKw3uG7ACYP" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
+  @font-face { font-family: Inter; font-weight: 500; font-display: swap; src: url(/fonts/inter-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(/fonts/inter-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url(/fonts/inter-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 800; font-display: swap; src: url(/fonts/inter-latin-800-normal.woff2) format("woff2"); }
+  :root { --ink: #0B1B3F; --mut: #5B6B8C; --line: #DCE6FA; --line2: #C5D5F5; --blue: #1D4ED8; --navy: #0B2A6B; --sky: #E8F0FF; --soft: #F6F9FF; --red: #D11F27; --yel: #F5B700; --amber: #9A5B00; --grn: #12813C; }
   * { box-sizing: border-box; }
   html, body { overflow-x: hidden; overflow-x: clip; }
-  body { margin: 0; background: #08080B; color: #F4F4F5; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #F3F7FF; color: var(--ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 500; font-size: 14px; line-height: 1.4; }
   .wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 40px; }
-  h1 { font-size: 16px; margin: 0; color: #F7D27A; letter-spacing: .06em; }
-  h2 { font-size: 13px; margin: 0 0 4px; color: #9A9AA8; letter-spacing: .08em; text-transform: uppercase; }
-  .help { font-size: 12.5px; color: #9A9AA8; margin: 0 0 10px; line-height: 1.45; }
-  .card { background: #15151E; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 14px; margin-bottom: 12px; min-width: 0; }
+  h1 { font-size: 16px; font-weight: 800; margin: 0; color: #fff; letter-spacing: .04em; }
+  h2 { font-size: 16px; font-weight: 800; margin: 0 0 3px; color: var(--ink); line-height: 1.25; }
+  h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; color: var(--navy); }
+  .help { font-size: 13px; color: var(--mut); margin: 0 0 10px; line-height: 1.45; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; min-width: 0; box-shadow: 0 6px 18px rgba(11,42,107,.06); scroll-margin-top: 150px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-  .stat { background: #1B1B26; border-radius: 10px; padding: 10px; min-width: 0; }
-  .stat .k { font-size: 11px; color: #9A9AA8; }
-  .stat .v { font-size: 17px; font-weight: 600; margin-top: 3px; overflow-wrap: anywhere; }
-  .stat .why { font-size: 11.5px; margin-top: 4px; color: #F2675C; overflow-wrap: anywhere; }
-  .good { color: #46D08A; } .bad { color: #F2675C; } .warn { color: #F7D27A; }
-  button { min-height: 44px; padding: 11px 14px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
-  button:focus-visible { outline: 2px solid #F7D27A; outline-offset: 2px; }
-  .gold { background: #E9B949; color: #1b1406; }
-  .ghost { background: #1B1B26; color: #F4F4F5; border: 1px solid rgba(255,255,255,.12); }
-  input { width: 100%; min-width: 0; padding: 10px; background: #0E0E14; color: #F4F4F5; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; font-size: 13px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.06); }
-  th { color: #9A9AA8; font-weight: 500; }
+  .stat { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-width: 0; }
+  .stat .k { font-size: 12px; font-weight: 600; color: var(--mut); }
+  .stat .v { font-size: 17px; font-weight: 800; margin-top: 2px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .stat .why { font-size: 12px; margin-top: 4px; color: var(--red); overflow-wrap: anywhere; }
+  .good { color: var(--grn); } .bad { color: var(--red); } .warn { color: var(--amber); }
+  button { min-height: 46px; padding: 11px 14px; border: none; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .gold { background: var(--blue); color: #fff; box-shadow: 0 6px 14px rgba(29,78,216,.25); }
+  .ghost { background: #fff; color: var(--navy); border: 1.5px solid var(--line2); }
+  button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  input, select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1.5px solid var(--line2); border-radius: 12px; }
+  input { width: 100%; min-width: 0; padding: 12px; font-size: 14px; font-weight: 600; }
+  input::placeholder, textarea::placeholder { color: #93A1BF; font-weight: 500; }
+  select { min-height: 46px; padding: 9px; font-size: 13.5px; max-width: 100%; }
+  textarea { width: 100%; min-width: 0; min-height: 90px; padding: 10px; font-size: 13px; font-family: ui-monospace, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--mut); font-weight: 600; font-size: 12px; }
+  th.num, td.num { text-align: right; }
+  tr.total td { font-weight: 800; border-top: 2px solid var(--line2); }
+  td input { padding: 7px; font-size: 13px; }
   .mono { font-family: ui-monospace, monospace; }
-  .muted { color: #9A9AA8; font-size: 12.5px; }
+  .muted { color: var(--mut); font-size: 13px; }
+  .muted.good { color: var(--grn); } .muted.bad { color: var(--red); } .muted.warn { color: var(--amber); }
+  .muted a, .txl { color: var(--blue); font-weight: 700; }
   .scroll { overflow-x: auto; max-width: 100%; }
   #app { display: none; }
-  select { min-height: 44px; padding: 9px; background: #0E0E14; color: #F4F4F5; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; font-size: 13px; max-width: 100%; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
   .bar > input { flex: 1 1 180px; }
-  th.num, td.num { text-align: right; }
-  .top { position: sticky; top: 0; z-index: 20; background: rgba(8,8,11,.94); border-bottom: 1px solid rgba(233,185,73,.18); backdrop-filter: blur(6px); }
+  .top { position: sticky; top: 0; z-index: 20; background: linear-gradient(120deg, #0B2A6B, #1D4ED8); border-bottom: 3px solid var(--yel); color: #fff; }
   .top .in { max-width: 760px; margin: 0 auto; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .top .sp { flex: 1; }
-  .badge { font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
-  .badge.owner { color: #1b1406; background: #E9B949; }
-  .badge.sub { color: #07210f; background: #46D08A; }
-  .badge.viewer { color: #CFE0FF; background: rgba(90,150,255,.18); border: 1px solid rgba(90,150,255,.5); }
-  .top .who { font-size: 12px; color: #9A9AA8; }
-  .top .upd { font-size: 11.5px; color: #9A9AA8; }
-  .top button { min-height: 40px; padding: 8px 12px; font-size: 13px; }
+  .badge { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; }
+  .badge.owner { color: #3A2A00; background: var(--yel); }
+  .badge.sub { color: #07210f; background: #7BE3A4; }
+  .badge.viewer { color: #fff; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); }
+  .top .who { font-size: 12px; color: #C9DAFF; }
+  .top .upd { font-size: 11.5px; color: #C9DAFF; }
+  .top button { min-height: 40px; padding: 8px 12px; font-size: 13px; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: none; }
   .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
-  .tabs button { flex: 1 1 auto; min-height: 44px; padding: 10px 12px; font-size: 13px; background: #15151E; color: #C9C9D2; border: 1px solid rgba(255,255,255,.1); }
-  .tabs button[aria-selected="true"] { background: rgba(233,185,73,.14); color: #F7D27A; border-color: rgba(233,185,73,.55); }
+  .tabs button { flex: 1 1 auto; min-height: 42px; padding: 9px 14px; font-size: 13px; border-radius: 999px; background: var(--sky); color: var(--mut); border: 0; }
+  .tabs button[aria-selected="true"] { background: var(--blue); color: #fff; }
   .panel[hidden] { display: none; }
-  .goldnote { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(233,185,73,.35); background: rgba(233,185,73,.06); color: #F7D27A; font-size: 12.5px; line-height: 1.45; }
-  .redline { margin-top: 8px; color: #F2675C; font-size: 12.5px; }
-  tr.total td { font-weight: 700; border-top: 1px solid rgba(255,255,255,.18); }
-  h3 { font-size: 13px; margin: 14px 0 6px; color: #C9C9D2; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  textarea { width: 100%; min-width: 0; min-height: 90px; padding: 10px; background: #0E0E14; color: #F4F4F5; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; font-size: 13px; font-family: ui-monospace, monospace; }
-  td input { padding: 6px; font-size: 12.5px; }
-  .step { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
-  .step .t { flex: 1 1 220px; font-size: 13px; min-width: 0; }
-  .step .s { font-size: 12px; min-width: 70px; }
+  .goldnote { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #F5D45C; background: #FFF7DB; color: #6B4E00; font-size: 13px; font-weight: 600; line-height: 1.45; }
+  .redline { margin-top: 8px; color: var(--red); font-size: 13px; font-weight: 600; }
+  .step { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .step .t { flex: 1 1 220px; font-size: 13.5px; font-weight: 600; min-width: 0; }
+  .step .s { font-size: 12.5px; font-weight: 700; min-width: 70px; }
   .step button { min-height: 40px; padding: 8px 12px; font-size: 13px; }
-  label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  label.chk { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
   label.chk input { width: auto; }
   .fxcmp { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 6px; align-items: center; margin: 8px 0; }
-  .fxbox { border-radius: 12px; padding: 10px; font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
-  .fxbox small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; margin-bottom: 4px; }
-  .fxold { background: rgba(242,103,92,.08); border: 1px solid rgba(242,103,92,.4); } .fxold small { color: #F2675C; }
-  .fxnew { background: rgba(70,208,138,.08); border: 1px solid rgba(70,208,138,.45); } .fxnew small { color: #46D08A; }
-  .fxarr { text-align: center; color: #F7D27A; font-size: 18px; }
-  ul.fxchk { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; }
+  .fxbox { border-radius: 12px; padding: 10px; font-size: 13px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+  .fxbox small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; margin-bottom: 4px; }
+  .fxold { background: #FFECEC; border: 1px solid #F5A3A6; } .fxold small { color: var(--red); }
+  .fxnew { background: #E9F9EF; border: 1px solid #A7E3BC; } .fxnew small { color: var(--grn); }
+  .fxarr { text-align: center; color: var(--blue); font-size: 18px; font-weight: 800; }
+  ul.fxchk { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; font-weight: 600; line-height: 1.7; }
+  /* Home */
+  .hero { background: linear-gradient(135deg, #0B2A6B, #1D4ED8 70%, #3B82F6); color: #fff; border: 0; }
+  .hero .hk { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #BFD3FF; }
+  .hero .hv { font-size: 32px; font-weight: 800; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .hero .hv small { font-size: 14px; font-weight: 700; color: #C9DAFF; }
+  .hero .hs { font-size: 13px; color: #DCE8FF; margin-top: 6px; }
+  .al { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
+  .al b { flex: none; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .al.y { background: #FFF7DB; border: 1px solid #F5D45C; color: #6B4E00; } .al.y b { background: var(--yel); color: #3A2A00; }
+  .al.r { background: #FFECEC; border: 1px solid #F5A3A6; color: #9B1218; } .al.r b { background: var(--red); }
+  .al.g { background: #E9F9EF; border: 1px solid #A7E3BC; color: #0B6B30; } .al.g b { background: var(--grn); }
+  .prow { margin-top: 12px; }
+  .prow .ph { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 700; }
+  .prow .ph span { color: var(--mut); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pbar { height: 9px; border-radius: 9px; background: var(--sky); margin-top: 6px; overflow: hidden; }
+  .pbar i { display: block; height: 100%; border-radius: 9px; background: var(--blue); }
+  .pbar i.y { background: var(--yel); } .pbar i.r { background: var(--red); } .pbar i.g { background: var(--grn); }
+  .qa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .qa button { display: flex; align-items: center; gap: 9px; text-align: left; padding: 10px 12px; min-height: 54px; background: var(--sky); color: var(--navy); font-size: 13.5px; }
+  .qa button i { font-style: normal; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .qa button.red { background: #FFECEC; color: #9B1218; } .qa button.red i { background: var(--red); }
+  .ownerOnly { display: none !important; } body.isOwner .ownerOnly { display: flex !important; }
   /* Mobile: sticky tab row, floating scroll buttons, in-page confirm */
-  .tabs.stick { position: sticky; top: var(--topH, 56px); z-index: 15; background: #08080B; padding: 6px 0; margin-top: 0; }
+  .tabs.stick { position: sticky; top: var(--topH, 56px); z-index: 15; background: #F3F7FF; padding: 8px 0; margin-top: 0; }
   @media (max-width: 600px) {
     .wrap { padding: 10px 10px 110px; }
-    .top .in { padding: 6px 10px; gap: 6px; }
+    .top .in { padding: 8px 10px; gap: 6px; flex-wrap: nowrap; }
+    .top .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .top .sp { display: none; }
+    .top button { margin-left: auto; white-space: nowrap; flex: none; }
+    .top h1, .top .badge { flex: none; }
     .top .upd { display: none; }
     .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .tabs::-webkit-scrollbar { display: none; }
@@ -85,18 +120,18 @@
     .stat .v { font-size: 15.5px; }
     .bar > input { flex: 1 1 100%; }
     .bar > button { flex: 1 1 auto; }
-    table { font-size: 12px; }
+    table { font-size: 12.5px; }
     .card table { display: block; overflow-x: auto; white-space: nowrap; }
   }
   .fab { position: fixed; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; gap: 8px; }
-  .fab button { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; background: rgba(27,27,38,.92); color: #F7D27A; border: 1px solid rgba(233,185,73,.55); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .fab button { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; background: #fff; color: var(--blue); border: 1.5px solid var(--line2); box-shadow: 0 6px 16px rgba(11,42,107,.2); }
   .fab button[hidden] { display: none; }
-  .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(11,27,63,.55); display: flex; align-items: flex-end; justify-content: center; }
   .sheet[hidden] { display: none; }
-  .sheet .box { width: 100%; max-width: 560px; background: #15151E; border: 1px solid rgba(233,185,73,.4); border-radius: 18px 18px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
-  @media (min-width: 601px) { .sheet { align-items: center; } .sheet .box { border-radius: 18px; } }
-  .sheet .ttl { font-size: 15px; font-weight: 700; color: #F7D27A; margin-bottom: 8px; }
-  .sheet pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13.5px; line-height: 1.5; color: #E4E4EA; margin: 0 0 14px; }
+  .sheet .box { width: 100%; max-width: 560px; background: #fff; border-top: 4px solid var(--yel); border-radius: 20px 20px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
+  @media (min-width: 601px) { .sheet { align-items: center; } .sheet .box { border-radius: 20px; } }
+  .sheet .ttl { font-size: 18px; font-weight: 800; color: var(--ink); margin-bottom: 8px; }
+  .sheet pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 14px; line-height: 1.5; color: #33415F; margin: 0 0 14px; }
   .sheet .row { display: flex; gap: 10px; }
   .sheet .row button { flex: 1; min-height: 50px; font-size: 15px; }
 </style>
@@ -120,7 +155,7 @@
 
   <div id="app">
     <div class="tabs" role="tablist" aria-label="Admin sections">
-      <button role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview">Overview</button>
+      <button role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview">Home</button>
       <button role="tab" id="tab-mining" data-tab="mining" aria-controls="panel-mining">Mining</button>
       <button role="tab" id="tab-referral" data-tab="referral" aria-controls="panel-referral">Referral</button>
       <button role="tab" id="tab-treasury" data-tab="treasury" aria-controls="panel-treasury">Treasury</button>
@@ -132,9 +167,29 @@
     <div class="muted" id="canLine" style="display:none;margin:-4px 2px 12px"></div>
 
     <section class="panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+      <div class="card hero" id="homeHero">
+        <div class="hk">REWARDS BEING EARNED PER DAY</div>
+        <div class="hv" id="homeTotal">&hellip;</div>
+        <div class="hs">LP and staking rewards at today's stakes. Referral is paid when members claim.</div>
+      </div>
+      <div id="homeAlerts"></div>
       <div class="card">
-        <h2>Emission</h2>
-        <p class="help">Daily OSG released and how it is split.</p>
+        <h2>Daily budget used</h2>
+        <p class="help">How much of each programme's daily budget is being paid now.</p>
+        <div id="homeBars"><div class="muted">Loading&hellip;</div></div>
+      </div>
+      <div class="card">
+        <h2>Quick actions</h2>
+        <div class="qa">
+          <button type="button" data-go="mining:tiersCard" class="ownerOnly"><i>&#8593;</i>Raise LP limit</button>
+          <button type="button" data-go="members:fixCard" class="ownerOnly"><i>&#8644;</i>Fix a wallet's upline</button>
+          <button type="button" data-go="members:lookCard"><i>&#8981;</i>Check a wallet</button>
+          <button type="button" data-go="referral:swCard" class="ownerOnly red"><i>&#10074;&#10074;</i>Pause / resume referral</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Daily OSG release</h2>
+        <p class="help">How much OSG is released each day and how it is split.</p>
         <div class="grid" id="emi"></div>
       </div>
       <div class="card">
@@ -152,16 +207,16 @@
       </div>
       <div class="card" id="lpAllCard" style="display:none">
         <h2>LP counting (all locks)</h2>
-        <p class="help">Checks LP 12 months and LP 6 &amp; 18 months together and fixes whichever is off.</p>
+        <p class="help">Checks LP 365 days and LP 180 &amp; 540 days together and fixes whichever is off.</p>
         <div id="lpAllCtl"></div>
       </div>
       <div class="card">
-        <h2>LP 12 months (V81)</h2>
+        <h2>LP · 365 days</h2>
         <p class="help">The 365-day LP lock: how LP is counted and its daily rate.</p>
         <div class="grid" id="lpw"></div><div id="lpCtl" style="margin-top:10px"></div>
       </div>
-      <div class="card">
-        <h2>LP 6 &amp; 18 months (Tiers)</h2>
+      <div class="card" id="tiersCard">
+        <h2>LP · 180 &amp; 540 days</h2>
         <p class="help">The 180 and 540-day LP locks: rates, capacity and payout health.</p>
         <div class="grid" id="tiers"></div><div id="tiersCtl" style="margin-top:10px"></div>
       </div>
@@ -220,13 +275,13 @@
         </div>
       </div>
       <div class="card">
-        <h2>Deferred walks</h2>
-        <p class="help">A claim that ran short of gas stores the rest of its commission walk. Anyone may finish it. Settings cannot change while one is open.</p>
+        <h2>Unfinished commission payouts</h2>
+        <p class="help">If a claim runs short of gas, the rest of its commission waits here. Press "Finish all" to complete it. Settings cannot be changed while one is waiting.</p>
         <div class="grid" id="hDeferred"></div>
-        <div class="bar"><button class="ghost" id="findWalks">Find open walks</button><button class="gold" id="finishAllWalks">Finish all</button><span class="muted" id="walkMsg"></span></div>
+        <div class="bar"><button class="ghost" id="findWalks">Find unfinished</button><button class="gold" id="finishAllWalks">Finish all</button><span class="muted" id="walkMsg"></span></div>
         <div id="walkList"></div>
       </div>
-      <div class="card">
+      <div class="card" id="swCard">
         <h2>Switches</h2>
         <p class="help">Pause or resume the whole contract, one part (Levels, Rank, Spot, Task), or the spot bonus. Owner only.</p>
         <div id="switches"></div>
@@ -254,7 +309,7 @@
         <h3>Stake thresholds (the 100 OSG rules)</h3>
         <p class="help">"A direct counts from" = a direct's own Term/LP stake needed to count. "Upline earns from" = the upline's own stake needed to earn commission.</p>
         <div class="grid" id="thrForm"></div>
-        <div class="bar"><button class="ghost" id="setReload">Reload from chain</button><button class="gold" id="setSend">Check and send</button></div>
+        <div class="bar"><button class="ghost" id="setReload">Reload from chain</button><button class="gold" id="setSend">Test and send</button></div>
         <div class="muted" id="setMsg"></div>
         <div id="setDiff"></div>
       </div>
@@ -269,7 +324,7 @@
     </section>
 
     <section class="panel" role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden>
-      <div class="card">
+      <div class="card" id="lookCard">
         <h2>Wallet lookup</h2>
         <p class="help">Check any wallet: stake, directs, levels, owed and rank.</p>
         <div class="bar"><input id="lookAddr" placeholder="0x..."><button class="gold" id="lookBtn">Check</button><button class="ghost" id="lkSync">Sync this wallet</button></div>
@@ -319,7 +374,7 @@
         <h2>Move many wallets at once</h2>
         <p class="help">Owner only. One wallet per line (up to 300). Only the bond moves: balances, ranks and anything owed stay with each wallet. Every move is a public event (ReferrerMoved).</p>
         <textarea id="mvList" placeholder="0x...&#10;0x..."></textarea>
-        <div class="bar"><input id="mvTo" placeholder="New referrer 0x..."><button class="ghost" id="mvPreview">Preview</button><button class="gold" id="mvSend">Check and send</button></div>
+        <div class="bar"><input id="mvTo" placeholder="New referrer 0x..."><button class="ghost" id="mvPreview">Preview</button><button class="gold" id="mvSend">Test and send</button></div>
         <div class="muted" id="mvMsg"></div>
         <div class="scroll" id="mvOut"></div>
       </div>
@@ -381,11 +436,11 @@ var A = {
   lp: "0x1F04F1441208ee8dDD3a124DEfc4a493d768d0fC",
   spot: "0x41F955dCF8E45e14406B7fbD846Ff2D56cE2bCe1",       // Spot v6
   pool: "0xDc4fE983ed301AD42F4E4C43951aa07A7a182855",  // RewardPool v2
-  tiers: "0x333a6c51Baa2d19Af036f45f32eaCF10234F17C8", // LP 6 & 18 months
+  tiers: "0x333a6c51Baa2d19Af036f45f32eaCF10234F17C8", // LP 180 & 540 days
   flexi: "0x048E814C02e85ec1438Ab8C1d2e9150A5289A886"  // old Flexi staking (1%)
 };
 // Contract names for display (governance, DAO targets, Spot sources).
-var NAMES = { "0xba05176748347944cc26900c821abfebebc57415": "OSG token", "0xa0b2dcb18cf0bdf61bcb9d33f538167df501becb": "RewardStorage", "0xdc4fe983ed301ad42f4e4c43951aa07a7a182855": "RewardPool v2", "0xf8acaa5617dff6db3d0cb44ca8de0e50a449bb83": "OSG-MAIN", "0x58383a8171014a8008d28e7cbb509e21412ec52a": "Referral v5 (retired)", "0xb452a678539f18ca6492a72db9a69d9b7a340b74": "Referral v6", "0x41f955dcf8e45e14406b7fbd846ff2d56ce2bce1": "Spot v6", "0x2dde97a3ebd315144af4b78925c6f51e9be58faf": "Referral v6 rules", "0xdb57af6fd1184a5b55ec99d0b601b5f5290c799e": "Referral v6 lens", "0x4669b2d38098ae28d0332f03d1630b334adddf50": "Treasury", "0x1f04f1441208ee8ddd3a124defc4a493d768d0fc": "LP Mining", "0xb3de3956df62a069c9ac428ec58120b3d9cd7ccc": "Term staking", "0x333a6c51baa2d19af036f45f32eacf10234f17c8": "LP 6 & 18 months", "0x048e814c02e85ec1438ab8c1d2e9150a5289a886": "Old Flexi staking", "0x7ee98ae2beaef2251a8bbb3810006495f62b7c92": "Spot v1 (retired)", "0x7cbfd31fc4ea31d5390f20adbffd0cbfb839912e": "Spot adapter (Term)", "0xdd065840f5bd458dc4e9deeaed7f1946812870a6": "Spot adapter (LP)", "0xe2e82a8acdd3af7fa74eacb3331231a769d80d4c": "DAO timelock" };
+var NAMES = { "0xba05176748347944cc26900c821abfebebc57415": "OSG token", "0xa0b2dcb18cf0bdf61bcb9d33f538167df501becb": "RewardStorage", "0xdc4fe983ed301ad42f4e4c43951aa07a7a182855": "RewardPool v2", "0xf8acaa5617dff6db3d0cb44ca8de0e50a449bb83": "OSG-MAIN", "0x58383a8171014a8008d28e7cbb509e21412ec52a": "Referral v5 (retired)", "0xb452a678539f18ca6492a72db9a69d9b7a340b74": "Referral v6", "0x41f955dcf8e45e14406b7fbd846ff2d56ce2bce1": "Spot v6", "0x2dde97a3ebd315144af4b78925c6f51e9be58faf": "Referral v6 rules", "0xdb57af6fd1184a5b55ec99d0b601b5f5290c799e": "Referral v6 lens", "0x4669b2d38098ae28d0332f03d1630b334adddf50": "Treasury", "0x1f04f1441208ee8ddd3a124defc4a493d768d0fc": "LP Mining", "0xb3de3956df62a069c9ac428ec58120b3d9cd7ccc": "Term staking", "0x333a6c51baa2d19af036f45f32eacf10234f17c8": "LP 180 & 540 days", "0x048e814c02e85ec1438ab8c1d2e9150a5289a886": "Old Flexi staking", "0x7ee98ae2beaef2251a8bbb3810006495f62b7c92": "Spot v1 (retired)", "0x7cbfd31fc4ea31d5390f20adbffd0cbfb839912e": "Spot adapter (Term)", "0xdd065840f5bd458dc4e9deeaed7f1946812870a6": "Spot adapter (LP)", "0xe2e82a8acdd3af7fa74eacb3331231a769d80d4c": "DAO timelock" };
 function nameOf(a) { return NAMES[String(a).toLowerCase()] || short(a); }
 // Our own paid route first (/api/rpc, key on the server), public nodes after it.
 var RPCS = [location.origin + "/api/rpc", "https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org", "https://1rpc.io/matic"];
@@ -454,7 +509,7 @@ async function loadProgramme() {
     var n = await r.usersLength();
     MIN_DIRECT = Number(E.formatUnits(s.minDirectStake, 18));
     fill("prog",
-      stat("Wired", s.wired ? "Yes" : "No", s.wired ? "good" : "bad", s.wired ? "" : "Not wired to the reward pool - no commission accrues.") +
+      stat("Connected to reward pool", s.wired ? "Yes" : "No", s.wired ? "good" : "bad", s.wired ? "" : "Not wired to the reward pool - no commission accrues.") +
       stat("Paused", s.paused ? "Yes" : "No", s.paused ? "bad" : "good", s.paused ? "Referral programme is paused." : "") +
       stat("Budget today", osg(s.referralBudgetToday) + " OSG") +
       stat("Min direct stake", osg(s.minDirectStake, 0) + " OSG") +
@@ -495,6 +550,12 @@ async function loadLpWeight() {
   try {
     var m = new E.Contract(A.lp, ["function lpToken() view returns (address)", "function lpWeight() view returns (uint256)", "function totalStakeValue() view returns (uint256)", "function maxRateBps() view returns (uint256)", "function effectiveRateBps() view returns (uint256)"], pv());
     var a = await Promise.all([m.lpToken(), m.lpWeight(), m.totalStakeValue(), m.maxRateBps(), m.effectiveRateBps()]);
+    var cp = await Promise.allSettled([new E.Contract(A.lp, ["function totalLp() view returns (uint256)"], pv()).totalLp(), new E.Contract(A.lp, ["function capacityLp() view returns (uint256)"], pv()).capacityLp()]);
+    var capHtml = "";
+    if (okR(cp[0]) && okR(cp[1]) && cp[1].value > 0n) {
+      var cu = Number((cp[0].value * 10000n) / cp[1].value) / 100, left = cp[1].value > cp[0].value ? cp[1].value - cp[0].value : 0n;
+      capHtml = stat("LP limit used", osg(cp[0].value, 0) + " / " + osg(cp[1].value, 0) + " LP (" + cu.toFixed(1) + "%)", cu > 90 ? "bad" : cu > 70 ? "warn" : "", cu > 90 ? "Almost full - raise the limit below." : "") + stat("Room left", osg(left, 0) + " LP", left === 0n ? "bad" : "");
+    } else capHtml = stat("LP limit used", "—", "bad", "Could not read the limit.");
     var p = new E.Contract(a[0], ["function getReserves() view returns (uint112, uint112, uint32)", "function token0() view returns (address)", "function token1() view returns (address)", "function totalSupply() view returns (uint256)"], pv());
     var b = await Promise.all([p.getReserves(), p.token0(), p.token1(), p.totalSupply()]);
     var osgRes;
@@ -518,7 +579,7 @@ async function loadLpWeight() {
       stat("Status", abs <= 1 ? "Correct" : diff > 0 ? "Counts too high - fix" : "Counts too low - fix", abs > 1 ? "warn" : "good") +
       stat("Can fix in one step", oneCall ? "Yes" : "No - needs two steps", oneCall ? "good" : "bad", oneCall ? "" : "Weight may change at most 2x per step.") +
       stat("Total counted in LP mining", osg(a[2], 0) + " OSG") +
-      stat("LP daily reward now", rateNow.toFixed(2) + "% (limit " + rateMax.toFixed(2) + "%)", a[4] < a[3] ? "warn" : "good"));
+      stat("LP daily reward now", rateNow.toFixed(2) + "% (limit " + rateMax.toFixed(2) + "%)", a[4] < a[3] ? "warn" : "good") + capHtml);
   } catch (e) { fail("lpw", e); }
 }
  // ===== Owner actions: every write is simulated first, then confirmed =====
@@ -556,7 +617,7 @@ async function ownerTx(o) {
     var tx = await f(...o.args);
     note(o.msg, "Sent " + tx.hash + " - waiting for confirmation...");
     var r = await tx.wait();
-    note(o.msg, (r.status === 1 ? "Done in block " + r.blockNumber + ": " : "Failed: ") + tx.hash, r.status === 1 ? "good" : "bad");
+    txNote(o.msg, r.status === 1 ? "Done in block " + r.blockNumber + "." : "Failed on chain.", tx.hash, r.status === 1 ? "good" : "bad");
     if (r.status === 1 && o.done) o.done(r);
     if (o.reload) o.reload();
     return r.status === 1;
@@ -595,7 +656,7 @@ function lpCounting(now, right) {
 function loadLpControls() {
   fill("lpCtl",
     '<div class="bar"><input id="lpRateIn" placeholder="New LP daily reward limit in % (0.10 to 2.00)" style="flex:1"><button class="gold" id="lpRateBtn">Change LP reward</button></div>' +
-    '<div class="bar"><button class="ghost" id="lpWBtn">Fix: make 100 OSG count as 200 (12 months)</button></div>' +
+    '<div class="bar"><button class="ghost" id="lpWBtn">Fix: make 100 OSG count as 200 (365 days)</button></div>' +
     '<div class="muted" id="lpMsg">Every change is tested first, then you approve it in the wallet.</div>');
   document.getElementById("lpRateBtn").onclick = async function () {
     var bps;
@@ -730,7 +791,7 @@ function osgIn(id) {
 var TERM_R = ["function maxRateBps() view returns (uint256)", "function miningShareBps() view returns (uint256)", "function maxShareBps() view returns (uint256)", "function minDeposit() view returns (uint256)", "function capacity() view returns (uint256)", "function paused() view returns (bool)"];
 var LP_R = ["function miningShareBps() view returns (uint256)", "function maxShareBps() view returns (uint256)", "function minDeposit() view returns (uint256)", "function capacityLp() view returns (uint256)", "function paused() view returns (bool)"];
 // ===== One shares guard for the three programmes on the Mining bucket =====
-var SHARE_PROGS = { term: "Term", lp: "LP 12 months", tiers: "LP 6 & 18 months" };
+var SHARE_PROGS = { term: "Term", lp: "LP 365 days", tiers: "LP 180 & 540 days" };
 async function sharesNow() {
   var keys = Object.keys(SHARE_PROGS);
   var r = await Promise.all(keys.map(function (k) { return new E.Contract(A[k], ["function miningShareBps() view returns (uint256)"], pv()).miningShareBps(); }));
@@ -820,7 +881,7 @@ function loadLpMoreControls() {
     var g = shareGuard(sh, "lp", bps);
     if (g.err) { note("lpMsg", g.err, "bad"); return; }
     ownerTx({ msg: "lpMsg", name: "Change LP share of mining budget", addr: A.lp, abi: "function setMiningShareBps(uint256 newBps)", fn: "setMiningShareBps", args: [bps],
-      what: "LP 12 months share: " + (Number(r[0]) / 100).toFixed(2) + "% -> " + (bps / 100).toFixed(2) + "%.\n" + g.text, reload: function () { re(); loadShares(); } });
+      what: "LP 365 days share: " + (Number(r[0]) / 100).toFixed(2) + "% -> " + (bps / 100).toFixed(2) + "%.\n" + g.text, reload: function () { re(); loadShares(); } });
   };
   document.getElementById("lpMinBtn").onclick = async function () {
     var v; try { v = osgIn("lpMinIn"); } catch (e) { note("lpMsg", errText(e), "bad"); return; }
@@ -914,7 +975,7 @@ function loadSubAdmins() {
       stat("Rate now", effR.toFixed(2) + "% / day (max " + maxR.toFixed(2) + "%)", a[1] < a[0] ? "warn" : "good") +
       stat("Earning stake", osg(a[4], 0) + " OSG") +
       stat("Principal held", osg(a[5], 0) + " OSG") +
-      stat("Capacity used", osg(a[5], 0) + " / " + osg(a[6], 0) + " (" + used.toFixed(1) + "%)", used > 90 ? "warn" : "") +
+      stat("Limit used", osg(a[5], 0) + " / " + osg(a[6], 0) + " (" + used.toFixed(1) + "%)", used > 90 ? "warn" : "") +
       stat("Daily budget", osg(budget) + " OSG") +
       stat("Needed at max rate", osg(needAtMax) + " OSG / day", needAtMax > budget ? "warn" : "good") +
       stat("Max rate fits up to", osg(fitsUpTo, 0) + " OSG earning stake") +
@@ -1268,7 +1329,7 @@ async function loadEmissionRead() {
 var SHARE_R = ["function miningShareBps() view returns (uint256)", "function maxShareBps() view returns (uint256)"];
 async function loadShares() { try { await loadSharesRead(); } catch (e) { fail("shares", e); } }
 async function loadSharesRead() {
-  var progs = [["Term", A.term], ["LP 12 months", A.lp], ["LP 6 & 18 months", A.tiers]];
+  var progs = [["Term", A.term], ["LP 365 days", A.lp], ["LP 180 & 540 days", A.tiers]];
   var calls = [];
   progs.forEach(function (x) { var c = new E.Contract(x[1], SHARE_R, pv()); calls.push(c.miningShareBps(), c.maxShareBps()); });
   var p = new E.Contract(A.pool, POOL_R, pv());
@@ -1320,9 +1381,9 @@ async function loadTiersRead() {
     rstat("540 d counted value", r[7], function (v) { return osg(v, 0) + " OSG"; });
   if (okR(r[8]) && okR(r[9])) {
     var used = r[9].value > 0n ? Number((r[8].value * 10000n) / r[9].value) / 100 : 0;
-    html += stat("Capacity used (both locks)", osg(r[8].value, 2) + " / " + osg(r[9].value, 0) + " LP (" + used.toFixed(1) + "%)", used > 90 ? "warn" : "");
-  } else html += stat("Capacity used (both locks)", "—", "bad", whyR(okR(r[8]) ? r[9] : r[8]));
-  html += rstat("Capacity left", r[10], function (v) { return osg(v, 2) + " LP"; }, function (v) { return v === 0n ? ["bad", "No room left for new LP."] : ""; }) +
+    html += stat("LP limit used (both locks)", osg(r[8].value, 2) + " / " + osg(r[9].value, 0) + " LP (" + used.toFixed(1) + "%)", used > 90 ? "warn" : "");
+  } else html += stat("LP limit used (both locks)", "—", "bad", whyR(okR(r[8]) ? r[9] : r[8]));
+  html += rstat("Room left", r[10], function (v) { return osg(v, 2) + " LP"; }, function (v) { return v === 0n ? ["bad", "No room left for new LP."] : ""; }) +
     rstat("Min deposit", r[11], function (v) { return osg(v, 4) + " LP"; }) +
     rstat("LP weight", r[12], function (v) { return "1 LP = " + osg(v, 2) + " OSG"; }) +
     rstat("Daily budget", r[13], function (v) { return osg(v) + " OSG"; }) +
@@ -1339,9 +1400,10 @@ async function loadTiersRead() {
   fill("tiers", html);
 }
 
+var FLEXI_R = ["function getPoolInfo() view returns (uint256 staked, uint256 totalUsersEver, uint256 currentActiveStakers, uint256 accRPS, uint256 dailyStakingEmission, uint256 rewardDistributed, uint256 referralAccrued, uint256 pendingReferralTotal, uint256 referralReserveAmt, uint256 teamBonusReserveAmt, uint256 teamBonusAmt, bool isPaused, bool emissionActive)"];
 async function loadFlexi() { try { await loadFlexiRead(); } catch (e) { fail("flexi", e); } }
 async function loadFlexiRead() {
-  var f = new E.Contract(A.flexi, ["function getPoolInfo() view returns (uint256 staked, uint256 totalUsersEver, uint256 currentActiveStakers, uint256 accRPS, uint256 dailyStakingEmission, uint256 rewardDistributed, uint256 referralAccrued, uint256 pendingReferralTotal, uint256 referralReserveAmt, uint256 teamBonusReserveAmt, uint256 teamBonusAmt, bool isPaused, bool emissionActive)"], pv());
+  var f = new E.Contract(A.flexi, FLEXI_R, pv());
   var r = await Promise.allSettled([f.getPoolInfo()]);
   if (!okR(r[0])) { fill("flexi", stat("Pool info", "—", "bad", whyR(r[0]))); return; }
   var i = r[0].value;
@@ -1422,14 +1484,14 @@ function loadLpAllControls() {
   document.getElementById("lpAllCard").style.display = "block";
   fill("lpAllCtl",
     '<div class="bar"><button class="gold" id="lpAllBtn">Fix LP counting for all locks</button></div>' +
-    '<div class="muted" id="lpAllMsg">Reads LP 12 months and LP 6 &amp; 18 months, then fixes only the ones that are off.</div>');
+    '<div class="muted" id="lpAllMsg">Reads LP 365 days and LP 180 &amp; 540 days, then fixes only the ones that are off.</div>');
   document.getElementById("lpAllBtn").onclick = async function () {
     var btn = this;
     btn.disabled = true;
     try {
       var list = [
-        { key: "lp", label: "LP 12 months (V81)", addr: A.lp, read: lpWeightNow, reload: function () { loadLpWeight(); } },
-        { key: "tiers", label: "LP 6 & 18 months (Tiers)", addr: A.tiers, read: tiersWeightNow, reload: function () { loadTiers(); } },
+        { key: "lp", label: "LP 365 days", addr: A.lp, read: lpWeightNow, reload: function () { loadLpWeight(); } },
+        { key: "tiers", label: "LP 180 & 540 days (Tiers)", addr: A.tiers, read: tiersWeightNow, reload: function () { loadTiers(); } },
       ];
       note("lpAllMsg", "Reading both LP contracts...");
       var fixed = [], correct = [], partial = false;
@@ -1461,7 +1523,7 @@ function loadLpAllControls() {
   };
 }
 
-// ===== Owner controls: LP 6 & 18 months (Tiers) =====
+// ===== Owner controls: LP 180 & 540 days (Tiers) =====
 // The Tiers source is not in this repo; signatures as given for v1.2.
 var TIERS_W = ["function rateBps(uint256) view returns (uint256)", "function pendingRatesEta() view returns (uint256)", "function pendingRateBps(uint256) view returns (uint256)",
   "function miningShareBps() view returns (uint256)", "function maxShareBps() view returns (uint256)", "function capacityLp() view returns (uint256)", "function minDeposit() view returns (uint256)",
@@ -1505,7 +1567,7 @@ function loadTiersControls() {
     '<div id="tiersMaxRow" style="display:none">' + field("tiersMaxIn", "New share cap in % (at most 70, not below the current share)", "tiersMaxBtn", "Raise the cap") + "</div>" +
     field("tiersCapIn", "Raise limit to (total LP, can only go up)", "tiersCapBtn", "Raise limit") +
     field("tiersMinIn", "Smallest deposit (LP)", "tiersMinBtn", "Change minimum") +
-    '<div class="bar"><button class="ghost" id="tiersWBtn">Fix: make 100 OSG count as 200 (6 &amp; 18 months)</button></div>' +
+    '<div class="bar"><button class="ghost" id="tiersWBtn">Fix: make 100 OSG count as 200 (180 &amp; 540 days)</button></div>' +
     '<div class="bar"><button class="ghost" id="tiersPauseBtn">Pause new deposits and claims</button><button class="ghost" id="tiersResumeBtn">Resume</button></div>' +
     '<div class="muted" id="tiersMsg">Every change is tested first, then you approve it in the wallet.</div>');
   var re = function () { loadTiers(); tiersPending(); };
@@ -1516,7 +1578,7 @@ function loadTiersControls() {
     var old;
     try { old = await Promise.all([tiersC().rateBps(0), tiersC().rateBps(1)]); } catch (e) { note("tiersMsg", "Could not read the rates, nothing sent: " + errText(e), "bad"); return; }
     if (BigInt(a) === old[0] && BigInt(b) === old[1]) { note("tiersMsg", "Those are already the rates.", "warn"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Propose new LP 6 & 18 months rates", addr: A.tiers, abi: "function proposeRates(uint256 rate180Bps, uint256 rate540Bps)", fn: "proposeRates", args: [a, b],
+    ownerTx({ msg: "tiersMsg", name: "Propose new LP 180 & 540 days rates", addr: A.tiers, abi: "function proposeRates(uint256 rate180Bps, uint256 rate540Bps)", fn: "proposeRates", args: [a, b],
       what: "180 days: " + bpsPct(old[0]) + " -> " + bpsPct(a) + " a day.\n540 days: " + bpsPct(old[1]) + " -> " + bpsPct(b) + " a day.\nMembers see the new rate after 48 hours. Before the first deposit it applies at once.", reload: re });
   };
   document.getElementById("tiersApplyBtn").onclick = async function () {
@@ -1524,14 +1586,14 @@ function loadTiersControls() {
     try { var t = tiersC(); eta = await t.pendingRatesEta(); r = await Promise.all([t.rateBps(0), t.rateBps(1), t.pendingRateBps(0), t.pendingRateBps(1)]); } catch (e) { note("tiersMsg", "Could not read the pending rates, nothing sent: " + errText(e), "bad"); return; }
     if (eta === 0n) { note("tiersMsg", "No rate change pending.", "warn"); return; }
     if (BigInt(Math.floor(Date.now() / 1000)) < eta) { note("tiersMsg", "Not yet. It can be applied from " + ist(eta) + ".", "warn"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Apply the new LP 6 & 18 months rates", addr: A.tiers, abi: "function applyRates()", fn: "applyRates", args: [],
+    ownerTx({ msg: "tiersMsg", name: "Apply the new LP 180 & 540 days rates", addr: A.tiers, abi: "function applyRates()", fn: "applyRates", args: [],
       what: "180 days: " + bpsPct(r[0]) + " -> " + bpsPct(r[2]) + " a day.\n540 days: " + bpsPct(r[1]) + " -> " + bpsPct(r[3]) + " a day.\nTakes effect at once.", reload: re });
   };
   document.getElementById("tiersCancelBtn").onclick = async function () {
     var eta;
     try { eta = await tiersC().pendingRatesEta(); } catch (e) { note("tiersMsg", "Could not read the pending rates, nothing sent: " + errText(e), "bad"); return; }
     if (eta === 0n) { note("tiersMsg", "No rate change pending. Nothing to cancel.", "warn"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Cancel the pending LP 6 & 18 months rates", addr: A.tiers, abi: "function cancelRates()", fn: "cancelRates", args: [],
+    ownerTx({ msg: "tiersMsg", name: "Cancel the pending LP 180 & 540 days rates", addr: A.tiers, abi: "function cancelRates()", fn: "cancelRates", args: [],
       what: "Drop the pending rate change. The current rates stay.", reload: re });
   };
   document.getElementById("tiersShareBtn").onclick = async function () {
@@ -1545,8 +1607,8 @@ function loadTiersControls() {
     }
     var g = shareGuard(sh, "tiers", bps);
     if (g.err) { note("tiersMsg", g.err, "bad"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Change LP 6 & 18 months share of mining budget", addr: A.tiers, abi: "function setMiningShareBps(uint256 newBps)", fn: "setMiningShareBps", args: [bps],
-      what: "LP 6 & 18 months share: " + bpsPct(r[0]) + " -> " + bpsPct(bps) + ".\n" + g.text, reload: function () { re(); loadShares(); } });
+    ownerTx({ msg: "tiersMsg", name: "Change LP 180 & 540 days share of mining budget", addr: A.tiers, abi: "function setMiningShareBps(uint256 newBps)", fn: "setMiningShareBps", args: [bps],
+      what: "LP 180 & 540 days share: " + bpsPct(r[0]) + " -> " + bpsPct(bps) + ".\n" + g.text, reload: function () { re(); loadShares(); } });
   };
   document.getElementById("tiersMaxBtn").onclick = async function () {
     var bps; try { bps = pctToBps(document.getElementById("tiersMaxIn").value, 0, 7000); } catch (e) { note("tiersMsg", errText(e), "bad"); return; }
@@ -1554,7 +1616,7 @@ function loadTiersControls() {
     try { r = await Promise.all([tiersC().miningShareBps(), tiersC().maxShareBps()]); } catch (e) { note("tiersMsg", "Could not read the cap, nothing sent: " + errText(e), "bad"); return; }
     if (BigInt(bps) < r[0]) { note("tiersMsg", "The cap cannot be below the current share of " + bpsPct(r[0]) + ". Nothing sent.", "bad"); return; }
     if (BigInt(bps) === r[1]) { note("tiersMsg", "That is already the cap.", "warn"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Change LP 6 & 18 months share cap", addr: A.tiers, abi: "function setMaxShareBps(uint256 newMax)", fn: "setMaxShareBps", args: [bps],
+    ownerTx({ msg: "tiersMsg", name: "Change LP 180 & 540 days share cap", addr: A.tiers, abi: "function setMaxShareBps(uint256 newMax)", fn: "setMaxShareBps", args: [bps],
       what: "Share cap: " + bpsPct(r[1]) + " -> " + bpsPct(bps) + ".\nThe share itself does not change.", reload: function () { re(); loadShares(); } });
   };
   document.getElementById("tiersCapBtn").onclick = async function () {
@@ -1562,7 +1624,7 @@ function loadTiersControls() {
     var old;
     try { old = await tiersC().capacityLp(); } catch (e) { note("tiersMsg", "Could not read the limit, nothing sent: " + errText(e), "bad"); return; }
     if (v <= old) { note("tiersMsg", "The limit can only go up. Now " + osg(old, 0) + " LP. Nothing sent.", "bad"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Raise LP 6 & 18 months limit", addr: A.tiers, abi: "function setCapacityLp(uint256 newCapacity)", fn: "setCapacityLp", args: [v],
+    ownerTx({ msg: "tiersMsg", name: "Raise LP 180 & 540 days limit", addr: A.tiers, abi: "function setCapacityLp(uint256 newCapacity)", fn: "setCapacityLp", args: [v],
       what: "LP limit (both locks): " + osg(old, 0) + " -> " + osg(v, 0) + " LP.\nThis can never be lowered again.", reload: re });
   };
   document.getElementById("tiersMinBtn").onclick = async function () {
@@ -1570,7 +1632,7 @@ function loadTiersControls() {
     var old;
     try { old = await tiersC().minDeposit(); } catch (e) { note("tiersMsg", "Could not read the minimum, nothing sent: " + errText(e), "bad"); return; }
     if (v === old) { note("tiersMsg", "That is already the minimum.", "warn"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Change smallest LP 6 & 18 months deposit", addr: A.tiers, abi: "function setMinDeposit(uint256 newMin)", fn: "setMinDeposit", args: [v],
+    ownerTx({ msg: "tiersMsg", name: "Change smallest LP 180 & 540 days deposit", addr: A.tiers, abi: "function setMinDeposit(uint256 newMin)", fn: "setMinDeposit", args: [v],
       what: "Smallest deposit: " + osg(old, 4) + " -> " + osg(v, 4) + " LP.", reload: re });
   };
   document.getElementById("tiersWBtn").onclick = async function () {
@@ -1579,7 +1641,7 @@ function loadTiersControls() {
     if (w.right === w.now) { note("tiersMsg", "Already correct: 100 OSG counts as 200.", "good"); return; }
     // The contract allows 1/2x to 2x per call.
     if (!(w.right <= w.now * 2n && w.right * 2n >= w.now)) { note("tiersMsg", "Too far off to fix in one step (more than 2x). Nothing sent.", "bad"); return; }
-    ownerTx({ msg: "tiersMsg", name: "Fix LP 6 & 18 months counting", addr: A.tiers, abi: "function setLpWeight(uint256 newWeight)", fn: "setLpWeight", args: [w.right],
+    ownerTx({ msg: "tiersMsg", name: "Fix LP 180 & 540 days counting", addr: A.tiers, abi: "function setLpWeight(uint256 newWeight)", fn: "setLpWeight", args: [w.right],
       what: "1 LP counts as: " + osg(w.now, 2) + " -> " + osg(w.right, 2) + " OSG.\n100 OSG added counts as: " + (Number((200n * 1000000000000000000n * w.now) / w.right) / 1e18).toFixed(1) + " OSG -> 200 OSG.\nOnly new deposits are affected; existing ones stay as they are.", reload: re });
   };
   function tiersPause(want) {
@@ -1587,8 +1649,8 @@ function loadTiersControls() {
       var p;
       try { p = await tiersC().paused(); } catch (e) { note("tiersMsg", "Could not read the pause state, nothing sent: " + errText(e), "bad"); return; }
       if (p === want) { note("tiersMsg", want ? "Already paused." : "Already running.", "warn"); return; }
-      ownerTx({ msg: "tiersMsg", name: want ? "Pause LP 6 & 18 months" : "Resume LP 6 & 18 months", addr: A.tiers, abi: "function " + (want ? "pause" : "unpause") + "()", fn: want ? "pause" : "unpause", args: [],
-        what: want ? "Stop new deposits and claims in LP 6 & 18 months until you resume." : "Resume deposits and claims in LP 6 & 18 months.\nThe contract refuses this if it is not wired, its share is 0 or the reward pool has stopped; the test step will show that reason.", reload: re });
+      ownerTx({ msg: "tiersMsg", name: want ? "Pause LP 180 & 540 days" : "Resume LP 180 & 540 days", addr: A.tiers, abi: "function " + (want ? "pause" : "unpause") + "()", fn: want ? "pause" : "unpause", args: [],
+        what: want ? "Stop new deposits and claims in LP 180 & 540 days until you resume." : "Resume deposits and claims in LP 180 & 540 days.\nThe contract refuses this if it is not wired, its share is 0 or the reward pool has stopped; the test step will show that reason.", reload: re });
     };
   }
   document.getElementById("tiersPauseBtn").onclick = tiersPause(true);
@@ -1815,7 +1877,7 @@ function loadTaskTools() {
   if (canMark()) {
     html += '<h2 style="margin-top:16px">Mark manual tasks</h2>' +
       '<div class="bar"><select id="markTask" aria-label="Manual task"><option value="">Reading...</option></select></div>' +
-      '<textarea id="markList" rows="5" aria-label="Wallets, one per line" placeholder="Wallets, one per line" style="width:100%;padding:10px;background:#0E0E14;color:#F4F4F5;border:1px solid rgba(255,255,255,.12);border-radius:10px;font-size:13px;font-family:ui-monospace,monospace"></textarea>' +
+      '<textarea id="markList" rows="5" aria-label="Wallets, one per line" placeholder="Wallets, one per line"></textarea>' +
       '<div class="bar"><button class="gold" id="markBtn">Mark done</button><button class="ghost" id="unmarkBtn">Undo</button></div>';
   }
   fill("taskTools", html);
@@ -1937,10 +1999,89 @@ function setRole(role, addr) {
     can.style.display = "";
   } else can.style.display = "none";
 }
+// ===== Home: rewards earned per day, warnings and shortcuts (read-only) =====
+function txNote(id, text, hash, cls) {
+  note(id, text + " ", cls);
+  var el = document.getElementById(id);
+  if (!el || !hash) return;
+  var a = document.createElement("a");
+  a.href = "https://polygonscan.com/tx/" + hash; a.target = "_blank"; a.rel = "noopener"; a.className = "txl";
+  a.textContent = "View on Polygonscan";
+  el.appendChild(a);
+}
+function goCard(spec) {
+  var p = String(spec).split(":");
+  showTab(p[0]);
+  var el = document.getElementById(p[1]);
+  if (el) setTimeout(function () { el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+}
+function homeRow(name, paid, budget, unit, forceCls) {
+  if (paid === null || budget === null) return '<div class="prow"><div class="ph">' + esc(name) + '<span class="bad">could not read</span></div><div class="pbar"><i style="width:0"></i></div></div>';
+  var pct = budget > 0n ? Number((paid * 1000n) / budget) / 10 : 0;
+  if (pct > 100) pct = 100;
+  var cls = forceCls || (pct >= 99.5 ? "y" : "");
+  return '<div class="prow"><div class="ph">' + esc(name) + "<span>" + osg(paid, 0) + " / " + osg(budget, 0) + (unit ? " " + unit : "") + '</span></div><div class="pbar"><i class="' + cls + '" style="width:' + pct.toFixed(1) + '%"></i></div></div>';
+}
+function homeAlert(kind, text) { return '<div class="al ' + kind + '"><b>' + (kind === "g" ? "&#10003;" : "!") + "</b><div>" + esc(text) + "</div></div>"; }
+async function loadHome() {
+  var U = "function ", V = " view returns (uint256)";
+  var p = new E.Contract(A.pool, POOL_R, pv());
+  var t = new E.Contract(A.term, [U + "totalStaked()" + V, U + "effectiveRateBps()" + V, U + "getTermStakingDailyBudget()" + V, U + "paused() view returns (bool)"], pv());
+  var l = new E.Contract(A.lp, [U + "totalStakeValue()" + V, U + "effectiveRateBps()" + V, U + "getLpMiningDailyBudget()" + V, U + "totalLp()" + V, U + "capacityLp()" + V, U + "paused() view returns (bool)"], pv());
+  var ti = new E.Contract(A.tiers, TIERS_R, pv());
+  var f = new E.Contract(A.flexi, FLEXI_R, pv());
+  var ref = new E.Contract(A.referral, [U + "paused() view returns (bool)"], pv());
+  var r = await Promise.allSettled([
+    p.getDailyBase(), p.getTodayStats(), p.getEmissionInfo(),
+    t.totalStaked(), t.effectiveRateBps(), t.getTermStakingDailyBudget(), t.paused(),
+    l.totalStakeValue(), l.effectiveRateBps(), l.getLpMiningDailyBudget(), l.totalLp(), l.capacityLp(), l.paused(),
+    ti.effectiveRateBps(0), ti.effectiveRateBps(1), tierValue(0), tierValue(1), ti.getDailyBudget(), ti.totalLp(), ti.capacityLp(), ti.paused(),
+    f.getPoolInfo(), ref.paused()]);
+  function v(i) { return okR(r[i]) ? r[i].value : null; }
+  function all() { for (var i = 0; i < arguments.length; i++) if (v(arguments[i]) === null) return false; return true; }
+  var termPaid = all(3, 4) ? (v(3) * v(4)) / 10000n : null;
+  var lpPaid = all(7, 8) ? (v(7) * v(8)) / 10000n : null;
+  var tiPaid = all(13, 14, 15, 16) ? (v(15) * v(13) + v(16) * v(14)) / 10000n : null;
+  var fx = v(21), fxBudget = fx ? fx.dailyStakingEmission : null, fxPaid = fx ? (fx.staked > 0n ? fx.dailyStakingEmission : 0n) : null;
+  var today = v(1);
+  var bars =
+    homeRow("LP · 180 & 540 days", tiPaid, v(17), "") +
+    homeRow("LP · 365 days", lpPaid, v(9), "") +
+    homeRow("Term staking", termPaid, v(5), "") +
+    homeRow("Old Flexi staking", fxPaid, fxBudget, "") +
+    homeRow("Referral (claimed today)", today ? today.referralUsedAmt : null, today ? today.referralUsedAmt + today.referralAvail : null, "", "g");
+  fill("homeBars", bars + '<p class="help" style="margin:12px 0 0">OSG per day. A full yellow bar means that budget is fully used, so its rate may be below the maximum. Referral shows what was claimed today against today\'s room (with carry-over).</p>');
+  var parts = [tiPaid, lpPaid, termPaid, fxPaid], sum = 0n, miss = false;
+  parts.forEach(function (x) { if (x === null) miss = true; else sum += x; });
+  document.getElementById("homeTotal").innerHTML = (miss ? "&ge; " : "") + osg(sum, 0) + " <small>of " + (v(0) === null ? "?" : osg(v(0), 0)) + " OSG daily release</small>";
+  var al = "";
+  function cap(name, used, limit) {
+    if (used === null || limit === null || limit === 0n) return;
+    var pct = Number((used * 1000n) / limit) / 10;
+    if (pct >= 90) al += homeAlert("r", name + ": limit is " + pct.toFixed(1) + "% used. Raise it now or new LP will be refused.");
+    else if (pct >= 70) al += homeAlert("y", name + ": limit is " + pct.toFixed(1) + "% used. Raise it before it fills up.");
+  }
+  cap("LP · 180 & 540 days", v(18), v(19));
+  cap("LP · 365 days", v(10), v(11));
+  if (v(20) === true) al += homeAlert("r", "LP · 180 & 540 days is paused.");
+  if (v(12) === true) al += homeAlert("r", "LP · 365 days is paused.");
+  if (v(6) === true) al += homeAlert("r", "Term staking is paused.");
+  if (v(22) === true) al += homeAlert("r", "Referral is paused.");
+  if (fx && fx.isPaused) al += homeAlert("y", "Old Flexi staking is paused.");
+  var em = v(2);
+  if (em && em.stopped) al += homeAlert("r", "Emission has stopped. Nothing is released.");
+  if (em && em.inEmergency) al += homeAlert("r", "RewardPool is in emergency mode.");
+  var failed = r.filter(function (x) { return !okR(x); }).length;
+  if (failed) al += homeAlert("y", failed + " reading(s) failed. Tap Refresh all to try again.");
+  if (!al) al = homeAlert("g", "All programmes are running. Nothing is paused and no limit is close to full.");
+  fill("homeAlerts", al);
+}
+Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (b) { b.onclick = function () { goCard(b.getAttribute("data-go")); }; });
+
 async function loadAll() {
   var btn = document.getElementById("refreshBtn");
   btn.disabled = true;
-  var jobs = [loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources];
+  var jobs = [loadHome, loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources];
   if (canTasksTab()) jobs.push(loadTasks, loadBonusSrc);
   await Promise.allSettled(jobs.map(function (f) { return f(); }));
   document.getElementById("lastUpd").textContent = "Last updated " + new Date().toTimeString().slice(0, 8);
@@ -1962,6 +2103,7 @@ document.getElementById("connectBtn").onclick = async function () {
     var role = accts[0] ? await roleOf(accts[0]) : { kind: "" };
     if (!role.kind) { msg.textContent = "This wallet does not have admin access."; return; }
     IS_OWNER = role.kind === "owner";
+    document.body.classList.toggle("isOwner", IS_OWNER);
     document.getElementById("gate").style.display = "none";
     document.getElementById("app").style.display = "block";
     setRole(role, accts[0]);
@@ -2048,7 +2190,7 @@ var V6 = (function () {
       note(o.msg, "Sent " + tx.hash + " - waiting for confirmation...");
       var r = await tx.wait();
       if (r.status !== 1) { note(o.msg, "Failed on chain: " + tx.hash, "bad"); return false; }
-      note(o.msg, "Done in block " + r.blockNumber + ": " + tx.hash, "good");
+      txNote(o.msg, "Done in block " + r.blockNumber + ".", tx.hash, "good");
       if (o.done) await o.done(r);
       return r;
     } catch (e) { note(o.msg, "Not sent: " + err6(e), "bad"); return false; }
@@ -2072,7 +2214,7 @@ var V6 = (function () {
         c.pot(), c.spot()]);
       $("hState").innerHTML =
         st("Contract", v[0] ? "Paused" : "Running", v[0] ? "warn" : "good") +
-        st("Accrual", v[1] ? "Frozen" : "Counting", v[1] ? "warn" : "good") +
+        st("Commission counting", v[1] ? "Frozen" : "On", v[1] ? "warn" : "good") +
         st("Seeding", v[2] ? "Locked" : "Open until " + when(v[3]), v[2] ? "good" : "warn") +
         st("Owner", esc(nameOf(v[4]))) +
         st("Guardian", '<span class="mono">' + esc(nameOf(v[5])) + "</span>") +
@@ -2600,7 +2742,7 @@ function renderPayWallets() {
   Array.prototype.forEach.call(document.querySelectorAll("#payWallets [data-copy]"), function (b) {
     b.onclick = function () {
       var a = b.getAttribute("data-copy");
-      try { navigator.clipboard.writeText(a); b.textContent = "Copied"; } catch (e) { window.prompt("Copy the address", a); }
+      try { navigator.clipboard.writeText(a); b.textContent = "Copied"; } catch (e) { askConfirm("Copy this address\n\n" + a + "\n\nPress and hold the address to copy it.", "OK"); }
     };
   });
 }
@@ -2782,14 +2924,15 @@ document.getElementById("passCountBtn").onclick = countPasses;
 <script>
 // In-page confirm: wallet browsers on phones often block window.confirm and
 // treat it as Cancel. This sheet works everywhere.
-function askConfirm(text) {
+function askConfirm(text, yesLabel) {
   return new Promise(function (resolve) {
     var sh = document.getElementById("askSheet");
     var parts = String(text).split("\n\n");
     document.getElementById("askTitle").textContent = parts.shift();
     document.getElementById("askText").textContent = parts.join("\n\n");
-    sh.hidden = false;
     var yes = document.getElementById("askYes"), no = document.getElementById("askNo");
+    yes.textContent = yesLabel || "Yes, send";
+    sh.hidden = false;
     function done(v) { sh.hidden = true; yes.onclick = no.onclick = sh.onclick = null; document.removeEventListener("keydown", key); resolve(v); }
     function key(e) { if (e.key === "Escape") done(false); }
     yes.onclick = function () { done(true); };
