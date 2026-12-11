@@ -186,6 +186,11 @@
       </div>
       <div id="homeAlerts"></div>
       <div class="card">
+        <h2>Trip pass winners</h2>
+        <div class="grid" id="homePass"><div class="muted">Counting&hellip;</div></div>
+        <div class="bar" style="margin-bottom:0"><button class="ghost" type="button" data-go="members:passCard">See the list</button></div>
+      </div>
+      <div class="card">
         <h2>Daily budget used</h2>
         <p class="help">How much of each programme's daily budget is being paid now.</p>
         <div id="homeBars"><div class="muted">Loading&hellip;</div></div>
@@ -347,11 +352,13 @@
         <div id="lookTeam"></div>
       </div>
 
-      <div class="card">
-        <h2>Goa event pass — count</h2>
-        <p class="help">How many wallets currently qualify for the event pass (any one step is enough). This checks every listed member's Term + LP stake and directs, so it may take a minute. Read-only, nothing is sent.</p>
-        <div class="bar"><button class="ghost" id="passCountBtn">Count qualified passes</button><span class="muted" id="passCountMsg"></span></div>
-        <div class="grid" id="passCountOut" style="margin-top:8px"></div>
+      <div class="card" id="passCard">
+        <h2>Trip pass winners</h2>
+        <p class="help">Wallets that have earned a pass, counted with the same rules as the DApp card and the entry scanner. It counts by itself when you open this page. Read-only, nothing is sent.</p>
+        <div class="grid" id="passOut"><div class="muted">Counting&hellip;</div></div>
+        <div class="muted" id="passMsg" style="margin-top:8px"></div>
+        <div class="bar"><button class="ghost" id="passShow" type="button">Show wallets</button><button class="ghost" id="passCsv" type="button">Download list</button><button class="ghost" id="passAgain" type="button">Count again</button></div>
+        <div id="passList"></div>
       </div>
 
       <div class="card">
@@ -2097,7 +2104,7 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (b
 async function loadAll() {
   var btn = document.getElementById("refreshBtn");
   btn.disabled = true;
-  var jobs = [loadHome, loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources];
+  var jobs = [loadHome, loadPass, loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources];
   if (canTasksTab()) jobs.push(loadTasks, loadBonusSrc);
   await Promise.allSettled(jobs.map(function (f) { return f(); }));
   document.getElementById("lastUpd").textContent = "Last updated " + new Date().toTimeString().slice(0, 8);
@@ -2844,71 +2851,171 @@ async function payoutRange() {
   btn.disabled = false;
 }
 
-var _passSeen = {};
-async function passQualify(who, open) {
-  var term = C("term"), lp = C("lp"), ONE = 10n ** 18n;
-  async function posOf(w) {
-    var k = String(w).toLowerCase();
-    if (_passSeen[k]) return _passSeen[k];
-    var out = [], tp = await term.getPositions(w);
-    for (var j = 0; j < tp.length; j++) if (!tp[j].closed) out.push({ t: Number(tp[j].startTime), a: tp[j].amount });
-    var n = Number(await lp.positionCount(w));
-    for (var m = 0; m < n; m++) { var p = await lp.positions(w, m); if (!p.closed) out.push({ t: Number(p.startTime), a: p.osgValue }); }
-    _passSeen[k] = out; return out;
+// ===== Trip pass winners: same rules as the DApp card and the entry scanner =====
+// Reads every listed wallet once (in batches), then counts in memory. Read-only.
+var PASS_LENS = "0xdF9462D08CDcB70BCFc56579faC863F128B7Ff27"; // the lens the DApp pass card uses
+var PASS_KEY = "osgadmin:pass:v1";
+var PASS_LAST = 0, PASS_BUSY = false, PASS_DATA = null;
+var PASS_ABIS = {
+  ref: ["function usersLength() view returns (uint256)", "function allUsers(uint256) view returns (address)"],
+  lens: ["function directsView(address user) view returns (tuple(uint8 level, address wallet, uint256 stake, uint256 qualifyingStake, bool qualified, bool isLegacy, address referrer, uint256 joinedAt)[] list)"],
+  term: ["function getPositions(address user) view returns (tuple(uint256 amount, uint256 cap, uint256 rewardDebt, uint256 rewardPaid, uint256 unpaid, uint256 startTime, bool capped, bool closed)[])"],
+  lp: ["function positionCount(address user) view returns (uint256)", "function positions(address, uint256) view returns (uint256 lpAmount, uint256 osgValue, uint256 rewardDebt, uint256 rewardPaid, uint256 unpaid, uint256 startTime, bool closed)"],
+  tiers: ["function positionCount(address user) view returns (uint256)", "function positions(address, uint256) view returns (uint256 lpAmount, uint256 osgValue, uint256 rewardDebt, uint256 rewardPaid, uint256 unpaid, uint64 startTime, uint64 unlockAt, uint8 tier, bool closed)"]
+};
+// Many reads of one contract in one request. A failed read comes back as null.
+async function passCalls(target, abi, calls, size) {
+  var iface = new E.Interface(abi), out = new Array(calls.length);
+  var mc = new E.Contract("0xcA11bde05977b3631167028862bE2a173976CA11", ["function aggregate3(tuple(address target, bool allowFailure, bytes callData)[] calls) payable returns (tuple(bool success, bytes returnData)[])"], pv());
+  for (var i = 0; i < calls.length; i += size) {
+    var part = calls.slice(i, i + size), res = null;
+    for (var tries = 0; tries < 3 && !res; tries++) {
+      try { res = await mc.aggregate3.staticCall(part.map(function (c) { return { target: target, allowFailure: true, callData: iface.encodeFunctionData(c[0], c[1]) }; })); } catch (e) { res = null; }
+    }
+    for (var j = 0; j < part.length; j++) {
+      var v = null;
+      if (res && res[j].success) { try { var d = iface.decodeFunctionResult(part[j][0], res[j].returnData); v = d.length === 1 ? d[0] : d; } catch (e2) { v = null; } }
+      out[i + j] = v;
+    }
   }
-  function sumIn(list, s, e) { var t = 0n; for (var i = 0; i < list.length; i++) if (list[i].t >= s && list[i].t < e) t += list[i].a; return t; }
+  return out;
+}
+// Pure counting. dirs[wallet] = [direct wallets]; pos[wallet] = [{t, a, src}].
+// Mirrors the DApp: open batches only, a batch that has not started counts nothing,
+// LP counts the OSG side (value / 2) unless the batch sets lpFull.
+function passCompute(cfg, now, users, dirs, pos) {
+  var ONE = 10n ** 18n;
+  function U(n) { return BigInt(Math.round(Number(n) * 1000)) * (ONE / 1000n); }
   function win(b) { return [Math.floor(Date.parse(b.start) / 1000), Math.floor(Date.parse(b.end) / 1000)]; }
-  var directs = null;
-  async function dirs() { if (!directs) directs = await C("lens").directsView(who); return directs; }
-  for (var i = 0; i < open.length; i++) {
-    var b = open[i], w = win(b), kind = b.type || "team";
-    if (kind === "self") {
-      if (sumIn(await posOf(who), w[0], w[1]) >= E.parseUnits(String(b.minSelf), 18)) return { ok: true, kind: "self" };
-    } else if (kind === "directs") {
-      var need = BigInt(b.minDirects || 3), refs = open.filter(function (x) { return (b.of || []).indexOf(x.id) >= 0 && x.type === "self"; });
-      var ds = await dirs(), c = 0n;
-      for (var d = 0; d < ds.length && c < need; d++) {
-        var list = await posOf(ds[d].wallet);
-        for (var r = 0; r < refs.length; r++) { var wr = win(refs[r]); if (sumIn(list, wr[0], wr[1]) >= E.parseUnits(String(refs[r].minSelf), 18)) { c += 1n; break; } }
-      }
-      if (c >= need) return { ok: true, kind: "team" };
-    } else {
-      var dl = await dirs(), tt = 0n;
-      for (var q = 0; q < dl.length; q++) tt += sumIn(await posOf(dl[q].wallet), w[0], w[1]);
-      if (tt >= E.parseUnits(String(b.minNew), 18)) return { ok: true, kind: "team" };
-    }
+  function srcOf(b) { return b.sources && b.sources.length ? b.sources : ["term", "lp"]; }
+  function sumIn(list, b) {
+    var w = win(b), src = srcOf(b), t = 0n;
+    for (var i = 0; i < (list || []).length; i++) { var x = list[i]; if (x.t >= w[0] && x.t < w[1] && src.indexOf(x.src) >= 0) t += x.src === "lp" && !b.lpFull ? x.a / 2n : x.a; }
+    return t;
   }
-  return { ok: false };
-}
-
-async function countPasses() {
-  var btn = document.getElementById("passCountBtn"); btn.disabled = true;
-  var out = document.getElementById("passCountOut"), msg = document.getElementById("passCountMsg");
-  _passSeen = {};
-  try {
-    var cfg = await (await fetch("/event-pass.json?t=" + Date.now())).json();
-    var open = (cfg.batches || []).filter(function (x) { return x.open && !x.only; });
-    if (!open.length) { out.innerHTML = stat("Event pass", "No open batch"); btn.disabled = false; return; }
-    var ref = C("referral"), n = Number(await ref.usersLength());
-    var qualified = 0, bySelf = 0, byTeam = 0, checked = 0, CH = 4;
-    for (var i = 0; i < n; i += CH) {
-      var idxs = [];
-      for (var j = i; j < Math.min(i + CH, n); j++) idxs.push(j);
-      var ws = await Promise.all(idxs.map(function (k) { return ref.allUsers(k).catch(function () { return null; }); }));
-      var ress = await Promise.all(ws.map(function (w) { return w ? passQualify(w, open).catch(function () { return { ok: false }; }) : Promise.resolve({ ok: false }); }));
-      for (var z = 0; z < ress.length; z++) {
-        if (!ws[z]) continue;
-        checked++;
-        if (ress[z].ok) { qualified++; if (ress[z].kind === "self") bySelf++; else byTeam++; }
-      }
-      msg.textContent = "Checked " + checked + " of " + n + " - qualified " + qualified;
-      out.innerHTML = stat("Qualified wallets", String(qualified)) + stat("- by self top-up", String(bySelf)) + stat("- by team", String(byTeam)) + stat("Checked", checked + " of " + n);
+  function teamNew(w, b) { var t = 0n, d = dirs[w] || []; for (var i = 0; i < d.length; i++) t += sumIn(pos[d[i]], b); return t; }
+  function meets(w, r) { return r.type === "self" ? sumIn(pos[w], r) >= U(r.minSelf) : teamNew(w, r) >= U(r.minNew); }
+  var open = (cfg.batches || []).filter(function (b) { return b.open && (!b.validUntil || now < Math.floor(Date.parse(b.validUntil) / 1000)); });
+  var revoked = {}; (cfg.revoked || []).forEach(function (x) { revoked[String(x).toLowerCase()] = 1; });
+  var nextFrom = cfg.next && cfg.next.from ? Math.floor(Date.parse(cfg.next.from) / 1000) : null;
+  var groups = [];
+  if (nextFrom !== null && open.some(function (b) { return win(b)[0] >= nextFrom; })) groups.push({ key: "next", title: cfg.next.title || "Next pass", count: 0 });
+  if (open.some(function (b) { return nextFrom === null || win(b)[0] < nextFrom; })) groups.push({ key: "cur", title: cfg.title || "Pass", count: 0 });
+  function groupOf(b) { return nextFrom !== null && win(b)[0] >= nextFrom ? "next" : "cur"; }
+  var memo = {};
+  function qual(w, b) {
+    var k = b.id + ":" + w;
+    if (memo[k] !== undefined) return memo[k];
+    var ok = false, kind = b.type || "team";
+    if (now >= win(b)[0]) {
+      if (kind === "self") ok = sumIn(pos[w], b) >= U(b.minSelf);
+      else if (kind === "directs") {
+        var refs = open.filter(function (x) { return (b.of || []).indexOf(x.id) >= 0 && x.type !== "directs"; });
+        var need = b.minDirects || 3, c = 0, d = dirs[w] || [];
+        for (var i = 0; i < d.length && c < need; i++) for (var r = 0; r < refs.length; r++) if (meets(d[i], refs[r])) { c++; break; }
+        ok = c >= need;
+      } else ok = teamNew(w, b) >= U(b.minNew);
     }
-    msg.textContent = "Done. Checked " + checked + " of " + n + " wallets.";
-  } catch (e) { document.getElementById("passCountMsg").textContent = "Error: " + errText(e); }
-  btn.disabled = false;
+    return (memo[k] = ok);
+  }
+  var rows = [], any = 0;
+  users.forEach(function (w) {
+    if (revoked[w]) return;
+    var got = {};
+    open.forEach(function (b) { var g = groupOf(b); if (!got[g] && qual(w, b)) got[g] = b; });
+    var keys = Object.keys(got);
+    if (!keys.length) return;
+    any++;
+    groups.forEach(function (g) { if (got[g.key]) { g.count++; rows.push({ w: w, g: g.key, pass: g.title, how: got[g.key].label || got[g.key].id, kind: got[g.key].type || "team" }); } });
+  });
+  return { groups: groups, any: any, rows: rows };
 }
-
+async function passRead() {
+  var n = Number(await new E.Contract(A.referral, PASS_ABIS.ref, pv()).usersLength());
+  var idx = []; for (var i = 0; i < n; i++) idx.push(["allUsers", [i]]);
+  var missed = 0;
+  var users = (await passCalls(A.referral, PASS_ABIS.ref, idx, 200)).map(function (a) { if (!a) missed++; return a ? String(a).toLowerCase() : null; }).filter(Boolean);
+  passMsg("Reading directs of " + users.length + " wallets...");
+  var dv = await passCalls(PASS_LENS, PASS_ABIS.lens, users.map(function (u) { return ["directsView", [u]]; }), 20);
+  var dirs = {}, all = {};
+  users.forEach(function (u, i) {
+    all[u] = 1;
+    if (!dv[i]) { missed++; dirs[u] = []; return; }
+    dirs[u] = Array.prototype.map.call(dv[i], function (d) { var w = String(d.wallet).toLowerCase(); all[w] = 1; return w; });
+  });
+  var ws = Object.keys(all);
+  passMsg("Reading stakes of " + ws.length + " wallets...");
+  var one = function (fn) { return ws.map(function (w) { return [fn, [w]]; }); };
+  var r = await Promise.all([passCalls(A.term, PASS_ABIS.term, one("getPositions"), 40), passCalls(A.lp, PASS_ABIS.lp, one("positionCount"), 200), passCalls(A.tiers, PASS_ABIS.tiers, one("positionCount"), 200)]);
+  var pos = {};
+  ws.forEach(function (w, i) {
+    pos[w] = [];
+    if (!r[0][i]) missed++;
+    else Array.prototype.forEach.call(r[0][i], function (p) { if (!p.closed) pos[w].push({ t: Number(p.startTime), a: p.amount, src: "term" }); });
+    if (r[1][i] === null) missed++;
+  });
+  async function lpPos(target, abi, counts, strict) {
+    var calls = [], own = [];
+    ws.forEach(function (w, i) { var c = counts[i] === null ? 0 : Number(counts[i]); for (var j = 0; j < c; j++) { calls.push(["positions", [w, j]]); own.push(w); } });
+    var res = await passCalls(target, abi, calls, 150);
+    res.forEach(function (p, i) { if (!p) { if (strict) missed++; return; } if (!p.closed) pos[own[i]].push({ t: Number(p.startTime), a: p.osgValue, src: "lp" }); });
+  }
+  await lpPos(A.lp, PASS_ABIS.lp, r[1], true);
+  // LP 180 / 540: like the DApp, a failed read counts as none.
+  await lpPos(A.tiers, PASS_ABIS.tiers, r[2], false);
+  return { users: users, dirs: dirs, pos: pos, missed: missed };
+}
+function passMsg(t, cls) { note("passMsg", t, cls); }
+function passRender(d, fresh) {
+  PASS_DATA = d;
+  var g = d.groups.map(function (x) { return stat(x.title, String(x.count), x.count ? "good" : ""); }).join("");
+  var html = g + (d.groups.length > 1 ? stat("Wallets with any pass", String(d.any)) : "") + stat("Wallets checked", String(d.n));
+  fill("passOut", html);
+  var hm = document.getElementById("homePass");
+  if (hm) hm.innerHTML = d.groups.length ? d.groups.map(function (x) { return stat(x.title, x.count + " winners", x.count ? "good" : ""); }).join("") : stat("Trip pass", "No open pass");
+  var when = new Date(d.at);
+  passMsg((fresh ? "Counted now" : "Last counted") + ": " + when.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + when.toTimeString().slice(0, 5) +
+    (d.missed ? ". " + d.missed + " reading(s) failed, so the real count may be higher. Press Count again." : "."), d.missed ? "warn" : "good");
+  document.getElementById("passList").innerHTML = "";
+  document.getElementById("passShow").textContent = "Show wallets (" + d.rows.length + ")";
+}
+function passShowList() {
+  var el = document.getElementById("passList");
+  if (el.innerHTML) { el.innerHTML = ""; return; }
+  if (!PASS_DATA || !PASS_DATA.rows.length) { el.innerHTML = '<div class="muted">No wallet has qualified yet.</div>'; return; }
+  el.innerHTML = '<div class="scroll"><table><tr><th>#</th><th>Wallet</th><th>Pass</th><th>How</th></tr>' + PASS_DATA.rows.map(function (r, i) {
+    return "<tr><td>" + (i + 1) + '</td><td class="mono">' + esc(short(r.w)) + "</td><td>" + esc(r.pass) + "</td><td>" + esc(r.how) + "</td></tr>";
+  }).join("") + "</table></div>";
+}
+function passCsv() {
+  if (!PASS_DATA) return;
+  var rows = ["n,wallet,pass,how"].concat(PASS_DATA.rows.map(function (r, i) { return [i + 1, r.w, '"' + String(r.pass).replace(/"/g, '""') + '"', '"' + String(r.how).replace(/"/g, '""') + '"'].join(","); }));
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
+  a.download = "osg-pass-winners-" + new Date(PASS_DATA.at).toISOString().slice(0, 10) + ".csv";
+  a.click();
+}
+async function loadPass(force) {
+  if (PASS_BUSY) return;
+  if (!PASS_DATA) { try { var c = JSON.parse(localStorage.getItem(PASS_KEY) || "null"); if (c && c.groups) passRender(c, false); } catch (e) {} }
+  if (!force && Date.now() - PASS_LAST < 10 * 60 * 1000) return;
+  PASS_BUSY = true;
+  var btn = document.getElementById("passAgain"); btn.disabled = true;
+  try {
+    passMsg("Counting...");
+    var cfg = await (await fetch("/event-pass.json?t=" + Date.now())).json();
+    var d = await passRead();
+    var out = passCompute(cfg, Math.floor(Date.now() / 1000), d.users, d.dirs, d.pos);
+    var save = { at: Date.now(), n: d.users.length, missed: d.missed, groups: out.groups, any: out.any, rows: out.rows };
+    PASS_LAST = Date.now();
+    try { localStorage.setItem(PASS_KEY, JSON.stringify(save)); } catch (e2) {}
+    passRender(save, true);
+  } catch (e) { passMsg("Could not count: " + errText(e) + ". Press Count again.", "bad"); }
+  PASS_BUSY = false; btn.disabled = false;
+}
+document.getElementById("passAgain").onclick = function () { loadPass(true); };
+document.getElementById("passShow").onclick = passShowList;
+document.getElementById("passCsv").onclick = passCsv;
 // ===== Theme: light / dark, remembered on this device =====
 (function () {
   var btn = document.getElementById("themeBtn"), root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]');
@@ -2948,7 +3055,6 @@ setPayRange(7);
 document.getElementById("payQ1").onclick = function () { setPayRange(1); payoutRange(); };
 document.getElementById("payQ7").onclick = function () { setPayRange(7); payoutRange(); };
 document.getElementById("payQ30").onclick = function () { setPayRange(30); payoutRange(); };
-document.getElementById("passCountBtn").onclick = countPasses;
 </script>
 <div class="fab" aria-label="Scroll">
   <button type="button" id="fabUp" aria-label="Go to top" title="Top" hidden>&#8593;</button>
