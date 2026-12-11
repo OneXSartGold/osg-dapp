@@ -8,7 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js" integrity="sha384-gpR0Q6Hx/O+uevlbpbANbS0LWjbejPV1sqD/8w422l/fW8whGY0EPmKw3uG7ACYP" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
   * { box-sizing: border-box; }
-  html, body { overflow-x: hidden; }
+  html, body { overflow-x: hidden; overflow-x: clip; }
   body { margin: 0; background: #08080B; color: #F4F4F5; font-family: system-ui, -apple-system, sans-serif; }
   .wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 40px; }
   h1 { font-size: 16px; margin: 0; color: #F7D27A; letter-spacing: .06em; }
@@ -64,6 +64,41 @@
   .step button { min-height: 40px; padding: 8px 12px; font-size: 13px; }
   label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   label.chk input { width: auto; }
+  .fxcmp { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 6px; align-items: center; margin: 8px 0; }
+  .fxbox { border-radius: 12px; padding: 10px; font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
+  .fxbox small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; margin-bottom: 4px; }
+  .fxold { background: rgba(242,103,92,.08); border: 1px solid rgba(242,103,92,.4); } .fxold small { color: #F2675C; }
+  .fxnew { background: rgba(70,208,138,.08); border: 1px solid rgba(70,208,138,.45); } .fxnew small { color: #46D08A; }
+  .fxarr { text-align: center; color: #F7D27A; font-size: 18px; }
+  ul.fxchk { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; }
+  /* Mobile: sticky tab row, floating scroll buttons, in-page confirm */
+  .tabs.stick { position: sticky; top: var(--topH, 56px); z-index: 15; background: #08080B; padding: 6px 0; margin-top: 0; }
+  @media (max-width: 600px) {
+    .wrap { padding: 10px 10px 110px; }
+    .top .in { padding: 6px 10px; gap: 6px; }
+    .top .upd { display: none; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { flex: 0 0 auto; }
+    .card { padding: 12px; border-radius: 14px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat .v { font-size: 15.5px; }
+    .bar > input { flex: 1 1 100%; }
+    .bar > button { flex: 1 1 auto; }
+    table { font-size: 12px; }
+    .card table { display: block; overflow-x: auto; white-space: nowrap; }
+  }
+  .fab { position: fixed; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; gap: 8px; }
+  .fab button { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; background: rgba(27,27,38,.92); color: #F7D27A; border: 1px solid rgba(233,185,73,.55); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .fab button[hidden] { display: none; }
+  .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet[hidden] { display: none; }
+  .sheet .box { width: 100%; max-width: 560px; background: #15151E; border: 1px solid rgba(233,185,73,.4); border-radius: 18px 18px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 85vh; overflow-y: auto; }
+  @media (min-width: 601px) { .sheet { align-items: center; } .sheet .box { border-radius: 18px; } }
+  .sheet .ttl { font-size: 15px; font-weight: 700; color: #F7D27A; margin-bottom: 8px; }
+  .sheet pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: 13.5px; line-height: 1.5; color: #E4E4EA; margin: 0 0 14px; }
+  .sheet .row { display: flex; gap: 10px; }
+  .sheet .row button { flex: 1; min-height: 50px; font-size: 15px; }
 </style>
 </head>
 <body>
@@ -267,8 +302,21 @@
         <div class="scroll"><table><thead><tr><th>#</th><th>Wallet</th><th>Upline</th><th class="num">Own stake</th><th class="num">Directs</th><th class="num">Levels open</th><th class="num">Volume</th><th class="num">Owed</th><th class="num">Paid</th><th>Rank proven</th><th>Eligible</th><th class="num">Team</th></tr></thead><tbody id="earnRows"></tbody></table></div>
         <div class="muted" style="margin-top:8px">Tap a row to open the full detail in Wallet lookup.</div>
       </div>
+      <div class="card" id="fixCard" style="display:none">
+        <h2>Fix a wallet's upline</h2>
+        <p class="help">Owner only. Put a wallet that landed under the wrong upline back under the right one. Its whole team below moves with it. Only the link moves: balances, ranks and anything owed stay with each wallet.</p>
+        <h3>1. Wallet to fix</h3>
+        <div class="bar"><input id="fxUser" placeholder="Wallet 0x..." autocomplete="off" spellcheck="false"><button class="ghost" id="fxUserPaste" type="button">Paste</button><button class="gold" id="fxFind" type="button">Find</button></div>
+        <div class="grid" id="fxNow"></div>
+        <div class="scroll" id="fxChain"></div>
+        <h3>2. Correct upline</h3>
+        <div class="bar"><input id="fxTo" placeholder="New upline 0x..." autocomplete="off" spellcheck="false"><button class="ghost" id="fxToPaste" type="button">Paste</button><button class="gold" id="fxCheck" type="button">Check</button></div>
+        <div id="fxPlan"></div>
+        <div class="bar"><button class="ghost" id="fxReset" type="button">Reset</button><button class="gold" id="fxSend" type="button" disabled>Move wallet</button></div>
+        <div class="muted" id="fxMsg"></div>
+      </div>
       <div class="card" id="mvCard" style="display:none">
-        <h2>Move wallets to another referrer</h2>
+        <h2>Move many wallets at once</h2>
         <p class="help">Owner only. One wallet per line (up to 300). Only the bond moves: balances, ranks and anything owed stay with each wallet. Every move is a public event (ReferrerMoved).</p>
         <textarea id="mvList" placeholder="0x...&#10;0x..."></textarea>
         <div class="bar"><input id="mvTo" placeholder="New referrer 0x..."><button class="ghost" id="mvPreview">Preview</button><button class="gold" id="mvSend">Check and send</button></div>
@@ -503,7 +551,7 @@ async function ownerTx(o) {
     note(o.msg, "Testing...");
     try { await f.staticCall(...o.args); }
     catch (e) { note(o.msg, "Test failed, nothing sent: " + errText(e), "bad"); return; }
-    if (!window.confirm(o.name + "\n\n" + o.what + "\n\nTest passed. Send this change from the " + (o.admin ? "connected admin" : "owner") + " wallet?")) { note(o.msg, "Cancelled. Nothing sent."); return; }
+    if (!(await askConfirm(o.name + "\n\n" + o.what + "\n\nTest passed. Send this change from the " + (o.admin ? "connected admin" : "owner") + " wallet?"))) { note(o.msg, "Cancelled. Nothing sent."); return; }
     note(o.msg, "Waiting for the wallet...");
     var tx = await f(...o.args);
     note(o.msg, "Sent " + tx.hash + " - waiting for confirmation...");
@@ -1992,7 +2040,7 @@ var V6 = (function () {
       catch (e) { note(o.msg, "Test failed, nothing sent: " + err6(e), "bad"); return false; }
       var text = o.title + "\n\n" + (o.what ? o.what + "\n\n" : "") +
         "Test passed.\nIn the wallet check: To = " + o.to + ", amount 0 POL, and untick \"Added protection\".\n\nSend now?";
-      if (!o.noConfirm && !window.confirm(text)) { note(o.msg, "Cancelled. Nothing sent."); return false; }
+      if (!o.noConfirm && !(await askConfirm(text))) { note(o.msg, "Cancelled. Nothing sent."); return false; }
       var gas = (await f.estimateGas(...o.args)) + 900000n;
       if (o.minGas && gas < o.minGas) gas = o.minGas;
       note(o.msg, "Waiting for the wallet...");
@@ -2099,7 +2147,7 @@ var V6 = (function () {
       var queue = await openWalks();
       if (!queue.length) { note("walkMsg", "None open.", "good"); $("walkList").innerHTML = ""; return; }
       walkRows(queue);
-      if (!window.confirm("Finish all " + queue.length + " open walks?\n\nEach one is tested first, then opens the wallet once. Check To = " + A.referral + ", 0 POL, and untick \"Added protection\" each time.\nGas limit up to 8,000,000 per walk; only the gas used is charged.")) {
+      if (!(await askConfirm("Finish all " + queue.length + " open walks?\n\nEach one is tested first, then opens the wallet once. Check To = " + A.referral + ", 0 POL, and untick \"Added protection\" each time.\nGas limit up to 8,000,000 per walk; only the gas used is charged."))) {
         note("walkMsg", "Cancelled. Nothing sent."); return;
       }
       var done = 0, rounds = 0;
@@ -2309,6 +2357,103 @@ var V6 = (function () {
       done: function () { return previewMove(); } });
   }
 
+  // ---------------- fix one wallet's upline (owner, phone-friendly)
+  var FX = null;   // last checked plan: { user, from, to }
+  async function pasteInto(id) {
+    try { var t = await navigator.clipboard.readText(); if (t) $(id).value = t.trim(); }
+    catch (e) { note("fxMsg", "Paste was blocked by the browser. Long-press the box and paste.", "warn"); }
+  }
+  // Walks referrerOf upward, like the contract's loop check (64 levels).
+  async function chainUp(start, max) {
+    var out = [], cur = start;
+    for (var i = 0; i < max; i++) {
+      var r = await multi([{ fn: "referrerOf", args: [cur] }]);
+      var up = r[0];
+      if (!up || same(up, Z)) break;
+      out.push(up); cur = up;
+    }
+    return out;
+  }
+  // Size of the team below a wallet, breadth-first, capped.
+  async function teamBelow(user, cap) {
+    var level = [user], total = 0, seen = {};
+    seen[lc(user)] = 1;
+    while (level.length && total < cap) {
+      var counts = await multi(level.map(function (a) { return { fn: "childrenCount", args: [a] }; }));
+      var calls = [];
+      level.forEach(function (a, i) { var n = Number(counts[i] || 0); for (var j = 0; j < n && calls.length + total < cap; j++) calls.push({ fn: "children", args: [a, j] }); });
+      if (!calls.length) break;
+      var kids = await multi(calls), next = [];
+      kids.forEach(function (k) { if (k && !seen[lc(k)]) { seen[lc(k)] = 1; next.push(k); } });
+      total += next.length; level = next;
+    }
+    return { n: total, capped: total >= cap };
+  }
+  function fxClearPlan() { FX = null; $("fxPlan").innerHTML = ""; $("fxSend").disabled = true; }
+  async function fxFind() {
+    fxClearPlan();
+    var u = $("fxUser").value.trim();
+    if (!isAddr(u)) { note("fxMsg", "Enter the wallet to fix.", "bad"); return null; }
+    u = addr(u);
+    try {
+      await art();
+      note("fxMsg", "Reading...");
+      var v = await multi([{ fn: "referrerOf", args: [u] }, { fn: "registeredDirects", args: [u] }, { fn: "qualifyingStakeOf", args: [u] }]);
+      var up = v[0];
+      var team = await teamBelow(u, 1000);
+      var chain = up && !same(up, Z) ? [up].concat(await chainUp(up, 2)) : [];
+      $("fxNow").innerHTML =
+        st("Upline now", '<span class="mono">' + esc(up && !same(up, Z) ? short6(up) : "none") + "</span>", "bad") +
+        st("Own stake (Term/LP)", osg(big(v[2])) + " OSG") +
+        st("Directs", esc(String(v[1] === null ? "?" : v[1]))) +
+        st("Team below", esc(String(team.n)) + (team.capped ? "+" : ""));
+      $("fxChain").innerHTML = chain.length ? "<table>" + chain.map(function (a, i) { return '<tr><td class="muted">Level ' + (i + 1) + ' upline</td><td class="mono num">' + esc(short6(a)) + "</td></tr>"; }).join("") + "</table>" : "";
+      note("fxMsg", up && !same(up, Z) ? "" : "This wallet has no upline yet. Moving it will link it for the first time.", up && !same(up, Z) ? "" : "warn");
+      return { user: u, from: up && !same(up, Z) ? up : Z, team: team };
+    } catch (e) { note("fxMsg", err6(e), "bad"); return null; }
+  }
+  async function fxCheck() {
+    var f = await fxFind();
+    if (!f) return;
+    var to = $("fxTo").value.trim();
+    if (!isAddr(to)) { note("fxMsg", "Enter the correct upline.", "bad"); return; }
+    to = addr(to);
+    var ok = true, rows = [];
+    function row(good, t) { rows.push('<li class="' + (good ? "good" : "bad") + '">' + (good ? "&#10003; " : "&#10007; ") + t + "</li>"); if (!good) ok = false; }
+    row(!same(to, f.user), "Not the same wallet");
+    if (same(to, f.from)) { note("fxMsg", "It is already under that upline. Nothing to do.", "warn"); return; }
+    try {
+      // Same rule as the contract: refuse if the wallet appears in the new upline's chain.
+      var up = await chainUp(to, 64);
+      var loop = same(to, f.user) || up.some(function (a) { return same(a, f.user); });
+      row(!loop, loop ? "Loop: the new upline is inside this wallet's team" : "No loop (the new upline is not in this wallet's team)");
+      if (ok) {
+        var c = new E.Contract(A.referral, coreAbi(), await getSigner());
+        try { await c.moveReferrer.staticCall([f.user], to); row(true, "Contract test passed"); }
+        catch (e) { row(false, "Contract test failed: " + esc(err6(e))); }
+      }
+    } catch (e) { note("fxMsg", err6(e), "bad"); return; }
+    var extra = f.from !== Z ? '<li class="warn">&bull; ' + esc(short6(f.from)) + " loses this direct; " + esc(short6(to)) + " gains it</li>" : "";
+    extra += '<li class="warn">&bull; Team of ' + esc(String(f.team.n)) + (f.team.capped ? "+" : "") + " below moves with it</li>";
+    $("fxPlan").innerHTML =
+      '<div class="fxcmp"><div class="fxbox fxold"><small>NOW UNDER</small><span class="mono">' + esc(f.from !== Z ? short6(f.from) : "none") + '</span></div><div class="fxarr">&#8594;</div><div class="fxbox fxnew"><small>MOVES TO</small><span class="mono">' + esc(short6(to)) + "</span></div></div>" +
+      '<ul class="fxchk">' + rows.join("") + extra + "</ul>" +
+      '<div class="goldnote">Only the link moves. Balances, ranks and anything already owed stay with each wallet. Future commission goes to the new upline line. Every move is public on Polygonscan (ReferrerMoved).</div>';
+    FX = ok ? { user: f.user, from: f.from, to: to, team: f.team } : null;
+    $("fxSend").disabled = !ok;
+    note("fxMsg", ok ? "Ready. Press \"Move wallet\"." : "Fix the red item first. Nothing sent.", ok ? "good" : "bad");
+  }
+  async function fxSend() {
+    if (!FX) { note("fxMsg", "Press Check first.", "warn"); return; }
+    var p = FX;
+    $("fxSend").disabled = true;
+    var r = await sendTx({ owner: true, msg: "fxMsg", to: A.referral, fn: "moveReferrer", args: [[p.user], p.to],
+      title: "Move " + short6(p.user),
+      what: "From " + (p.from !== Z ? p.from : "no upline") + "\nTo " + p.to + "\n\nIts team of " + p.team.n + (p.team.capped ? "+" : "") + " moves with it. Balances, ranks and owed amounts stay." });
+    if (r) { var u = p.user; FX = null; $("fxTo").value = ""; await fxFind(); note("fxMsg", "Moved in block " + r.blockNumber + ". Now under " + short6(p.to) + ".", "good"); $("fxUser").value = u; }
+    else if (FX) $("fxSend").disabled = false;
+  }
+
   // ---------------- task board <-> Referral v6 link (owner)
   var TB_R = ["function referral() view returns (address)", "function owner() view returns (address)"];
   async function tbOf() {
@@ -2363,10 +2508,18 @@ var V6 = (function () {
     $("lkSync").onclick = sync;
     $("mvPreview").onclick = function () { previewMove().then(function () { note("mvMsg", ""); }, function (e) { note("mvMsg", err6(e), "bad"); }); };
     $("mvSend").onclick = mvSend;
+    $("fxFind").onclick = function () { fxFind(); };
+    $("fxCheck").onclick = fxCheck;
+    $("fxSend").onclick = fxSend;
+    $("fxReset").onclick = function () { $("fxUser").value = ""; $("fxTo").value = ""; $("fxNow").innerHTML = ""; $("fxChain").innerHTML = ""; fxClearPlan(); note("fxMsg", ""); };
+    $("fxUserPaste").onclick = function () { pasteInto("fxUser"); };
+    $("fxToPaste").onclick = function () { pasteInto("fxTo"); };
+    $("fxUser").oninput = $("fxTo").oninput = fxClearPlan;
     $("tbFix1").onclick = function () { tbFix(1); };
     $("tbFix2").onclick = function () { tbFix(2); };
     if (IS_OWNER) {
       $("v6SetCard").style.display = "";
+      $("fixCard").style.display = "";
       $("mvCard").style.display = "";
       $("tbCard").style.display = "";
     }
@@ -2614,6 +2767,58 @@ document.getElementById("payQ1").onclick = function () { setPayRange(1); payoutR
 document.getElementById("payQ7").onclick = function () { setPayRange(7); payoutRange(); };
 document.getElementById("payQ30").onclick = function () { setPayRange(30); payoutRange(); };
 document.getElementById("passCountBtn").onclick = countPasses;
+</script>
+<div class="fab" aria-label="Scroll">
+  <button type="button" id="fabUp" aria-label="Go to top" title="Top" hidden>&#8593;</button>
+  <button type="button" id="fabDown" aria-label="Go to bottom" title="Bottom">&#8595;</button>
+</div>
+<div class="sheet" id="askSheet" hidden role="dialog" aria-modal="true" aria-labelledby="askTitle">
+  <div class="box">
+    <div class="ttl" id="askTitle">Confirm</div>
+    <pre id="askText"></pre>
+    <div class="row"><button type="button" class="ghost" id="askNo">Cancel</button><button type="button" class="gold" id="askYes">Send</button></div>
+  </div>
+</div>
+<script>
+// In-page confirm: wallet browsers on phones often block window.confirm and
+// treat it as Cancel. This sheet works everywhere.
+function askConfirm(text) {
+  return new Promise(function (resolve) {
+    var sh = document.getElementById("askSheet");
+    var parts = String(text).split("\n\n");
+    document.getElementById("askTitle").textContent = parts.shift();
+    document.getElementById("askText").textContent = parts.join("\n\n");
+    sh.hidden = false;
+    var yes = document.getElementById("askYes"), no = document.getElementById("askNo");
+    function done(v) { sh.hidden = true; yes.onclick = no.onclick = sh.onclick = null; document.removeEventListener("keydown", key); resolve(v); }
+    function key(e) { if (e.key === "Escape") done(false); }
+    yes.onclick = function () { done(true); };
+    no.onclick = function () { done(false); };
+    sh.onclick = function (e) { if (e.target === sh) done(false); };
+    document.addEventListener("keydown", key);
+    no.focus();
+  });
+}
+(function () {
+  var up = document.getElementById("fabUp"), down = document.getElementById("fabDown");
+  var root = document.scrollingElement || document.documentElement, lastH = "", queued = false;
+  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; sync(); }); } }
+  function sync() {
+    var y = root.scrollTop, max = root.scrollHeight - root.clientHeight;
+    var hu = y < 300, hd = max - y < 300;
+    if (up.hidden !== hu) up.hidden = hu;
+    if (down.hidden !== hd) down.hidden = hd;
+    var t = document.querySelector(".top"), h = t ? t.offsetHeight + "px" : "";
+    if (h && h !== lastH) { lastH = h; document.documentElement.style.setProperty("--topH", h); }
+  }
+  up.onclick = function () { window.scrollTo({ top: 0, behavior: "smooth" }); };
+  down.onclick = function () { window.scrollTo({ top: root.scrollHeight, behavior: "smooth" }); };
+  window.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later);
+  new MutationObserver(later).observe(document.getElementById("app") || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  var tabs = document.querySelector(".tabs"); if (tabs) tabs.classList.add("stick");
+  sync();
+})();
 </script>
 </body>
 </html>
