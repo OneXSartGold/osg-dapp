@@ -60,7 +60,9 @@
 var E = ethers;
 // Our own /api/rpc (paid plan, same origin) first, public nodes as backup.
 var RPCS = [location.origin + "/api/rpc", "https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org", "https://1rpc.io/matic"];
-var LENS = "0xdF9462D08CDcB70BCFc56579faC863F128B7Ff27";
+// Referral v6 lens: the DApp switches to it at start-up (activateReferralV6).
+// The old 0xdF94... lens only knows the retired v5 tree.
+var LENS = "0xDb57Af6Fd1184a5b55ec99d0b601b5F5290c799E";
 var TERM = "0xb3DE3956DF62a069c9AC428Ec58120b3d9CD7cCc";
 var LPM = "0x1F04F1441208ee8dDD3a124DEfc4a493d768d0fC";
 var LPT = "0x333a6c51Baa2d19Af036f45f32eaCF10234F17C8";
