@@ -2130,6 +2130,8 @@ document.getElementById("connectBtn").onclick = async function () {
     document.getElementById("gate").style.display = "none";
     document.getElementById("app").style.display = "block";
     setRole(role, accts[0]);
+    _connAcct = String(accts[0] || "").toLowerCase();
+    _connChain = 137;
     V6.init();
     loadTasksTab();
     initTabs();
@@ -3035,12 +3037,23 @@ document.getElementById("passCsv").onclick = passCsv;
   };
   paint();
 })();
-// If the wallet account or network changes, start again so the badge and
-// permissions always match the connected wallet.
+// If the wallet account or network really changes, start again so the badge
+// and permissions always match the connected wallet. Phone wallets (MetaMask
+// mobile, Trust Wallet) repeat these events right after connect with the SAME
+// account and network, so compare with what was connected and ignore repeats.
+var _connAcct = "", _connChain = 0;
 if (window.ethereum && window.ethereum.on) {
-  var _reloadOnce = function () { if (document.getElementById("app").style.display === "block") location.reload(); };
-  window.ethereum.on("accountsChanged", _reloadOnce);
-  window.ethereum.on("chainChanged", _reloadOnce);
+  var _restartIfChanged = function (changed) {
+    if (document.getElementById("app").style.display !== "block") return;
+    if (changed) location.reload();
+  };
+  window.ethereum.on("accountsChanged", function (accts) {
+    var now = String((accts && accts[0]) || "").toLowerCase();
+    _restartIfChanged(!now || now !== _connAcct);
+  });
+  window.ethereum.on("chainChanged", function (chainId) {
+    _restartIfChanged(parseInt(chainId, 16) !== _connChain);
+  });
 }
 document.getElementById("refreshBtn").onclick = loadAll;
 document.getElementById("lookBtn").onclick = lookup;
