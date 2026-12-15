@@ -2547,108 +2547,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, r
   );
 }
 
-// OSG Games card. It links to /games/, plain static pages outside the React
-// bundle with our own free trial games: no wallet calls, no login, no OSG,
-// no rewards. Third-party games will later run on a separate site.
-function GamesSoonCard() {
-  var tags = ["Gem Match", "Merge", "Rocket", "Solitaire", "Brick Blast", "Snake", "Sudoku", "Four in a Row", "Crypto Quiz", "Memory"];
-  return (
-    <a
-      href="/games/"
-      style={{
-        display: "block",
-        textDecoration: "none",
-        color: "inherit",
-        position: "relative",
-        overflow: "hidden",
-        background: "linear-gradient(150deg,rgba(124,58,237,.22),rgba(37,99,235,.14) 55%," + C.card + ")",
-        border: "1px solid rgba(167,139,250,.28)",
-        borderRadius: 20,
-        padding: "16px 16px 14px",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ fontSize: 30, lineHeight: 1 }}>🎮</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: C.txt }}>OSG Games</div>
-          <div style={{ fontSize: 12, color: C.txt2, marginTop: 2 }}>Free-to-play social games with wallet login</div>
-        </div>
-        <span
-          style={{
-            flex: "0 0 auto",
-            fontSize: 9.5,
-            letterSpacing: ".08em",
-            textTransform: "uppercase",
-            color: C.purple,
-            border: "1px solid rgba(167,139,250,.45)",
-            padding: "3px 8px",
-            borderRadius: 999,
-            whiteSpace: "nowrap",
-          }}
-        >
-          Free trial
-        </span>
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
-        {tags.map(function (g) {
-          return (
-            <span
-              key={g}
-              style={{
-                fontSize: 11.5,
-                color: C.txt,
-                background: "rgba(255,255,255,.06)",
-                border: "1px solid " + C.line2,
-                borderRadius: 999,
-                padding: "4px 10px",
-              }}
-            >
-              {g}
-            </span>
-          );
-        })}
-      </div>
-      <div style={{ fontSize: 11, color: C.txt3, marginTop: 10, lineHeight: 1.5 }}>
-        Trial games need no login and no OSG. No betting, no paid entry, no prizes. Points are for fun only.
-      </div>
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: C.purple, marginTop: 10 }}>▶ Play 10 free games</div>
-    </a>
-  );
-}
-
 function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam }) {
-  const [calcAmt, setCalcAmt] = useState("100");
-  const [calcUnit, setCalcUnit] = useState("USD");
-
-  // LP calculator ceilings in bps per day, read once. 365 days = LP Mining
-  // maxRateBps(); 180 / 540 days = OSGLPMiningTiers rateBps(0) / rateBps(1),
-  // which fall back to 20 / 40 if the read fails. d365 stays 0 ("—") until
-  // the read succeeds, so no made-up rate is shown.
-  const [lpBps, setLpBps] = useState({ d180: 20, d365: 0, d540: 40 });
-  useEffect(function () {
-    if (!getReadProvider) return;
-    var alive = true;
-    var p = getReadProvider();
-    var lp = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, p);
-    var tiers = new Contract(
-      ADDRESSES.lpTiers,
-      ["function rateBps(uint256) view returns (uint256)"],
-      p,
-    );
-    Promise.allSettled([lp.maxRateBps(), tiers.rateBps(0), tiers.rateBps(1)]).then(
-      function (r) {
-        if (!alive) return;
-        setLpBps({
-          d180: r[1].status === "fulfilled" ? Number(r[1].value) : 20,
-          d365: r[0].status === "fulfilled" ? Number(r[0].value) : 0,
-          d540: r[2].status === "fulfilled" ? Number(r[2].value) : 40,
-        });
-      },
-    );
-    return function () {
-      alive = false;
-    };
-  }, []);
 
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
@@ -2795,15 +2694,10 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
   return (
     <div className="page stag">
       <EmissionHero getProvider={getProvider} />
-      {/* MARKET HERO — balance + market + calculator */}
+      {/* MARKET HERO — balance + market */}
       {(function () {
         // Live POL price only; 0 means not loaded yet and shows "—".
         var pol = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
-        var calcRows = [
-          ["180 days", lpBps.d180],
-          ["365 days", lpBps.d365],
-          ["540 days", lpBps.d540],
-        ];
         return (
           <div
             style={{
@@ -3183,104 +3077,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                 </div>
               </div>
             </div>
-            <div
-              id="osgCalc"
-              style={{
-                marginTop: 14,
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <div style={{ fontSize: 15, fontWeight: 800, color: C.txt }}>
-                  LP Calculator
-                </div>
-                <span style={{ fontSize: 11, color: C.txt3 }}>
-                  OSG + POL
-                </span>
-              </div>
-              <LpCalcBody
-                polPerOsg={effectivePolPerOsg}
-                polUsd={polUsd}
-                unit={calcUnit}
-                setUnit={setCalcUnit}
-                amt={calcAmt}
-                setAmt={setCalcAmt}
-                scrollId="osgCalc"
-                renderRates={function (cCounted, cfmt, kStyle) {
-                  return (
-                    <div
-                      aria-label="Estimate per day and per month"
-                      style={{
-                        marginTop: 12,
-                        border: "1px solid " + C.line2,
-                        borderRadius: 12,
-                        overflow: "hidden",
-                      }}
-                    >
-                      {[["Lock", "Up to / day", "Up to / 30 days"]]
-                        .concat(
-                          calcRows.map(function (r) {
-                            var perDay = (cCounted * r[1]) / 10000;
-                            return [
-                              r[0],
-                              r[1] > 0 ? cfmt(perDay, perDay < 10 ? 3 : 2) + " OSG" : "—",
-                              r[1] > 0 ? cfmt(perDay * 30) + " OSG" : "—",
-                              r[1] > 0 ? (r[1] / 100).toFixed(2) + "%" : "",
-                              r[1] > 0 ? Number(((r[1] * 30) / 100).toFixed(2)) + "%" : "",
-                            ];
-                          }),
-                        )
-                        .map(function (row, i) {
-                          var head = i === 0;
-                          return (
-                            <div
-                              key={row[0]}
-                              style={Object.assign(
-                                {
-                                  display: "grid",
-                                  gridTemplateColumns: "1.2fr 1fr 1fr",
-                                  padding: "8px 10px",
-                                  fontSize: 12,
-                                  alignItems: "center",
-                                  borderTop: head ? "0" : "1px solid " + C.line,
-                                  color: C.txt,
-                                },
-                                head ? Object.assign({}, kStyle, { background: C.card2 }) : {},
-                              )}
-                            >
-                              <span>{row[0]}</span>
-                              <span
-                                className={head ? "" : "mono"}
-                                style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: head ? undefined : toneNum(row[1], "good") }}
-                              >
-                                {!head && row[3] ? (
-                                  <span style={{ display: "block", color: C.gold1, fontWeight: 700 }}>{row[3]}</span>
-                                ) : null}
-                                {head ? row[1] : <span style={{ display: "block", fontSize: 11 }}>{row[1]}</span>}
-                              </span>
-                              <span
-                                className={head ? "" : "mono"}
-                                style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: head ? undefined : toneNum(row[2], "good") }}
-                              >
-                                {!head && row[4] ? (
-                                  <span style={{ display: "block", color: C.gold1, fontWeight: 700 }}>{row[4]}</span>
-                                ) : null}
-                                {head ? row[2] : <span style={{ display: "block", fontSize: 11 }}>{row[2]}</span>}
-                              </span>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  );
-                }}
-              />
-            </div>
+
             <div
               style={{
                 display: "flex",
@@ -3437,7 +3234,6 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
       
       <TeamJoin wallet={wallet} refParam={refParam} getReadProvider={getProvider} ensureReady={ensureReady} showToast={showToast} />
       <PoolCards getProvider={getProvider} wallet={wallet} oldStaked={data.staked} setTab={setTab} />
-      <GamesSoonCard />
     </div>
   );
 }
