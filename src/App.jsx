@@ -1197,7 +1197,11 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt}}
 .brand .name{font-family:'Bricolage Grotesque';font-weight:800;font-size:15px;letter-spacing:-.3px}
 .brand .sub{font-size:10px;color:${C.txt3};letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
 .theme-btn{width:42px;height:42px;flex:0 0 42px;border-radius:12px;border:1px solid ${C.line2};background:${C.card};color:${C.gold1};font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.top-right{display:flex;align-items:center;gap:8px;height:42px;align-self:flex-start}
+.top-right{display:flex;align-items:center;gap:8px;height:42px;align-self:flex-start;min-width:0}
+.wallet-pill{white-space:nowrap;flex:0 0 auto}
+.skel{background:${C.line2};border-radius:8px;animation:skelp 1.2s ease-in-out infinite}
+@keyframes skelp{0%,100%{opacity:.45}50%{opacity:1}}
+@media(max-width:419px){.top-right{gap:6px}.rk-txt{display:none!important}.rk-chip{padding:0 3px!important}.conn-w{display:none}.theme-btn{width:36px;flex-basis:36px;font-size:17px}.wallet-pill{flex-direction:row!important;align-items:center!important;gap:6px!important;padding:0 9px!important}.wallet-pill .addr{font-size:11px}}
 .lang{position:relative}
 .lang-btn{display:flex;align-items:center;gap:6px;background:${C.card};border:1px solid ${C.line2};height:42px;padding:0 14px;border-radius:12px;cursor:pointer;font-size:12px;font-weight:600;color:${C.txt};font-family:'Hanken Grotesk'}
 .lang-btn svg{width:14px;height:14px;color:var(--k-38bdf8, #38BDF8)}
@@ -4858,6 +4862,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   const [chainRows, setChainRows] = useState(null);
   const [directRows, setDirectRows] = useState(null);
   const [card, setCard] = useState(null);
+  const [cardBusy, setCardBusy] = useState(false);
   // Proved rank straight from Referral v5 rankOf: the Achiever card shows this rank only.
   const [provedRank, setProvedRank] = useState(0);
   // v6 only: when the rank was last proven. Rank-gated levels stay open
@@ -4909,8 +4914,10 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         setChainRows(null);
         setDirectRows(null);
         setCard(null);
+        setCardBusy(false);
         return;
       }
+      setCardBusy(true);
       try {
         const p = getReadProvider ? getReadProvider() : getProvider();
         // This used to be fifteen serial rounds of getDirectReferrals plus a
@@ -4953,6 +4960,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           setLevelStats(res ? levels : null);          
           setLevelsTruncated(Boolean(res && res.truncated));
           setCard(wc);
+          setCardBusy(false);
           setBonus(bOwed);
           setTiers([t1, t2, t3, t4, t5]);
           setChainRows(
@@ -4975,7 +4983,9 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           setLevelStats(null);
           setChainRows(null);
           setDirectRows(null);
-          setCard(null);           showToast("⚠️ Could not reach the network. Reload the page to try again.");
+          setCard(null);
+          setCardBusy(false);
+          showToast("⚠️ Could not reach the network. Reload the page to try again.");
         }
       }
     }
@@ -5351,6 +5361,23 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         <h1>{t.referral}</h1>
       </div>
 
+      {/* While the wallet's figures are being read, hold the place of the
+          cards that will appear, so the page does not jump when they land. */}
+      {REF_V6 && wallet && !card && cardBusy && (
+        <div aria-busy="true" aria-label="Loading your rewards">
+          {[["My rewards", 300], ["Rank", 220], ["Your line", 150]].map(function (k) {
+            return (
+              <div className="card" key={k[0]} style={{ marginTop: 14, minHeight: k[1] }}>
+                <div className="sec">{k[0]}</div>
+                <div className="skel" style={{ height: 26, width: "45%", marginTop: 12 }} />
+                <div className="skel" style={{ height: 44, marginTop: 14, borderRadius: 14 }} />
+                <div className="skel" style={{ height: 12, width: "80%", marginTop: 14 }} />
+                <div className="skel" style={{ height: 12, width: "60%", marginTop: 8 }} />
+              </div>
+            );
+          })}
+        </div>
+      )}
       {REF_V6 && wallet && card && (function () {
         var commNow = Number(f18(card.owed));
         var spotNow = spot && spot.v6 && spot.total ? Number(f18(spot.total)) : 0;
@@ -13188,6 +13215,7 @@ export default function App() {
                 <button
                   onClick={() => setTab("referral")}
                   aria-label={"Rank " + Math.min(5, myRank) + " " + RANK_META[Math.min(5, myRank) - 1].nm}
+                  className="rk-chip"
                   style={{
                     display: "flex", alignItems: "center", gap: 7, height: 42,
                     padding: "0 11px 0 4px", borderRadius: 13, cursor: "pointer",
@@ -13196,7 +13224,7 @@ export default function App() {
                   }}
                 >
                   <RankBadge rank={Math.min(5, myRank)} size={36} lit={true} />
-                  <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
+                  <span className="rk-txt" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
                     <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, letterSpacing: ".14em", color: C.txt2 }}>
                       {"RANK " + Math.min(5, myRank)}
                     </span>
@@ -13241,7 +13269,7 @@ export default function App() {
                         boxShadow: network ? "0 0 8px " + C.green : "none",
                       }}
                     />
-                    Connected
+                    <span className="conn-w">Connected</span>
                   </span>
                   <span className="addr" style={{ color: C.txt2 }}>
                     {short(wallet)}
