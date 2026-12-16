@@ -1331,7 +1331,8 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt}}
 .nav button svg{width:21px;height:21px}
 .nav button.on{color:${C.gold1}}
 .nav button.on svg{filter:drop-shadow(0 2px 8px var(--k-rgba_233_185_73_5, rgba(233,185,73,.5)))}
-.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:${C.card2};border:1px solid var(--k-rgba_233_185_73_4, rgba(233,185,73,.4));border-radius:13px;padding:13px 22px;font-size:13.5px;color:${C.gold1};z-index:9999;font-weight:600;max-width:90%;text-align:center;box-shadow:0 12px 36px var(--k-rgba_0_0_0_6, rgba(0,0,0,.6));animation:tIn .3s ease}
+.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:${C.card2};border:1px solid var(--k-rgba_233_185_73_4, rgba(233,185,73,.4));border-radius:13px;padding:13px 22px;font-size:13.5px;color:${C.gold1};z-index:9999;font-weight:600;max-width:90%;text-align:center;box-shadow:0 12px 36px var(--k-rgba_0_0_0_6, rgba(0,0,0,.6));animation:tIn .3s ease;cursor:pointer;padding-right:34px}
+.toast-x{position:absolute;top:6px;right:10px;font-size:18px;line-height:1;color:${C.txt3};font-weight:400}
 @keyframes tIn{from{transform:translate(-50%,16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--k-rgba_0_0_0_25, rgba(0,0,0,.25));border-top-color:var(--k-1a1407, #1A1407);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -12801,9 +12802,25 @@ export default function App() {
     return function () { off = true; };
   }, [wallet, tab]);
 
+  // A message stays long enough to read: about 70 ms a character for a
+  // wait or error message (8 to 25 s), less for short progress notes.
+  // Only the newest message's timer can close it, and a tap closes it.
+  const toastTimer = useRef(null);
   const showToast = useCallback((msg) => {
+    const text = String(msg == null ? "" : msg);
+    const important = /^(⏳|❌|⚠️|ℹ️|Error|Not |Cancelled|Your wallet|Nothing was sent|It was sent)/.test(text);
+    const ms = important ? Math.min(25000, Math.max(8000, text.length * 70)) : Math.min(8000, Math.max(3000, text.length * 45));
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    toastTimer.current = setTimeout(() => {
+      toastTimer.current = null;
+      setToast(null);
+    }, ms);
+  }, []);
+  const closeToast = useCallback(() => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = null;
+    setToast(null);
   }, []);
   const setBusyKey = (k, v) => setBusy((b) => ({ ...b, [k]: v }));
 
@@ -13632,7 +13649,14 @@ export default function App() {
           polUsd={polUsd}
         />
       </div>
-      {toast && <div className="toast">{toast}</div>}{" "}
+      {toast && (
+        <div className="toast" role="status" aria-live="polite" onClick={closeToast} title="Tap to close">
+          {toast}
+          <span className="toast-x" aria-hidden="true">
+            ×
+          </span>
+        </div>
+      )}{" "}
       <FireworksCanvas trigger={celebrateTick} />
     </>
   );
