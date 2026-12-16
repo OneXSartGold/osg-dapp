@@ -1049,7 +1049,17 @@ const STYLES = `
   font-family:'JetBrains Mono',monospace;font-size:7.5px;letter-spacing:.14em;
   color:rgba(94,94,110,.8)}
 @media (prefers-reduced-motion:reduce){.emit-rain{opacity:.22}.emit-blk{animation:none}}
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap');
+/* Fonts served from our own site (public/fonts, SIL Open Font License).
+ The old @import came after other rules, so browsers ignored it and the
+ app fell back to the phone's default fonts. */
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/hanken-grotesk-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/hanken-grotesk-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/hanken-grotesk-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/hanken-grotesk-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;font-display:swap;src:url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2-variations'),url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2')}
 @keyframes osgpulse{0%{box-shadow:0 0 0 0 var(--k-rgba_70_208_138_5, rgba(70,208,138,.5)),0 0 8px var(--k-rgba_70_208_138_6, rgba(70,208,138,.6))}70%{box-shadow:0 0 0 7px var(--k-rgba_70_208_138_0, rgba(70,208,138,0)),0 0 8px var(--k-rgba_70_208_138_6, rgba(70,208,138,.6))}100%{box-shadow:0 0 0 0 var(--k-rgba_70_208_138_0, rgba(70,208,138,0)),0 0 8px var(--k-rgba_70_208_138_6, rgba(70,208,138,.6))}}@keyframes shine{0%{background-position:120% 0}100%{background-position:-120% 0}}@keyframes osgping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2);opacity:0}}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* ===== Assay Certificate ===== */
@@ -1183,7 +1193,7 @@ const STYLES = `
   .scan-big{font-size:30px}
   .scan-links a{min-width:22%}
 }
-body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt}}
+body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 :lang(zh){font-family:'Noto Sans SC','Hanken Grotesk',sans-serif}
 .osg-app{position:relative;width:100%;max-width:460px;margin:0 auto;min-height:100dvh;
   background:radial-gradient(120% 60% at 80% -5%,var(--k-rgba_233_185_73_12, rgba(233,185,73,.12)),transparent 60%),radial-gradient(90% 50% at -10% 8%,var(--k-rgba_56_189_248_06, rgba(56,189,248,.06)),transparent 55%),${C.bg};
