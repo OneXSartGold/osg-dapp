@@ -1494,11 +1494,17 @@ function Stat({ label, value, sub, accent }) {
  *  The rain stops whenever it is not on screen. Home is the most-opened
  *  page in the app and this runs on phones.
  * ====================================================================== */
-async function mintPreflight(runner, who) {
-  try {
-    const tk = new Contract(ADDRESSES.token, TOKEN_ABI, runner);
-    const pl = new Contract(ADDRESSES.pool, POOL_ABI, runner);
-    const [owed, mh, hs, dm, md, hCap, dCap] = await Promise.all([
+// Can a RewardPool.claim() mint right now? The OSG token allows 500 OSG
+// a clock hour (UTC) and 9,000 OSG a UTC day for everyone together, and the
+// pool mints one chunk (up to claimChunk, 500 OSG) per claim, all or nothing.
+// So the whole chunk must fit in what is left of the hour and the day.
+// extraWei: reward that the claim's earlier steps will add before the mint.
+// Reads go through our own nodes first, the wallet's node only as a backup.
+async function mintPreflight(runner, who, extraWei) {
+  async function read(r) {
+    const tk = new Contract(ADDRESSES.token, TOKEN_ABI, r);
+    const pl = new Contract(ADDRESSES.pool, POOL_ABI, r);
+    return Promise.all([
       pl.getUserReward(who),
       tk.mintedThisHour(),
       tk.hourStart(),
@@ -1506,7 +1512,20 @@ async function mintPreflight(runner, who) {
       tk.mintDay(),
       tk.HARD_HOURLY_CAP(),
       tk.HARD_DAILY_CAP(),
+      pl.claimChunk().catch(function () {
+        return 500n * 10n ** 18n;
+      }),
     ]);
+  }
+  try {
+    let v;
+    try {
+      v = await read(new FallbackProvider());
+    } catch (e) {
+      v = await read(runner);
+    }
+    const [owed0, mh, hs, dm, md, hCap, dCap, chunkMax] = v;
+    const owed = owed0 + (extraWei && extraWei > 0n ? extraWei : 0n);
     const now = Math.floor(Date.now() / 1000);
     const freshHour = now >= Number(hs) + 3600;
     const freshDay = Math.floor(now / 86400) > Number(md);
@@ -1514,19 +1533,26 @@ async function mintPreflight(runner, who) {
     const usedDay = freshDay ? 0n : dm;
     const hourLeft = hCap > usedHour ? hCap - usedHour : 0n;
     const dayLeft = dCap > usedDay ? dCap - usedDay : 0n;
-    let m = owed;
-    if (m > hourLeft) m = hourLeft;
-    if (m > dayLeft) m = dayLeft;
-    const secs = freshHour ? 0 : Number(hs) + 3600 - now;
+    const chunk = owed > chunkMax ? chunkMax : owed;
+    const fitsDay = chunk <= dayLeft;
+    const fits = owed > 0n && chunk <= hourLeft && fitsDay;
+    // A minute after the reset, so the block clock has passed it too.
+    const hourResetAt = ((Math.floor(now / 3600) + 1) * 3600 + 60) * 1000;
+    const dayResetAt = ((Math.floor(now / 86400) + 1) * 86400 + 60) * 1000;
     return {
       ok: true,
       owed: Number(owed) / 1e18,
-      mintable: Number(m) / 1e18,
-      waitMin: Math.max(1, Math.ceil(secs / 60)),
+      chunk: Number(chunk) / 1e18,
+      hourLeft: Number(hourLeft) / 1e18,
+      dayLeft: Number(dayLeft) / 1e18,
+      fits: fits,
+      fitsDay: fitsDay,
+      hourResetAt: hourResetAt,
+      dayResetAt: dayResetAt,
+      mintable: fits ? Number(chunk) / 1e18 : 0,
+      waitMin: Math.max(1, Math.ceil(((fitsDay ? hourResetAt : dayResetAt) - Date.now()) / 60000)),
     };
   } catch (e) {
-    /* a failed read must never block a claim -- fall through and let the
-       transaction decide, exactly as it did before this check existed */
     return { ok: false };
   }
 }
@@ -1747,10 +1773,99 @@ function txErr(e, fallback) {
   var why = (e && (e.reason || (e.revert && e.revert.name))) || "";
   // A receipt means it did go out and failed on-chain (gas was spent).
   if (e && e.receipt) return "Sent, but it failed on-chain" + (why ? ": " + why : "") + ". Check it on Polygonscan.";
+  if (isRpcTrouble(e))
+    return "Your wallet's network connection (RPC) did not answer. Refresh in a minute to see whether it went through before trying again. " + RPC_HELP;
   if (why) return "Not sent. The contract says: " + why;
   if (low.indexOf("missing revert data") !== -1 || low.indexOf("execution reverted") !== -1)
     return (fallback || "Not sent") + ". The contract refused it without giving a reason.";
   return m || fallback || "Not sent";
+}
+
+var RPC_HELP = "If this keeps happening, set the Polygon RPC in your wallet to https://polygon-bor-rpc.publicnode.com";
+
+// The wallet's own node failed (no answer, rate limit, bad reply) - this is
+// not an answer from the contract.
+function isRpcTrouble(e) {
+  if (!e) return false;
+  if (e.reason || (e.revert && e.revert.name)) return false;
+  if (typeof e.data === "string" && e.data.length > 2) return false;
+  var code = e.code || (e.info && e.info.error && e.info.error.code);
+  if (code === "NETWORK_ERROR" || code === "TIMEOUT" || code === "SERVER_ERROR") return true;
+  var m = (
+    String(e.shortMessage || e.message || "") +
+    " " +
+    String((e.info && e.info.error && e.info.error.message) || "") +
+    " " +
+    String((e.error && e.error.message) || "")
+  ).toLowerCase();
+  return /could not coalesce|failed to fetch|internal json-rpc error|header not found|rate limit|too many requests|\b429\b|\b502\b|\b503\b|timed? ?out|network error|econnreset|request failed|missing response|bad response|could not detect network/.test(m);
+}
+
+function isRejected(e) {
+  var code = e && (e.code || (e.info && e.info.error && e.info.error.code));
+  var low = String((e && (e.shortMessage || e.message)) || "").toLowerCase();
+  return code === 4001 || code === "ACTION_REJECTED" || low.indexOf("user rejected") !== -1 || low.indexOf("user denied") !== -1;
+}
+
+// "16:30 (in 42 min)" in the phone's own time.
+function whenText(ms) {
+  var d = new Date(ms);
+  var hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  var mins = Math.max(1, Math.ceil((ms - Date.now()) / 60000));
+  var h = Math.floor(mins / 60);
+  var m = mins % 60;
+  return hm + " (in " + (h ? h + " h" + (m ? " " + m + " min" : "") : m + " min") + ")";
+}
+
+// The sentence for a claim that cannot mint now, from mintPreflight().
+function capMsg(pf) {
+  if (!pf || !pf.ok) return "⏳ Could not mint just now. Your reward stays safe on-chain. Try again in a few minutes.";
+  if (!(pf.owed > 0)) return "ℹ️ Nothing to mint right now.";
+  var safe = " Your " + fmt(pf.owed, 2) + " OSG stays safe on-chain.";
+  if (!pf.fitsDay)
+    return "⏳ Today's 9,000 OSG mint limit (shared by everyone) is used up." + safe + " Try again after " + whenText(pf.dayResetAt) + ".";
+  if (!(pf.hourLeft > 0))
+    return "⏳ This hour's 500 OSG mint limit (shared by everyone) is used up." + safe + " Try again after " + whenText(pf.hourResetAt) + ".";
+  return (
+    "⏳ Only " + fmt(pf.hourLeft, 2) + " OSG of this hour's 500 OSG mint limit is left, and this claim mints " + fmt(pf.chunk, 2) + " OSG." +
+    safe + " Try again after " + whenText(pf.hourResetAt) + "."
+  );
+}
+
+// RewardPool.claim() did not go through: say why, with the wait time when
+// it was the mint limit.
+async function mintFailText(runner, who, e) {
+  if (isRejected(e)) return "Cancelled in your wallet. Nothing was sent.";
+  var pf = await mintPreflight(runner, who);
+  if (pf.ok && !(pf.owed > 0)) return "ℹ️ Moved to your secured rewards. Nothing to mint right now.";
+  if (pf.ok && !pf.fits) return capMsg(pf);
+  var m = String((e && (e.reason || e.shortMessage || e.message)) || "");
+  if (/mint failed|hourly hard cap|daily hard cap|reward restored/i.test(m))
+    return "⏳ The mint limit filled up at the same moment. Your reward stays safe on-chain. Try again in a minute.";
+  return "❌ " + txErr(e, "Could not mint");
+}
+
+// A write that failed while asking the wallet's node. When the reason is
+// unclear, ask our own nodes the same question from the same wallet: if
+// they say it would work, the wallet's node is at fault, not the contract.
+// stage: { addr, abi, fn, args, sent } for the step that was running.
+async function txFailText(e, fallback, stage, from) {
+  if (isRejected(e)) return "Cancelled in your wallet. Nothing was sent.";
+  if (stage && stage.sent && !(e && e.receipt) && isRpcTrouble(e))
+    return "It was sent, but your wallet's network did not confirm it. Check Polygonscan or refresh in a minute before trying again.";
+  var plain = txErr(e, fallback);
+  var unclear = isRpcTrouble(e) || /refused it without giving a reason/.test(plain);
+  if (!stage || stage.sent || !unclear || !from) return plain;
+  try {
+    var c = new Contract(stage.addr, stage.abi, new FallbackProvider());
+    await c.getFunction(stage.fn).staticCall(...(stage.args || []), { from: from });
+    return "Nothing was sent. Your wallet's network connection (RPC) gave a wrong answer; the OSG network check says this would work. Try again in a minute. " + RPC_HELP;
+  } catch (e2) {
+    if (isRpcTrouble(e2)) return "Nothing was sent. The Polygon network is not answering right now. Check your internet and try again in a minute.";
+    var why = e2 && (e2.reason || (e2.revert && e2.revert.name));
+    if (why) return "Not sent. The contract says: " + why;
+    return plain;
+  }
 }
 
 // Last PUBLIC chain figures (rates, pool totals, prices), kept in this
@@ -5384,7 +5499,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       if (pf.ok && pf.owed <= 0) {
         showToast(secured ? "ℹ️ Secured. Nothing to mint right now." : "ℹ️ Nothing to claim right now.");
       } else if (pf.ok && pf.mintable <= 0) {
-        showToast("⏳ This hour's 500 OSG limit is used up. Your " + pf.owed.toFixed(2) + " OSG stays safe on-chain. Try again in about " + pf.waitMin + " min.");
+        showToast(capMsg(pf));
       } else {
         const poolR = new Contract(ADDRESSES.pool, POOL_ABI, signer);
         try {
@@ -5393,7 +5508,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           await (await poolR.claim({ gasLimit: (await poolR.claim.estimateGas()) + 900000n, type: 0 })).wait();
           showToast("💰 Claimed. The OSG is in your wallet.");
         } catch (e2) {
-          showToast("⏳ Could not mint just now. Everything stays safe on-chain; try again in about an hour.");
+          showToast(await mintFailText(signer, wallet, e2));
         }
       }
     } catch (e) {
@@ -5416,7 +5531,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       await (await ref.claimMyReferral({ gasLimit: (await ref.claimMyReferral.estimateGas()) + 900000n })).wait();
       const pf = await mintPreflight(signer, wallet);
       if (pf.ok && pf.mintable <= 0) {
-        showToast("⏳ This hour's 500 OSG limit is used up. Your " + pf.owed.toFixed(2) + " OSG stays safe on-chain. Try again in about " + pf.waitMin + " min.");
+        showToast(capMsg(pf));
         await refreshCard();
         setClaiming(false);
         return;
@@ -5427,12 +5542,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       try {
         await (await poolR.claim({ gasLimit: (await poolR.claim.estimateGas()) + 900000n, type: 0 })).wait();
       } catch (e2) {
-        var m2 = (e2 && (e2.shortMessage || e2.reason || e2.message)) || "";
-        if (m2.toLowerCase().indexOf("no reward") !== -1) {
-          showToast("ℹ️ Commission moved to storage. Nothing to mint right now.");
-        } else {
-          showToast("⏳ Could not mint just now. Your commission stays safe on-chain. Up to 500 OSG mints per hour across everyone, so try again in about an hour.");
-        }
+        showToast(await mintFailText(signer, wallet, e2));
         await refreshCard();
         setClaiming(false);
         return;
@@ -7644,7 +7754,7 @@ function Earn({ wallet, ensureReady, showToast }) {
         }
         const pf = await mintPreflight(signer, wallet);
         if (pf.ok && pf.mintable <= 0) {
-          showToast("⏳ This hour's 500 OSG limit is used up. Your " + pf.owed.toFixed(2) + " OSG stays safe on-chain. Try again in about " + pf.waitMin + " min.");
+          showToast(capMsg(pf));
           await loadRead();
           if (typeof setB === "function") setB(key, false);
           return;
@@ -7654,24 +7764,10 @@ function Earn({ wallet, ensureReady, showToast }) {
         try {
                     await (await poolC.claim({ gasLimit: (await poolC.claim.estimateGas()) + 900000n, type: 0 })).wait();
         } catch (e2) {
-          var m2 = (e2 && (e2.shortMessage || e2.reason || e2.message)) || "";
-          if (
-            m2.indexOf("Mint failed") !== -1 ||
-            m2.indexOf("reward restored") !== -1 ||
-            m2.indexOf("Hourly hard cap") !== -1 ||           m2.toLowerCase().indexOf("reverted") !== -1 ||           m2.toLowerCase().indexOf("reverted") !== -1
-          ) {
-            showToast("⏳ Could not mint just now. Your reward stays safe on-chain. Up to 500 OSG mints per hour across everyone, so try again in about an hour.");
-            await loadRead();
-            setB(key, false);
-            return;
-          }
-          if (m2.toLowerCase().indexOf("no reward") !== -1) {
-            showToast("ℹ️ Reward moved to storage. Nothing to mint right now.");
-            await loadRead();
-            setB(key, false);
-            return;
-          }
-          throw e2;
+          showToast(await mintFailText(signer, wallet, e2));
+          await loadRead();
+          setB(key, false);
+          return;
         }
       } else {
         await (await term[method](arg, { gasLimit: (await term[method].estimateGas(arg)) + 900000n })).wait();
@@ -8551,13 +8647,31 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
     const signer = await ensureReady();
     if (!signer) return;
     setBusy((b) => ({ ...b, cl: true }));
+    // The step that is running, so a failure can be checked on our own nodes.
+    let stage = null;
     try {
+      const tierPend = (tierPositions || []).reduce((t, tp) => t + (Number(tp.pending) || 0), 0);
+      const extra = myPending + tierPend;
+      // Check the mint limits before anything is sent: if the claim cannot
+      // mint now, say until when, and spend no gas.
+      const pf0 = await mintPreflight(signer, wallet, extra > 0 ? parseUnits(extra.toFixed(6), 18) : 0n);
+      if (pf0.ok && !(pf0.owed > 0)) {
+        showToast("ℹ️ Nothing to claim yet.");
+        return;
+      }
+      if (pf0.ok && !pf0.fits) {
+        showToast(capMsg(pf0));
+        return;
+      }
       const mining = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, signer);
       // LPMining claimAll reverts "no positions" for a wallet that only holds
       // 180 / 540-day locks, so it runs only when the 365-day lock has reward.
       if (myPending > 0) {
+        stage = { addr: ADDRESSES.lpMining, abi: LP_MINING_ABI, fn: "claimAll", args: [], sent: false };
         try {
+          await mining.claimAll.staticCall();
           var mined = await mining.claimAll({ gasLimit: (await mining.claimAll.estimateGas()) + 900000n });
+          stage.sent = true;
           await mined.wait();
         } catch (e1) {
           var m1 = (e1 && (e1.shortMessage || e1.reason || e1.message)) || "";
@@ -8571,9 +8685,11 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       // 180 / 540-day locks: collect their reward too, before the mint below.
       if ((tierPositions || []).some((tp) => Number(tp.pending) > 0)) {
         const tc = new Contract(ADDRESSES.lpTiers, LP_TIERS_ABI, signer);
+        stage = { addr: ADDRESSES.lpTiers, abi: LP_TIERS_ABI, fn: "claimAll", args: [], sent: false };
         try {
           await tc.claimAll.staticCall();
           var minedT = await tc.claimAll({ gasLimit: (await tc.claimAll.estimateGas()) + 900000n });
+          stage.sent = true;
           await minedT.wait();
         } catch (e3) {
           var m3 = (e3 && (e3.shortMessage || e3.reason || e3.message)) || "";
@@ -8585,41 +8701,26 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         }
       }
       const pf = await mintPreflight(signer, wallet);
-        if (pf.ok && pf.mintable <= 0) {
-          showToast("⏳ This hour's 500 OSG limit is used up. Your " + pf.owed.toFixed(2) + " OSG stays safe on-chain. Try again in about " + pf.waitMin + " min.");
-          await loadRead();
-          if (typeof setB === "function") setB(key, false);
-          return;
-        }
-        showToast("2/2 — Minting OSG to wallet…");
+      if (pf.ok && !pf.fits) {
+        showToast(pf.owed > 0 ? capMsg(pf) : "ℹ️ Moved to your secured rewards. Nothing to mint right now.");
+        await loadRead();
+        return;
+      }
+      showToast("2/2 — Minting OSG to wallet…");
       const poolC = new Contract(ADDRESSES.pool, POOL_ABI, signer);
+      stage = null;
       try {
+        await poolC.claim.staticCall();
         await (await poolC.claim({ gasLimit: (await poolC.claim.estimateGas()) + 900000n, type: 0 })).wait();
       } catch (e2) {
-        var m2 = (e2 && (e2.shortMessage || e2.reason || e2.message)) || "";
-        if (
-          m2.indexOf("Mint failed") !== -1 ||
-          m2.indexOf("reward restored") !== -1 ||
-          m2.indexOf("Hourly hard cap") !== -1 ||           m2.toLowerCase().indexOf("reverted") !== -1 ||           m2.toLowerCase().indexOf("reverted") !== -1
-        ) {
-          showToast("⏳ Could not mint just now. Your reward stays safe on-chain. Up to 500 OSG mints per hour across everyone, so try again in about an hour.");
-          await loadRead();
-          return;
-        }
-        if (m2.toLowerCase().indexOf("no reward") !== -1) {
-          showToast("ℹ️ Reward moved to storage. Nothing to mint right now.");
-          await loadRead();
-          return;
-        }
-        throw e2;
+        showToast(await mintFailText(signer, wallet, e2));
+        await loadRead();
+        return;
       }
-      /* the wait already happened above; the next line is left as a no-op */
-      var tx = { wait: async function () { return null; } };
-      await tx.wait();
       showToast("💰 Reward claimed!");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + txErr(e, "Claim failed"));
+      showToast("❌ " + (await txFailText(e, "Claim failed", stage, wallet)));
     } finally {
       setBusy((b) => ({ ...b, cl: false }));
     }
@@ -13172,7 +13273,7 @@ export default function App() {
         showToast("2/2 — " + (t.tClaimStep2 || "Minting OSG to wallet..."));
         const pf = await mintPreflight(signer, wallet);
         if (pf.ok && pf.mintable <= 0) {
-          showToast("⏳ This hour's 500 OSG limit is used up. Your " + pf.owed.toFixed(2) + " OSG stays safe on-chain. Try again in about " + pf.waitMin + " min.");
+          showToast(capMsg(pf));
           await loadData(wallet);
           setBusyKey("claim", false);
           return;
@@ -13186,21 +13287,12 @@ export default function App() {
         await loadData(wallet);
       } catch (e) {
         var m = (e && (e.shortMessage || e.reason || e.message)) || "";
-        // Friendly message for the hourly-cap restore case
-        if (
-          m.indexOf("Mint failed") !== -1 ||
-          m.indexOf("reward restored") !== -1
-        ) {
-          showToast(
-            "⏳ " +
-              (t.tCapHit ||
-                "Hourly cap reached (500 OSG/hr). Reward is safe — try again in ~1 hour."),
-          );
-        } else if (m.toLowerCase().indexOf("no reward") !== -1) {
-          showToast("ℹ️ " + (t.tNoReward || "No claimable reward right now."));
-        } else {
-          showToast(m.indexOf("reverted") !== -1 || m.indexOf("cap exceeded") !== -1 ? "⏳ Could not mint just now. Your reward stays safe on-chain. Up to 500 OSG mints per hour across everyone, so try again in about an hour." : "❌ " + (m || t.tClaimFail));
-        }
+        var mm = String((e && (e.reason || e.shortMessage || e.message)) || "");
+        showToast(
+          /mint failed|reward restored|hard cap|no reward/i.test(mm) || isRpcTrouble(e)
+            ? await mintFailText(signer, wallet, e)
+            : "❌ " + txErr(e, "Claim failed"),
+        );
         await loadData(wallet);
       } finally {
         setBusyKey("claim", false);
