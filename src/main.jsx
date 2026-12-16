@@ -70,11 +70,41 @@ setTimeout(() => {
   if (open) bootMsg('Connecting to Polygon…')
 }, 1200)
 
+// Last line of defence: if the whole app fails to draw, show a plain
+// message with a Reload button instead of a white page.
+class RootGuard extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { failed: false }
+  }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(err) {
+    try {
+      console.error('[OSG] app error', err)
+    } catch (e) {}
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div role="alert" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center', fontFamily: 'Arial, Helvetica, sans-serif', background: '#08080B', color: '#F4F4F5' }}>
+        <div style={{ fontSize: 26, letterSpacing: 6, color: '#E9B949', fontWeight: 800 }}>OSG</div>
+        <div style={{ fontSize: 17, fontWeight: 800 }}>The app could not open</div>
+        <div style={{ fontSize: 13, color: '#9A9AA8', maxWidth: 320, lineHeight: 1.55 }}>Your funds are safe: nothing was sent from your wallet. Please reload.</div>
+        <button type="button" onClick={() => location.reload()} style={{ minHeight: 44, padding: '0 22px', borderRadius: 14, border: 0, background: '#E9B949', color: '#1a1407', fontWeight: 800, fontSize: 15 }}>Reload</button>
+      </div>
+    )
+  }
+}
+
 pickReferral().finally(() => {
   open = false
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
-      <App />
+      <RootGuard>
+        <App />
+      </RootGuard>
     </React.StrictMode>,
   )
 })

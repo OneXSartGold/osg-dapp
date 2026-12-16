@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Component } from "react";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
 import {
@@ -1772,6 +1772,48 @@ async function eventPassCheck(runner, who) {
     return Object.assign({}, best, { steps: steps, title: (nx && nx.title) || cfg.title || "Event pass", nextTitle: !nx && cfg.next ? cfg.next.title || "" : "", image: (nx && nx.image) || cfg.image || "", nextImage: !nx && cfg.next ? cfg.next.image || "" : "", note: (nx && nx.note) || cfg.note || "", failed: steps.some(function (x) { return x.failed; }) });
   } catch (err) {
     return { error: true };
+  }
+}
+
+// If one tab's code fails while drawing, show a calm card in its place
+// instead of a blank screen. The header and bottom bar keep working, so
+// the member can switch tabs; switching resets the card.
+class TabGuard extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err, info) {
+    try {
+      console.error("[OSG] page error", err, info && info.componentStack);
+    } catch (e) {}
+  }
+  componentDidUpdate(prev) {
+    if (prev.tabKey !== this.props.tabKey && this.state.failed) this.setState({ failed: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const btn = { minHeight: 44, padding: "0 18px", borderRadius: 14, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" };
+    return (
+      <div className="card" role="alert" style={{ marginTop: 20, textAlign: "center", padding: "26px 18px" }}>
+        <div style={{ fontSize: 30 }}>⚠️</div>
+        <div style={{ fontSize: 17, fontWeight: 800, color: C.txt, marginTop: 8 }}>This page could not open</div>
+        <div style={{ fontSize: 13, color: C.txt2, marginTop: 8, lineHeight: 1.55 }}>
+          Your funds are safe: nothing was sent from your wallet. Reload the app, or go back to Home.
+        </div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 16, flexWrap: "wrap" }}>
+          <button type="button" className="btn-gold" style={btn} onClick={() => location.reload()}>
+            Reload
+          </button>
+          <button type="button" className="btn-ghost" style={btn} onClick={() => this.props.onHome && this.props.onHome()}>
+            Go to Home
+          </button>
+        </div>
+      </div>
+    );
   }
 }
 
@@ -13666,6 +13708,7 @@ export default function App() {
         })()}
         {/* SCREEN */}
         <main className="screen" onClick={() => setLangOpen(false)}>
+          <TabGuard tabKey={tab} onHome={() => setTab("dashboard")}>
           
          {tab === "dashboard" && (
     <Dashboard
@@ -13770,6 +13813,7 @@ export default function App() {
               👆 {t.connectSee}
             </div>
           )}
+          </TabGuard>
         </main>
         {/* BOTTOM NAV */}
         {!chatFullscreen && (
