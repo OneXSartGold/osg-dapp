@@ -1783,14 +1783,39 @@ function txErr(e, fallback) {
     return "Not enough POL in your wallet for this and its gas fee.";
   var why = (e && (e.reason || (e.revert && e.revert.name))) || "";
   // A receipt means it did go out and failed on-chain (gas was spent).
-  if (e && e.receipt) return "Sent, but it failed on-chain" + (why ? ": " + why : "") + ". Check it on Polygonscan.";
+  if (e && e.receipt) return "Sent, but it failed on-chain" + (why ? ": " + (REVERT_TEXT[why] || why) : "") + ". Check it on Polygonscan.";
   if (isRpcTrouble(e))
     return "Your wallet's network connection (RPC) did not answer. Refresh in a minute to see whether it went through before trying again. " + RPC_HELP;
-  if (why) return "Not sent. The contract says: " + why;
+  if (why) return "Not sent. " + (REVERT_TEXT[why] || "The contract says: " + why);
   if (low.indexOf("missing revert data") !== -1 || low.indexOf("execution reverted") !== -1)
     return (fallback || "Not sent") + ". The contract refused it without giving a reason.";
   return m || fallback || "Not sent";
 }
+
+// Contract error names (Referral v6, Spot v6, OpenZeppelin) in plain words.
+var REVERT_TEXT = {
+  AlreadyRegistered: "This wallet is already on a team, so it cannot join another one.",
+  CannotReferSelf: "Your own wallet cannot be your sponsor.",
+  UplineInLegacy: "This wallet already has an upline from the earlier referral programme.",
+  ReferrerStakeTooLow: "This sponsor's stake is below the minimum, so they cannot add members yet. Ask them to stake first.",
+  WouldLoop: "This sponsor is already in your own team, so they cannot be your upline.",
+  ZeroAddress: "The address is missing or not valid.",
+  NoBudget: "Today's referral budget is used up. What you are owed stays safe.",
+  PartPaused: "This part is paused right now.",
+  Frozen: "Rewards are on hold right now.",
+  EnforcedPause: "This contract is paused right now.",
+  RankHoldNotMet: "Your rank must be held for 24 hours before its bonus starts.",
+  RankNoLongerMet: "Your directs no longer meet this rank. Update your rank first.",
+  NoRank: "You do not have a rank yet.",
+  NothingAccrued: "Nothing new has built up yet.",
+  NothingOwed: "There is nothing to collect yet.",
+  NotYourDirect: "One of these wallets is not your direct.",
+  TooMany: "Too many wallets in one go.",
+  SpotOff: "The spot bonus is switched off right now.",
+  NotEligible: "These stakes do not pay a spot bonus to this wallet.",
+  AfterRank: "You have reached Rank 2, so these stakes no longer pay a spot bonus.",
+  BeforeStart: "These stakes were made before the spot bonus started.",
+};
 
 var RPC_HELP = "If this keeps happening, set the Polygon RPC in your wallet to https://polygon-bor-rpc.publicnode.com";
 
@@ -1829,7 +1854,8 @@ function whenText(ms) {
 }
 
 // The sentence for a claim that cannot mint now, from mintPreflight().
-function capMsg(pf) {
+function capMsg(pf, lead) {
+  if (lead) return lead + capMsg(pf).replace(/^⏳ /, "");
   if (!pf || !pf.ok) return "⏳ Could not mint just now. Your reward stays safe on-chain. Try again in a few minutes.";
   if (!(pf.owed > 0)) return "ℹ️ Nothing to mint right now.";
   var safe = " Your " + fmt(pf.owed, 2) + " OSG stays safe on-chain.";
@@ -1841,6 +1867,38 @@ function capMsg(pf) {
     "⏳ Only " + fmt(pf.hourLeft, 2) + " OSG of this hour's 500 OSG mint limit is left, and this claim mints " + fmt(pf.chunk, 2) + " OSG." +
     safe + " Try again after " + whenText(pf.hourResetAt) + "."
   );
+}
+
+// A sponsor can add members only with at least minReferrerStake staked.
+// Read both live, so a new member is told before the wallet opens.
+async function sponsorCanAdd(sponsor, showToast) {
+  try {
+    const r = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, new FallbackProvider());
+    const [min, have] = await Promise.all([r.minReferrerStake(), r.stakeOf(sponsor)]);
+    if (have < min) {
+      showToast(
+        "❌ Not sent. This sponsor needs at least " + fmt(Number(min) / 1e18, 0) +
+          " OSG staked before they can add members. Ask them to stake first.",
+      );
+      return false;
+    }
+  } catch (e) {
+    /* could not read: the simulated call below still guards */
+  }
+  return true;
+}
+
+// When the RewardPool's daily budgets (staking, mining, referral) start
+// again: its day counts from its own start time, not from midnight.
+async function poolDayResetText() {
+  try {
+    const pl = new Contract(ADDRESSES.pool, ["function startTime() view returns (uint256)"], new FallbackProvider());
+    const st = Number(await pl.startTime());
+    const now = Math.floor(Date.now() / 1000);
+    return whenText((st + (Math.floor((now - st) / 86400) + 1) * 86400 + 60) * 1000);
+  } catch (e) {
+    return "";
+  }
 }
 
 // RewardPool.claim() did not go through: say why, with the wait time when
@@ -1874,7 +1932,7 @@ async function txFailText(e, fallback, stage, from) {
   } catch (e2) {
     if (isRpcTrouble(e2)) return "Nothing was sent. The Polygon network is not answering right now. Check your internet and try again in a minute.";
     var why = e2 && (e2.reason || (e2.revert && e2.revert.name));
-    if (why) return "Not sent. The contract says: " + why;
+    if (why) return "Not sent. " + (REVERT_TEXT[why] || "The contract says: " + why);
     return plain;
   }
 }
@@ -2257,18 +2315,19 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
     setReg(function (s) {
       return { ...s, busy: true };
     });
+    const stage = {};
     try {
       const core = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
+      if (!(await sponsorCanAdd(sponsor, showToast))) return;
       showToast("Joining…");
-      /* Legacy transaction type, as on the claim steps. Some in-app browsers
-         do not build a valid EIP-1559 transaction, and this is the first
-         write a brand new member ever makes. */
-      const tx = await core.register(sponsor, { type: 0 });
-      await tx.wait();
+      // Legacy transaction type, as on the claim steps. Some in-app browsers
+      // do not build a valid EIP-1559 transaction, and this is the first
+      // write a brand new member ever makes.
+      await sendChecked(core, "register", [sponsor], stage, { type: 0 });
       showToast("✓ You are on their team");
       await loadUpline();
     } catch (e) {
-      showToast("⚠️ " + (e.shortMessage || e.reason || e.message || "Failed"));
+      showToast("❌ " + (await txFailText(e, "Joining failed", stage.fn ? stage : null, wallet)));
     } finally {
       setReg(function (s) {
         return { ...s, busy: false };
@@ -3862,24 +3921,23 @@ function Staking({
     setReg(function (s) {
       return { ...s, busy: true };
     });
+    const stage = {};
     try {
       const core = new Contract(
         ADDRESSES.referralV42,
         REFERRAL_V42_ABI,
         signer,
       );
+      if (!(await sponsorCanAdd(sponsor, showToast))) return;
       showToast("Joining…");
       // Legacy transaction type, as on the claim steps. Some in-app browsers
       // do not build a valid EIP-1559 transaction, and this is the first
       // write a brand new member ever makes.
-      const tx = await core.register(sponsor, { type: 0 });
-      await tx.wait();
+      await sendChecked(core, "register", [sponsor], stage, { type: 0 });
       showToast("✓ You are on their team");
       await loadUpline();
     } catch (e) {
-      showToast(
-        "⚠️ " + (e.shortMessage || e.reason || e.message || "Failed"),
-      );
+      showToast("❌ " + (await txFailText(e, "Joining failed", stage.fn ? stage : null, wallet)));
     } finally {
       setReg(function (s) {
         return { ...s, busy: false };
@@ -5343,6 +5401,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
     const signer = await ensureReady();
     if (!signer) return;
     setProving(true);
+    const stage = {};
     try {
             var list = rankDirects();
       if (!list.length) {
@@ -5352,11 +5411,11 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       }
       const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
       showToast("Proving your rank with " + list.length + " directs…");
-      await (await ref.refreshRank(wallet, list, { gasLimit: (await ref.refreshRank.estimateGas(wallet, list)) + 900000n })).wait();
+      await sendChecked(ref, "refreshRank", [wallet, list], stage);
       showToast("🏅 Rank updated");
       await refreshCard();
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || e.reason || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Rank update failed", stage.fn ? stage : null, wallet)));
     }
     setProving(false);
   }
@@ -5373,6 +5432,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       return;
     }
     setCollecting(true);
+    const stage = {};
     try {
       var list = rankDirects();
       if (!list.length) {
@@ -5381,27 +5441,22 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         return;
       }
       const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
-      var accrued = true;
       try {
         showToast("1/2 — Working out what the rank has earned…");
-        await (await ref.accrueRankBonus(wallet, list, { gasLimit: (await ref.accrueRankBonus.estimateGas(wallet, list)) + 900000n })).wait();
+        await sendChecked(ref, "accrueRankBonus", [wallet, list], stage);
       } catch (e1) {
         // Nothing new to add is not a failure when an earlier amount is
-        // still sitting unpaid — go on and collect that instead.
-        accrued = false;
-        if (!(bonus && bonus > 0n)) {
-          showToast("❌ " + (e1.shortMessage || e1.reason || "Nothing to collect yet"));
-          setCollecting(false);
-          return;
-        }
+        // still sitting unpaid — go on and collect that instead. A cancel
+        // in the wallet, or a step already sent, stops here.
+        if (isRejected(e1) || stage.sent || !(bonus && bonus > 0n)) throw e1;
       }
       showToast("2/2 — Moving it to your secured rewards…");
-      await (await ref.claimBonusOwed({ gasLimit: (await ref.claimBonusOwed.estimateGas()) + 900000n })).wait();
-      showToast(accrued ? "🏅 Secured — now claim it on Home" : "🏅 Secured — now claim it on Home");
+      await sendChecked(ref, "claimBonusOwed", [], stage);
+      showToast("🏅 Secured — now claim it on Home");
       setBonus(await ref.bonusOwed(wallet));
       await refreshCard();
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || e.reason || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Collect failed", stage.fn ? stage : null, wallet)));
     }
     setCollecting(false);
   }
@@ -5424,8 +5479,9 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         sum += x.amount;
       }
       if (!pick.length) {
+        const at0 = spot.todayLeft < spot.pool ? await poolDayResetText() : "";
         showToast(spot.todayLeft < spot.pool
-          ? "⏳ Today's spot bonus limit is used up. Your bonus stays safe; collect it tomorrow."
+          ? "⏳ Today's spot bonus limit is used up. Your bonus stays safe; collect it " + (at0 ? "after " + at0 : "tomorrow") + "."
           : "⏳ The bonus pool is being topped up. Your bonus stays safe until then.");
         setSpotBusy(false);
         return;
@@ -5441,10 +5497,11 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         try {
           got6 = await c6.claimSpot.staticCall(a, b, k);
         } catch (e0) {
-          const m0 = String((e0 && (e0.shortMessage || e0.reason || e0.message)) || "");
+          const m0 = String((e0 && ((e0.revert && e0.revert.name) || e0.shortMessage || e0.reason || e0.message)) || "");
+          const at1 = /NoBudget/.test(m0) ? await poolDayResetText() : "";
           showToast(/NoBudget/.test(m0)
-            ? "⏳ Today's spot bonus budget is used up. Your bonus stays safe; collect it tomorrow."
-            : "❌ " + m0);
+            ? "⏳ Today's spot bonus budget is used up. Your bonus stays safe; collect it " + (at1 ? "after " + at1 : "tomorrow") + "."
+            : "❌ " + (await txFailText(e0, "Spot collect failed", { addr: ADDRESSES.spotV6, abi: SPOT_V6_ABI, fn: "claimSpot", args: [a, b, k], sent: false }, wallet)));
           setSpotBusy(false);
           setSpotTick(function (n) { return n + 1; });
           return;
@@ -5470,7 +5527,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       await (await c.claimMany(a, b, k, { gasLimit: gas + gas / 5n + 50000n })).wait();
       showToast("✅ " + fmt(f18(got), 2) + " OSG spot bonus is in your wallet");
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || e.reason || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Spot collect failed", null, wallet)));
     }
     setSpotBusy(false);
     setSpotTick(function (n) { return n + 1; });
@@ -5497,14 +5554,20 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       await (await f(...args, { gasLimit: gas + 900000n })).wait();
     };
     let secured = false;
+    let rankKept = false;
     try {
       const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
       // 1. rank bonus
       if (card && Number(card.rank) > 0 && Number(card.rankHoldRemaining) === 0) {
         const list = rankDirects();
         if (list.length) {
-          try { await send(ref, "accrueRankBonus", [wallet, list], "1/4 — Adding up your rank bonus…"); }
-          catch (e) { /* nothing new to add yet, or the rank is not met today */ }
+          try {
+            await send(ref, "accrueRankBonus", [wallet, list], "1/4 — Adding up your rank bonus…");
+            rankKept = true;
+          } catch (e) {
+            if (isRejected(e)) throw e;
+            /* nothing new to add yet, or the rank is not met today */
+          }
         }
       }
       // 2. spot bonus
@@ -5516,7 +5579,11 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
             "2/4 — Collecting your spot bonus…");
           secured = true;
         } catch (e) {
-          if (/NoBudget/.test(errMsg(e))) showToast("⏳ Today's spot budget is used up; the spot bonus waits for tomorrow.");
+          if (isRejected(e)) throw e;
+          if (/NoBudget/.test(errMsg(e) + ((e && e.revert && e.revert.name) || ""))) {
+            const atS = await poolDayResetText();
+            showToast("⏳ Today's spot budget is used up; the spot bonus waits until " + (atS || "tomorrow") + ".");
+          }
         }
       }
       // 3. commission + rank bonus + task
@@ -5524,27 +5591,37 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         await send(ref, "claimAll", [], "3/4 — Moving commission and bonuses to your secured rewards…");
         secured = true;
       } catch (e) {
-        if (/NoBudget/.test(errMsg(e))) showToast("⏳ Today's referral budget is used up. What you are owed stays safe; claim again tomorrow.");
+        if (isRejected(e)) throw e;
+        if (/NoBudget/.test(errMsg(e) + ((e && e.revert && e.revert.name) || ""))) {
+          const atR = await poolDayResetText();
+          showToast("⏳ Today's referral budget is used up. What you are owed stays safe; claim again after " + (atR || "tomorrow") + ".");
+        }
       }
       // 4. mint to the wallet
       const pf = await mintPreflight(signer, wallet);
       if (pf.ok && pf.owed <= 0) {
         showToast(secured ? "ℹ️ Secured. Nothing to mint right now." : "ℹ️ Nothing to claim right now.");
       } else if (pf.ok && pf.mintable <= 0) {
-        showToast(capMsg(pf));
+        showToast(
+          rankKept
+            ? capMsg(pf, "✅ Secured, and your rank stays active for 8 more days. Minting to your wallet waits: ")
+            : secured
+              ? capMsg(pf, "✅ Secured. Minting to your wallet waits: ")
+              : capMsg(pf),
+        );
       } else {
         const poolR = new Contract(ADDRESSES.pool, POOL_ABI, signer);
         try {
           setAllStep("4/4 — Minting OSG to your wallet…");
           showToast("4/4 — Minting OSG to your wallet…");
-          await (await poolR.claim({ gasLimit: (await poolR.claim.estimateGas()) + 900000n, type: 0 })).wait();
+          await sendChecked(poolR, "claim", [], null, { type: 0 });
           showToast("💰 Claimed. The OSG is in your wallet.");
         } catch (e2) {
           showToast(await mintFailText(signer, wallet, e2));
         }
       }
     } catch (e) {
-      showToast("❌ " + (errMsg(e) || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Collect failed", null, wallet)));
     }
     setAllStep("");
     setAllBusy(false);
@@ -5557,34 +5634,45 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
     const signer = await ensureReady();
     if (!signer) return;
     setClaiming(true);
+    const stage = {};
     try {
-      const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
-      showToast("1/2 — Moving commission to pool…");
-      await (await ref.claimMyReferral({ gasLimit: (await ref.claimMyReferral.estimateGas()) + 900000n })).wait();
-      const pf = await mintPreflight(signer, wallet);
-      if (pf.ok && pf.mintable <= 0) {
-        showToast(capMsg(pf));
-        await refreshCard();
-        setClaiming(false);
+      // Mint limits first, with the commission added: if it cannot mint
+      // now, say until when, and send nothing.
+      const owedNow = card ? Number(f18(card.owed)) || 0 : 0;
+      const pf0 = await mintPreflight(signer, wallet, owedNow > 0 ? parseUnits(owedNow.toFixed(6), 18) : 0n);
+      if (pf0.ok && !(pf0.owed > 0)) {
+        showToast("ℹ️ There is no commission to collect yet.");
         return;
       }
-
+      if (pf0.ok && !pf0.fits) {
+        showToast(capMsg(pf0));
+        return;
+      }
+      const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
+      if (owedNow > 0) {
+        showToast("1/2 — Moving commission to pool…");
+        await sendChecked(ref, "claimMyReferral", [], stage);
+      }
+      const pf = await mintPreflight(signer, wallet);
+      if (pf.ok && !pf.fits) {
+        showToast(pf.owed > 0 ? capMsg(pf, "✅ Secured. Minting to your wallet waits: ") : "ℹ️ Nothing to mint right now.");
+        return;
+      }
       showToast("2/2 — Minting OSG to wallet…");
       const poolR = new Contract(ADDRESSES.pool, POOL_ABI, signer);
       try {
-        await (await poolR.claim({ gasLimit: (await poolR.claim.estimateGas()) + 900000n, type: 0 })).wait();
+        await sendChecked(poolR, "claim", [], null, { type: 0 });
       } catch (e2) {
         showToast(await mintFailText(signer, wallet, e2));
-        await refreshCard();
-        setClaiming(false);
         return;
       }
       showToast("💰 Commission received");
-      await refreshCard();
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Collect failed", stage.fn ? stage : null, wallet)));
+    } finally {
+      await refreshCard();
+      setClaiming(false);
     }
-    setClaiming(false);
   }
   return (
     <div className="page stag">
