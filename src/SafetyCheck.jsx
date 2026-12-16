@@ -19,7 +19,7 @@ const ORANGE = "#F59E0B";
 const BLUE = "#38BDF8";
 const TXT = "#F4F4F5";
 const TXT2 = "#9A9AA8";
-const TXT3 = "#5E5E6E";
+const TXT3 = "#8A8A99";
 const EDGE = "rgba(255,255,255,.08)";
 
 const RISK = {

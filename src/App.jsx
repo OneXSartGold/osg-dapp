@@ -726,9 +726,9 @@ const STYLES = `
   --line2:rgba(10,31,102,.17);
   --txt:#0B1B3F;
   --txt2:#4A5D86;
-  --txt3:#8494B8;
-  --gold1:#A8650F;
-  --gold2:#C98A1E;
+  --txt3:#58688C;
+  --gold1:#94570B;
+  --gold2:#9A5F0C;
   --gold3:#8A5410;
   --green:#15803D;
   --red:#DC2626;
@@ -851,7 +851,7 @@ const STYLES = `
   --k-f3b7b9:#BB1B20;
   --k-f4f5f8:#525F84;
   --k-f6eaff:#7A00D6;
-  --k-f7d27a:#CF9407;
+  --k-f7d27a:#94570B;
   --k-f7faff:#0050D6;
   --k-fce9b0:#D39F03;
   --k-fceab0:#D3A203;
@@ -1034,7 +1034,7 @@ const STYLES = `
 .emit-track{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
 .emit-fill{height:100%;background:linear-gradient(90deg,#7DD3FC,#38BDF8)}
 .emit-line{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;
-  font-size:8.5px;color:#5E5E6E;margin-top:6px;letter-spacing:.03em}
+  font-size:11px;color:#5E5E6E;margin-top:6px;letter-spacing:.03em}
 .emit-chain{position:absolute;left:0;right:0;bottom:14px;display:flex;gap:5px;
   justify-content:center;align-items:flex-end;height:28px}
 .emit-blk{width:24px;height:24px;border-radius:5px;
@@ -1067,10 +1067,10 @@ const STYLES = `
 .cert-frame1,.cert-frame2{position:absolute;border-radius:13px;pointer-events:none}
 .cert-frame1{inset:8px;border:1px solid var(--k-rgba_233_185_73_24, rgba(233,185,73,.24))}
 .cert-frame2{inset:12px;border:1px solid var(--k-rgba_233_185_73_10, rgba(233,185,73,.10))}
-.cert-corner{position:absolute;color:${C.gold3};font-size:9px;opacity:.7;z-index:2}
+.cert-corner{position:absolute;color:${C.gold3};font-size:11px;opacity:.7;z-index:2}
 .cert-corner.tl{top:14px;left:16px}.cert-corner.tr{top:14px;right:16px}.cert-corner.bl{bottom:14px;left:16px}.cert-corner.br{bottom:14px;right:16px}
 .cert-in{position:relative;z-index:1}
-.cert-eyebrow{text-align:center;font-size:9px;letter-spacing:3.5px;text-transform:uppercase;color:${C.gold3};font-weight:700}
+.cert-eyebrow{text-align:center;font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:${C.gold3};font-weight:700}
 .cert-medal{margin:13px auto 0;width:104px;height:104px;position:relative;display:flex;align-items:center;justify-content:center}
 .cert-medal::before{content:"";position:absolute;inset:-6px;border-radius:50%;z-index:0;background:radial-gradient(circle,var(--k-rgba_233_185_73_30, rgba(233,185,73,.30)) 0%,var(--k-rgba_233_185_73_08, rgba(233,185,73,.08)) 45%,transparent 72%)}
 .cert-medal img{width:104px;height:104px;object-fit:contain;position:relative;z-index:1;filter:drop-shadow(0 6px 14px var(--k-rgba_0_0_0_55, rgba(0,0,0,.55)))}
@@ -1078,22 +1078,22 @@ const STYLES = `
 .cert-shine::after{content:"";position:absolute;top:-60%;left:-30%;width:40%;height:220%;background:linear-gradient(90deg,transparent,var(--k-rgba_255_255_255_30, rgba(255,255,255,.30)),transparent);transform:rotate(18deg);animation:certsweep 4.5s ease-in-out infinite}
 @keyframes certsweep{0%,72%{left:-40%}86%,100%{left:130%}}
 .cert-title{text-align:center;font-family:'Bricolage Grotesque';font-size:23px;font-weight:800;margin-top:13px;letter-spacing:.2px;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.cert-ticker{text-align:center;font-size:10px;letter-spacing:5px;color:${C.txt3};margin-top:4px;font-weight:600}
+.cert-ticker{text-align:center;font-size:11px;letter-spacing:5px;color:${C.txt3};margin-top:4px;font-weight:600}
 .cert-rule{display:flex;align-items:center;gap:10px;margin:18px 4px}
 .cert-rule .ln{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--k-rgba_233_185_73_32, rgba(233,185,73,.32)),transparent)}
-.cert-rule .dot{color:${C.gold3};font-size:8px}
+.cert-rule .dot{color:${C.gold3};font-size:11px}
 .cert-fine{display:flex;align-items:stretch;margin:2px 0 4px}
 .cert-fine .col{flex:1;text-align:center;padding:2px 4px}
-.cert-fine .k{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:${C.txt3};font-weight:700}
+.cert-fine .k{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:${C.txt3};font-weight:700}
 .cert-fine .v{font-size:15px;font-weight:700;margin-top:6px}
 .cert-fine .v.gr{color:${C.green}}
 .cert-fine .vline{width:1px;background:linear-gradient(180deg,transparent,var(--k-rgba_233_185_73_22, rgba(233,185,73,.22)),transparent)}
 .cert-serial{margin:16px 0 0;text-align:center}
-.cert-serial .k{font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:${C.txt3};margin-bottom:8px}
+.cert-serial .k{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:${C.txt3};margin-bottom:8px}
 .cert-serial .row{display:inline-flex;align-items:center;gap:11px;background:linear-gradient(180deg,var(--k-rgba_0_0_0_45, rgba(0,0,0,.45)),var(--k-rgba_0_0_0_25, rgba(0,0,0,.25)));border:1px solid var(--k-rgba_233_185_73_22, rgba(233,185,73,.22));border-radius:10px;padding:9px 9px 9px 14px}
 .cert-serial .v{font-family:'JetBrains Mono';font-size:13px;color:${C.gold1};letter-spacing:.5px}
-.cert-cp{font-size:9px;font-weight:800;letter-spacing:.5px;color:var(--k-2a1d04, #2a1d04);border:none;cursor:pointer;border-radius:7px;padding:6px 11px;background:linear-gradient(180deg,var(--k-fceab0, #FCEAB0),${C.gold2});box-shadow:0 1px 0 var(--k-rgba_255_255_255_5, rgba(255,255,255,.5)) inset}
-.cert-issued{text-align:center;font-size:9.5px;color:${C.txt3};margin-top:11px;letter-spacing:.4px}
+.cert-cp{font-size:11px;font-weight:800;letter-spacing:.5px;color:var(--k-2a1d04, #2a1d04);border:none;cursor:pointer;border-radius:7px;padding:6px 11px;background:linear-gradient(180deg,var(--k-fceab0, #FCEAB0),${C.gold2});box-shadow:0 1px 0 var(--k-rgba_255_255_255_5, rgba(255,255,255,.5)) inset}
+.cert-issued{text-align:center;font-size:11px;color:${C.txt3};margin-top:11px;letter-spacing:.4px}
 .cert-issued b{color:${C.green};font-weight:700}
 .cert-issued .pipe{color:var(--k-rgba_233_185_73_3, rgba(233,185,73,.3));margin:0 7px}
 .cert-acts{display:flex;flex-direction:column;gap:9px;margin-top:18px}
@@ -1103,13 +1103,13 @@ const STYLES = `
 .cert-q:hover{filter:brightness(1.06)}
 .cert-mm svg,.cert-q svg{width:18px;height:18px;flex:none}
 .cert-links{display:flex;gap:7px;margin-top:13px}
-.cert-links a{flex:1;text-align:center;font-size:10.5px;font-weight:600;color:${C.gold1};text-decoration:none;border:1px solid var(--k-rgba_233_185_73_20, rgba(233,185,73,.20));border-radius:9px;padding:9px 4px;background:var(--k-rgba_233_185_73_04, rgba(233,185,73,.04))}
+.cert-links a{flex:1;text-align:center;font-size:11px;font-weight:600;color:${C.gold1};text-decoration:none;border:1px solid var(--k-rgba_233_185_73_20, rgba(233,185,73,.20));border-radius:9px;padding:9px 4px;background:var(--k-rgba_233_185_73_04, rgba(233,185,73,.04))}
 .cert-links a:hover{background:var(--k-rgba_233_185_73_10, rgba(233,185,73,.10))}
 /* ===== OSGScan (mobile-first + website-ready) ===== */
 .scan{position:relative;width:100%}
 .scan-head{display:flex;align-items:center;gap:13px;padding:6px 4px 6px}
 .scan-head img{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:0 6px 16px var(--k-rgba_0_0_0_5, rgba(0,0,0,.5))}
-.scan-eyebrow{font-size:9px;letter-spacing:3.5px;text-transform:uppercase;color:${C.gold3};font-weight:700}
+.scan-eyebrow{font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:${C.gold3};font-weight:700}
 .scan-h1{font-family:'Bricolage Grotesque';font-size:25px;font-weight:800;margin:4px 0 2px;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .scan-sub{font-size:12px;color:${C.txt2};display:flex;align-items:center;gap:7px}
 .scan-dot{width:7px;height:7px;border-radius:50%;background:${C.green};animation:scanpulse 2.2s infinite}
@@ -1117,7 +1117,7 @@ const STYLES = `
 
 .scan-trio{display:flex;gap:8px;margin:16px 0 12px}
 .scan-stat{flex:1;background:linear-gradient(180deg,${C.card},var(--k-121219, #121219));border:1px solid ${C.line};border-radius:14px;padding:13px 10px;text-align:center}
-.scan-stat .k{font-size:8.5px;letter-spacing:1.2px;text-transform:uppercase;color:${C.txt3};font-weight:700}
+.scan-stat .k{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:${C.txt3};font-weight:700}
 .scan-stat .v{font-family:'JetBrains Mono';font-size:16px;font-weight:700;margin-top:7px}
 .scan-stat .v.g{color:${C.green}}
 .scan-spark{height:18px;margin-top:7px;display:flex;align-items:flex-end;gap:2px;justify-content:center}
@@ -1126,16 +1126,16 @@ const STYLES = `
 .scan-card{background:linear-gradient(180deg,${C.card},var(--k-121219, #121219));border:1px solid ${C.line};border-radius:16px;padding:16px;margin-bottom:12px}
 .scan-ctitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
 .scan-ctitle .t{font-family:'Bricolage Grotesque';font-size:14px;font-weight:700}
-.scan-ctitle .tag{font-size:8.5px;letter-spacing:1px;text-transform:uppercase;color:${C.gold3};font-weight:700;border:1px solid var(--k-rgba_233_185_73_22, rgba(233,185,73,.22));border-radius:6px;padding:3px 7px}
+.scan-ctitle .tag{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${C.gold3};font-weight:700;border:1px solid var(--k-rgba_233_185_73_22, rgba(233,185,73,.22));border-radius:6px;padding:3px 7px}
 .scan-ctitle .tag.soon{color:${C.blue};border-color:var(--k-rgba_56_189_248_3, rgba(56,189,248,.3))}
 
 .scan-supwrap{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
 .scan-big{font-family:'JetBrains Mono';font-size:25px;font-weight:700;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.scan-supmeta{text-align:right;font-size:10px;color:${C.txt3}}
+.scan-supmeta{text-align:right;font-size:11px;color:${C.txt3}}
 .scan-bar{height:9px;border-radius:99px;background:var(--k-0e0e16, #0e0e16);border:1px solid ${C.line};overflow:hidden;display:flex}
 .scan-bar .circ{background:linear-gradient(90deg,${C.gold3},${C.gold1})}
 .scan-bar .burn{background:linear-gradient(90deg,var(--k-5a2a26, #5a2a26),${C.red})}
-.scan-legend{display:flex;gap:14px;margin-top:10px;font-size:10.5px;color:${C.txt2}}
+.scan-legend{display:flex;gap:14px;margin-top:10px;font-size:11px;color:${C.txt2}}
 .scan-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .scan-sg{flex:1}
 .scan-sg .n{font-family:'JetBrains Mono';font-size:13px;color:${C.txt};margin-top:3px}
@@ -1146,8 +1146,8 @@ const STYLES = `
 .scan-dleg .r{display:flex;align-items:center;justify-content:space-between;padding:3px 0}
 .scan-dleg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px;vertical-align:-1px}
 .scan-dleg .a{color:${C.txt2}}
-.scan-dleg .p{font-family:'JetBrains Mono';color:${C.txt2};font-weight:700} .scan-hrow{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid ${C.line}} .scan-hrow:last-child{border-bottom:none} .scan-hbadge{width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono';font-size:10.5px;font-weight:700;color:var(--k-08080b, #08080B);flex:none} .scan-hinfo{flex:1;min-width:0} .scan-htop{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;margin-bottom:6px;gap:8px} .scan-hlab{color:${C.txt};font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .scan-hlab small{color:${C.txt3};font-weight:400;font-family:'JetBrains Mono';margin-left:5px} .scan-hpct{font-family:'JetBrains Mono';font-weight:700;color:${C.txt};flex:none} .scan-hbar{height:6px;border-radius:99px;background:var(--k-0d0d13, #0d0d13);overflow:hidden} .scan-hbar i{display:block;height:100%;border-radius:99px}
-.scan-soonpill{display:inline-block;margin-top:11px;font-size:10px;color:${C.blue};background:var(--k-rgba_56_189_248_08, rgba(56,189,248,.08));border:1px solid var(--k-rgba_56_189_248_25, rgba(56,189,248,.25));border-radius:8px;padding:7px 10px;text-align:center;width:100%}
+.scan-dleg .p{font-family:'JetBrains Mono';color:${C.txt2};font-weight:700} .scan-hrow{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid ${C.line}} .scan-hrow:last-child{border-bottom:none} .scan-hbadge{width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono';font-size:11px;font-weight:700;color:var(--k-08080b, #08080B);flex:none} .scan-hinfo{flex:1;min-width:0} .scan-htop{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;margin-bottom:6px;gap:8px} .scan-hlab{color:${C.txt};font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .scan-hlab small{color:${C.txt3};font-weight:400;font-family:'JetBrains Mono';margin-left:5px} .scan-hpct{font-family:'JetBrains Mono';font-weight:700;color:${C.txt};flex:none} .scan-hbar{height:6px;border-radius:99px;background:var(--k-0d0d13, #0d0d13);overflow:hidden} .scan-hbar i{display:block;height:100%;border-radius:99px}
+.scan-soonpill{display:inline-block;margin-top:11px;font-size:11px;color:${C.blue};background:var(--k-rgba_56_189_248_08, rgba(56,189,248,.08));border:1px solid var(--k-rgba_56_189_248_25, rgba(56,189,248,.25));border-radius:8px;padding:7px 10px;text-align:center;width:100%}
 
 .scan-inpwrap{display:flex;gap:8px;margin-bottom:13px}
 .scan-inp{flex:1;background:var(--k-0e0e16, #0e0e16);border:1px solid ${C.line2};border-radius:10px;padding:12px 13px;color:${C.txt};font-family:'JetBrains Mono';font-size:12px}
@@ -1156,14 +1156,14 @@ const STYLES = `
 .scan-res{background:var(--k-0e0e16, #0e0e16);border:1px solid ${C.line};border-radius:12px;padding:14px}
 .scan-res .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .scan-res .top .a{font-family:'JetBrains Mono';font-size:12px;color:${C.txt2}}
-.scan-pill{font-size:9.5px;font-weight:700;border-radius:99px;padding:4px 9px;color:${C.green};background:var(--k-rgba_70_208_138_12, rgba(70,208,138,.12));border:1px solid var(--k-rgba_70_208_138_3, rgba(70,208,138,.3))}
+.scan-pill{font-size:11px;font-weight:700;border-radius:99px;padding:4px 9px;color:${C.green};background:var(--k-rgba_70_208_138_12, rgba(70,208,138,.12));border:1px solid var(--k-rgba_70_208_138_3, rgba(70,208,138,.3))}
 .scan-res .grid{display:flex;gap:10px}
 .scan-res .cell{flex:1;text-align:center;background:var(--k-rgba_255_255_255_02, rgba(255,255,255,.02));border:1px solid ${C.line};border-radius:10px;padding:11px 6px}
-.scan-res .cell .k{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:${C.txt3};font-weight:700}
+.scan-res .cell .k{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${C.txt3};font-weight:700}
 .scan-res .cell .v{font-family:'JetBrains Mono';font-size:16px;font-weight:700;margin-top:6px}
 .scan-res .cell .v.gold{color:${C.gold1}}
 .scan-res .cell.b{opacity:.45}
-.scan-note{font-size:9.5px;color:${C.txt3};margin-top:10px;text-align:center}
+.scan-note{font-size:11px;color:${C.txt3};margin-top:10px;text-align:center}
 
 .scan-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid ${C.line}}
 .scan-row:last-child{border-bottom:none}
@@ -1175,7 +1175,7 @@ const STYLES = `
 
 .scan-txr{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid ${C.line};font-size:11px;filter:blur(2px);opacity:.5}
 .scan-txr:last-child{border-bottom:none}
-.scan-txr .ty{font-size:9px;font-weight:700;border-radius:5px;padding:2px 7px;color:${C.green};background:var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))}
+.scan-txr .ty{font-size:11px;font-weight:700;border-radius:5px;padding:2px 7px;color:${C.green};background:var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))}
 .scan-txr .who{font-family:'JetBrains Mono';color:${C.txt2};flex:1}
 .scan-txr .amt{font-family:'JetBrains Mono';color:${C.txt};font-weight:700}
 
@@ -1183,7 +1183,7 @@ const STYLES = `
 .scan-links a{flex:1;min-width:46%;text-align:center;font-size:11px;font-weight:600;color:${C.gold1};text-decoration:none;border:1px solid var(--k-rgba_233_185_73_20, rgba(233,185,73,.20));border-radius:10px;padding:11px 6px;background:var(--k-rgba_233_185_73_04, rgba(233,185,73,.04))}
 .scan-links a:hover{background:var(--k-rgba_233_185_73_10, rgba(233,185,73,.10))}
 
-.scan-foot{text-align:center;font-size:10px;color:${C.txt3};padding:6px 0 2px}
+.scan-foot{text-align:center;font-size:11px;color:${C.txt3};padding:6px 0 2px}
 
 /* website-ready: on wide screens layout widens + cards can sit 2-up (used later when wrapper max-width is raised) */
 .scan-cols{display:grid;grid-template-columns:1fr;gap:12px}
@@ -1205,7 +1205,7 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .brand{display:flex;flex-direction:column;align-items:center;gap:5px}
 .logo-img{width:42px;height:42px;border-radius:12px;object-fit:cover;border:1px solid var(--k-rgba_233_185_73_25, rgba(233,185,73,.25));box-shadow:0 6px 22px -6px var(--k-rgba_233_185_73_45, rgba(233,185,73,.45))}
 .brand .name{font-family:'Bricolage Grotesque';font-weight:800;font-size:15px;letter-spacing:-.3px}
-.brand .sub{font-size:10px;color:${C.txt3};letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+.brand .sub{font-size:11px;color:${C.txt3};letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
 .theme-btn{width:42px;height:42px;flex:0 0 42px;border-radius:12px;border:1px solid ${C.line2};background:${C.card};color:${C.gold1};font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .top-right{display:flex;align-items:center;gap:8px;height:42px;align-self:flex-start;min-width:0}
 .wallet-pill{white-space:nowrap;flex:0 0 auto}
@@ -1245,10 +1245,10 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .seal.done{--tex:var(--k-rgba_70_208_138_022, rgba(70,208,138,.022));--bg1:var(--k-0f1d16, #0f1d16);--bg2:var(--k-0c1512, #0c1512);--edge:var(--k-rgba_70_208_138_34, rgba(70,208,138,.34));--inglow:var(--k-rgba_70_208_138_05, rgba(70,208,138,.05));--ink:var(--k-8ff0be, #8FF0BE);--ink3:var(--k-2a9e67, #2A9E67);--gradnow:linear-gradient(135deg,var(--k-8ff0be, #8FF0BE) 0%,var(--k-46d08a, #46D08A) 45%,var(--k-2a9e67, #2A9E67) 100%);--frame1:var(--k-rgba_70_208_138_26, rgba(70,208,138,.26));--frame2:var(--k-rgba_70_208_138_11, rgba(70,208,138,.11));--rule:var(--k-rgba_70_208_138_34, rgba(70,208,138,.34));--halo:var(--k-rgba_70_208_138_32, rgba(70,208,138,.32));--halo2:var(--k-rgba_70_208_138_09, rgba(70,208,138,.09))}
 .seal .f1{position:absolute;inset:8px;border-radius:13px;border:1px solid var(--frame1);pointer-events:none;transition:border-color .7s ease}
 .seal .f2{position:absolute;inset:12px;border-radius:11px;border:1px solid var(--frame2);pointer-events:none;transition:border-color .7s ease}
-.seal .cn{position:absolute;color:var(--ink3);font-size:9px;opacity:.7;z-index:2;transition:color .7s ease}
+.seal .cn{position:absolute;color:var(--ink3);font-size:11px;opacity:.7;z-index:2;transition:color .7s ease}
 .seal .tl{top:14px;left:16px}.seal .tr{top:14px;right:16px}.seal .bl{bottom:14px;left:16px}.seal .br{bottom:14px;right:16px}
 .seal .in{position:relative;z-index:1;text-align:center}
-.seal .eb{font-family:'JetBrains Mono';font-size:9px;letter-spacing:3.5px;text-transform:uppercase;color:var(--ink3);font-weight:700;transition:color .7s ease}
+.seal .eb{font-family:'JetBrains Mono';font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:var(--ink3);font-weight:700;transition:color .7s ease}
 .seal .medal{margin:14px auto 0;width:64px;height:64px;position:relative;display:flex;align-items:center;justify-content:center;color:var(--ink);transition:color .7s ease}
 .seal .medal::before{content:"";position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,var(--halo) 0%,var(--halo2) 45%,transparent 72%);transition:background .7s ease}
 .seal .medal svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
@@ -1257,8 +1257,8 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .seal h3{font-family:'Bricolage Grotesque';font-size:21px;font-weight:800;margin-top:12px;background:var(--gradnow);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .seal .rule{display:flex;align-items:center;gap:10px;margin:15px 4px}
 .seal .rule .ln{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--rule),transparent);transition:background .7s ease}
-.seal .rule .dot{color:var(--ink3);font-size:8px;transition:color .7s ease}
-.seal .k{font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:${C.txt3};font-weight:700}
+.seal .rule .dot{color:var(--ink3);font-size:11px;transition:color .7s ease}
+.seal .k{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:${C.txt3};font-weight:700}
 .seal .v{font-family:'JetBrains Mono';font-size:11px;color:var(--ink);margin-top:7px;word-break:break-all;line-height:1.6;transition:color .7s ease}
 .seal .go{position:relative;overflow:hidden;width:100%;border:none;cursor:pointer;margin-top:16px;font-family:'Hanken Grotesk';font-weight:700;font-size:14.5px;color:var(--k-1a1407, #1A1407);background:${C.grad};border-radius:14px;padding:14px;box-shadow:0 10px 30px -10px var(--k-rgba_233_185_73_55, rgba(233,185,73,.55));transition:.18s}
 .seal .go:active{transform:scale(.98)}
@@ -1284,13 +1284,13 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .stat{background:${C.card};border:1px solid ${C.line};border-radius:14px;padding:12px 10px;position:relative;overflow:hidden}
 .stat .bar{position:absolute;top:0;left:0;right:0;height:2px}
-.stat .t{font-size:10.5px;color:${C.txt3};letter-spacing:.4px;text-transform:uppercase}
+.stat .t{font-size:11px;color:${C.txt3};letter-spacing:.4px;text-transform:uppercase}
 .stat .v{font-family:'JetBrains Mono';font-size:14px;font-weight:600;margin-top:8px;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat .s{font-size:11px;color:${C.txt3};margin-top:3px}
 .sec{font-size:11px;color:${C.txt3};text-transform:uppercase;letter-spacing:1px;font-weight:700;font-family:'Bricolage Grotesque';margin-bottom:12px}
 .mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mini{background:${C.card2};border:1px solid ${C.line};border-radius:12px;padding:10px 12px}
-.mini .k{font-size:10px;color:${C.txt3};text-transform:uppercase;letter-spacing:.4px}
+.mini .k{font-size:11px;color:${C.txt3};text-transform:uppercase;letter-spacing:.4px}
 .mini .vv{font-family:'JetBrains Mono';font-size:14px;font-weight:600;margin-top:3px;color:${C.txt}}
 .mini.good{box-shadow:inset 2px 0 0 var(--k-rgba_70_208_138_55, rgba(70,208,138,.55))}.mini.good .vv{color:${C.green}}
 .mini.osg{box-shadow:inset 2px 0 0 var(--k-rgba_247_210_122_55, rgba(247,210,122,.55))}.mini.osg .vv{color:${C.gold1}}
@@ -1306,7 +1306,7 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .link-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid ${C.line};text-decoration:none;color:inherit}
 .link-row:last-child{border-bottom:none}
 .link-row .ln{font-size:13px;color:${C.txt2}}
-.link-row .la{font-family:'JetBrains Mono';font-size:10.5px;color:${C.txt3}}
+.link-row .la{font-family:'JetBrains Mono';font-size:11px;color:${C.txt3}}
 .tabs2{display:flex;gap:4px;background:${C.card2};border:1px solid ${C.line};border-radius:13px;padding:4px;margin-bottom:14px}
 .tab2{flex:1;padding:11px 4px;border:none;border-radius:9px;cursor:pointer;background:transparent;color:${C.txt3};font-family:'Hanken Grotesk';font-weight:700;font-size:13px;transition:.18s}
 .tab2.on{background:var(--k-rgba_233_185_73_12, rgba(233,185,73,.12));color:${C.gold1};border:1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))}
@@ -1319,7 +1319,7 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .inp-sm{width:100%;background:${C.bg2};border:1px solid ${C.line};border-radius:12px;color:${C.txt};font-family:'JetBrains Mono';font-size:12px;padding:12px 13px;outline:none;margin-top:8px}
 .inp-sm:focus{border-color:var(--k-rgba_233_185_73_5, rgba(233,185,73,.5))}
 .inp-sm::placeholder{color:${C.txt3}}
-.maxb{background:var(--k-rgba_233_185_73_15, rgba(233,185,73,.15));border:1px solid var(--k-rgba_233_185_73_33, rgba(233,185,73,.33));color:${C.gold1};border-radius:6px;padding:3px 9px;font-size:10px;cursor:pointer;font-weight:700}
+.maxb{background:var(--k-rgba_233_185_73_15, rgba(233,185,73,.15));border:1px solid var(--k-rgba_233_185_73_33, rgba(233,185,73,.33));color:${C.gold1};border-radius:6px;padding:3px 9px;font-size:11px;cursor:pointer;font-weight:700}
 .note{display:flex;gap:10px;align-items:flex-start;background:var(--k-rgba_233_185_73_07, rgba(233,185,73,.07));border:1px solid var(--k-rgba_233_185_73_2, rgba(233,185,73,.2));border-radius:13px;padding:13px;font-size:12px;color:${C.txt2};line-height:1.5}
 .lvl{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid ${C.line}}
 .lvl:last-child{border-bottom:none}
@@ -1328,20 +1328,23 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .ref-link{display:flex;gap:8px;align-items:center;margin-top:8px}
 .ref-link .code{flex:1;background:${C.bg2};border:1px dashed var(--k-rgba_233_185_73_4, rgba(233,185,73,.4));border-radius:11px;padding:11px 13px;font-family:'JetBrains Mono';font-size:11px;color:${C.txt2};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .copy-btn{background:${C.grad};color:var(--k-1a1407, #1A1407);border:none;border-radius:11px;padding:0 16px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;flex-shrink:0;box-shadow:0 4px 14px var(--k-rgba_233_185_73_3, rgba(233,185,73,.3))}
-.msg-wrap{position:relative;overflow:hidden;border-radius:20px;min-height:430px;background:${C.bg2};border:1px solid var(--k-rgba_233_185_73_18, rgba(233,185,73,.18))} .p2p-book{display:grid;grid-template-columns:1fr 1fr;gap:10px} .p2p-blabel{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700;margin-bottom:8px} .p2p-blabel.buy{color:${C.green}} .p2p-blabel.sell{color:${C.red}} .p2p-brow{display:flex;justify-content:space-between;padding:6px 2px;font-size:11.5px;position:relative;border-radius:4px} .p2p-brow .p2p-depth{position:absolute;top:0;bottom:0;right:0;opacity:.08;border-radius:4px} .p2p-brow.buy .p2p-depth{background:${C.green}} .p2p-brow.sell .p2p-depth{background:${C.red}} .p2p-brow .price{font-family:'JetBrains Mono';font-weight:600;position:relative} .p2p-brow.buy .price{color:${C.green}} .p2p-brow.sell .price{color:${C.red}} .p2p-brow .amt{font-family:'JetBrains Mono';color:${C.txt2};position:relative} .p2p-bmid{text-align:center;padding:10px 0 6px;border-top:1px solid ${C.line};border-bottom:1px solid ${C.line};margin:8px 0} .p2p-bmid .p{font-family:'JetBrains Mono';font-size:17px;font-weight:700;color:${C.gold1}} .p2p-bmid .s{font-size:9.5px;color:${C.txt3};letter-spacing:1px;text-transform:uppercase;margin-top:2px} .p2p-sidebtns{display:flex;gap:4px;background:${C.card2};border-radius:10px;padding:3px;margin-bottom:12px} .p2p-sidebtn{flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;background:transparent;color:${C.txt3}} .p2p-sidebtn.buy.on{background:var(--k-rgba_70_208_138_15, rgba(70,208,138,.15));color:${C.green};border:1px solid var(--k-rgba_70_208_138_4, rgba(70,208,138,.4))} .p2p-sidebtn.sell.on{background:var(--k-rgba_242_103_92_15, rgba(242,103,92,.15));color:${C.red};border:1px solid var(--k-rgba_242_103_92_4, rgba(242,103,92,.4))} .p2p-btn-buy{width:100%;border:none;cursor:pointer;font-weight:700;font-size:15px;color:var(--k-08150e, #08150E);background:linear-gradient(135deg,var(--k-5ee0a8, #5EE0A8),${C.green});border-radius:14px;padding:15px;margin-top:6px} .p2p-btn-sell{width:100%;border:none;cursor:pointer;font-weight:700;font-size:15px;color:var(--k-2a0906, #2A0906);background:linear-gradient(135deg,var(--k-ff8f86, #FF8F86),${C.red});border-radius:14px;padding:15px;margin-top:6px}
+.msg-wrap{position:relative;overflow:hidden;border-radius:20px;min-height:430px;background:${C.bg2};border:1px solid var(--k-rgba_233_185_73_18, rgba(233,185,73,.18))} .p2p-book{display:grid;grid-template-columns:1fr 1fr;gap:10px} .p2p-blabel{font-size:11px;letter-spacing:1px;text-transform:uppercase;font-weight:700;margin-bottom:8px} .p2p-blabel.buy{color:${C.green}} .p2p-blabel.sell{color:${C.red}} .p2p-brow{display:flex;justify-content:space-between;padding:6px 2px;font-size:11.5px;position:relative;border-radius:4px} .p2p-brow .p2p-depth{position:absolute;top:0;bottom:0;right:0;opacity:.08;border-radius:4px} .p2p-brow.buy .p2p-depth{background:${C.green}} .p2p-brow.sell .p2p-depth{background:${C.red}} .p2p-brow .price{font-family:'JetBrains Mono';font-weight:600;position:relative} .p2p-brow.buy .price{color:${C.green}} .p2p-brow.sell .price{color:${C.red}} .p2p-brow .amt{font-family:'JetBrains Mono';color:${C.txt2};position:relative} .p2p-bmid{text-align:center;padding:10px 0 6px;border-top:1px solid ${C.line};border-bottom:1px solid ${C.line};margin:8px 0} .p2p-bmid .p{font-family:'JetBrains Mono';font-size:17px;font-weight:700;color:${C.gold1}} .p2p-bmid .s{font-size:11px;color:${C.txt3};letter-spacing:1px;text-transform:uppercase;margin-top:2px} .p2p-sidebtns{display:flex;gap:4px;background:${C.card2};border-radius:10px;padding:3px;margin-bottom:12px} .p2p-sidebtn{flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;background:transparent;color:${C.txt3}} .p2p-sidebtn.buy.on{background:var(--k-rgba_70_208_138_15, rgba(70,208,138,.15));color:${C.green};border:1px solid var(--k-rgba_70_208_138_4, rgba(70,208,138,.4))} .p2p-sidebtn.sell.on{background:var(--k-rgba_242_103_92_15, rgba(242,103,92,.15));color:${C.red};border:1px solid var(--k-rgba_242_103_92_4, rgba(242,103,92,.4))} .p2p-btn-buy{width:100%;border:none;cursor:pointer;font-weight:700;font-size:15px;color:var(--k-08150e, #08150E);background:linear-gradient(135deg,var(--k-5ee0a8, #5EE0A8),${C.green});border-radius:14px;padding:15px;margin-top:6px} .p2p-btn-sell{width:100%;border:none;cursor:pointer;font-weight:700;font-size:15px;color:var(--k-2a0906, #2A0906);background:linear-gradient(135deg,var(--k-ff8f86, #FF8F86),${C.red});border-radius:14px;padding:15px;margin-top:6px}
 .msg-grid{position:absolute;inset:0;background-image:linear-gradient(var(--k-rgba_233_185_73_05, rgba(233,185,73,.05)) 1px,transparent 1px),linear-gradient(90deg,var(--k-rgba_233_185_73_05, rgba(233,185,73,.05)) 1px,transparent 1px);background-size:40px 40px;animation:gm 20s linear infinite}
 @keyframes gm{to{background-position:40px 40px}}
 .cs-badge{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--k-rgba_233_185_73_2, rgba(233,185,73,.2)),var(--k-rgba_233_185_73_05, rgba(233,185,73,.05)));border:1px solid var(--k-rgba_233_185_73_4, rgba(233,185,73,.4));border-radius:99px;padding:6px 15px;font-size:11px;font-weight:700;color:${C.gold1};letter-spacing:1.4px}
 .feat{display:inline-flex;align-items:center;gap:5px;background:var(--k-rgba_233_185_73_06, rgba(233,185,73,.06));border:1px solid var(--k-rgba_233_185_73_18, rgba(233,185,73,.18));border-radius:99px;padding:6px 12px;font-size:11.5px;color:${C.txt2};font-weight:600}
 .cd{background:${C.card2};border:1px solid var(--k-rgba_233_185_73_2, rgba(233,185,73,.2));border-radius:12px;padding:12px 6px;text-align:center}
 .cd .cv{font-family:'JetBrains Mono';font-size:24px;font-weight:600;color:${C.gold1}}
-.cd .cl{font-size:9px;color:${C.txt3};margin-top:4px;text-transform:uppercase;letter-spacing:1px}
+.cd .cl{font-size:11px;color:${C.txt3};margin-top:4px;text-transform:uppercase;letter-spacing:1px}
 .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:460px;z-index:50;display:flex;justify-content:space-around;align-items:center;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:var(--k-rgba_10_10_14_85, rgba(10,10,14,.85));backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-top:1px solid ${C.line}}
-.nav button{background:none;border:none;cursor:pointer;color:${C.txt3};display:flex;flex-direction:column;align-items:center;gap:5px;font-family:'Hanken Grotesk';font-size:10px;font-weight:600;padding:5px 9px;border-radius:12px}
+.nav button{background:none;border:none;cursor:pointer;color:${C.txt3};display:flex;flex-direction:column;align-items:center;gap:5px;font-family:'Hanken Grotesk';font-size:11px;font-weight:600;padding:5px 9px;border-radius:12px}
 .nav button svg{width:21px;height:21px}
 .nav button.on{color:${C.gold1}}
 .nav button.on svg{filter:drop-shadow(0 2px 8px var(--k-rgba_233_185_73_5, rgba(233,185,73,.5)))}
 .toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:${C.card2};border:1px solid var(--k-rgba_233_185_73_4, rgba(233,185,73,.4));border-radius:13px;padding:13px 22px;font-size:13.5px;color:${C.gold1};z-index:9999;font-weight:600;max-width:90%;text-align:center;box-shadow:0 12px 36px var(--k-rgba_0_0_0_6, rgba(0,0,0,.6));animation:tIn .3s ease;cursor:pointer;padding-right:34px}
+main.screen button{min-height:40px}
+.cert-links a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.page a.touch{display:inline-flex;align-items:center;min-height:40px;padding:0 4px}
 .toast-x{position:absolute;top:6px;right:10px;font-size:18px;line-height:1;color:${C.txt3};font-weight:400}
 @keyframes tIn{from{transform:translate(-50%,16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--k-rgba_0_0_0_25, rgba(0,0,0,.25));border-top-color:var(--k-1a1407, #1A1407);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle}
@@ -2577,7 +2580,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
                 alignItems: "center",
                 gap: 5,
                 fontFamily: "'JetBrains Mono'",
-                fontSize: 8.5,
+                fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: ".14em",
                 borderRadius: 99,
@@ -2634,7 +2637,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
           </div>
           <div
             style={{
-              fontSize: 9.5,
+              fontSize: 11,
               color: C.txt3,
               marginTop: 7,
               letterSpacing: ".1em",
@@ -2670,7 +2673,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
               </div>
               <div
                 style={{
-                  fontSize: 9.5,
+                  fontSize: 11,
                   color: C.txt3,
                   marginTop: 7,
                   letterSpacing: ".1em",
@@ -2684,7 +2687,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
             <div style={{ width: 98, flex: "none", textAlign: "right" }}>
               <div
                 className="mono"
-                style={{ fontSize: 10.5, fontWeight: 700, color: C.txt2 }}
+                style={{ fontSize: 11, fontWeight: 700, color: C.txt2 }}
               >
                 {p.ready ? pct(o.daily) + "% of today" : ""}
               </div>
@@ -2711,7 +2714,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
           </div>
           <div
             className="mono"
-            style={{ fontSize: 10.5, color: C.txt3, marginTop: 12 }}
+            style={{ fontSize: 11, color: C.txt3, marginTop: 12 }}
           >
             {o.meta}
           </div>
@@ -2916,7 +2919,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
   // Shown unit names; the mode value stays "USD" so the maths is unchanged.
   var unitNames = { USD: "USDT", OSG: "OSG", POL: "POL" };
   var kStyle = {
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: "1px",
     textTransform: "uppercase",
     color: C.txt3,
@@ -3337,7 +3340,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                           justifyContent: "space-between",
                           alignItems: "baseline",
                           gap: 8,
-                          fontSize: 10.5,
+                          fontSize: 11,
                           letterSpacing: "1.4px",
                           textTransform: "uppercase",
                           color: C.gold2,
@@ -3393,7 +3396,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                               </div>
                               <div
                                 style={{
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   letterSpacing: "1px",
                                   color: C.txt3,
                                   textTransform: "uppercase",
@@ -3458,7 +3461,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
               </span>
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
                   letterSpacing: ".5px",
                   color: mkt.live ? C.green : C.gold1,
@@ -3601,7 +3604,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
               <div style={{ flex: 1 }}>
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     letterSpacing: ".4px",
                     textTransform: "uppercase",
                     color: C.txt3,
@@ -3646,7 +3649,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
               >
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     letterSpacing: ".4px",
                     textTransform: "uppercase",
                     color: C.txt3,
@@ -3680,7 +3683,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                 >
                   <span
                     style={{
-                      fontSize: 9,
+                      fontSize: 11,
                       letterSpacing: "1px",
                       textTransform: "uppercase",
                       color: C.gold2,
@@ -3704,7 +3707,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                 >
                   <span
                     style={{
-                      fontSize: 9,
+                      fontSize: 11,
                       letterSpacing: "1px",
                       textTransform: "uppercase",
                       color: C.gold2,
@@ -3725,6 +3728,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                 href={
                   "https://polygonscan.com/address/0xA15214B09a9b3E1c821B94fB97d6d3BcA8201Cd2"
                 }
+                className="touch"
                 target="_blank"
                 rel="noreferrer"
                 style={{
@@ -3767,7 +3771,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
             </span>
             <span
               style={{
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: 700,
                 color: C.green,
                 background: "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))",
@@ -3997,7 +4001,7 @@ function Staking({
                 marginBottom: 10,
               }}
             >
-              <span className="chip bad" style={{ textTransform: "uppercase", letterSpacing: ".09em", fontSize: 10 }}>
+              <span className="chip bad" style={{ textTransform: "uppercase", letterSpacing: ".09em", fontSize: 11 }}>
                 Closed
               </span>
               <span style={{ fontSize: 15, fontWeight: 600 }}>
@@ -4042,7 +4046,7 @@ function Staking({
               <span
                 style={{
                   flex: "0 0 auto",
-                  fontSize: 9.5,
+                  fontSize: 11,
                   letterSpacing: ".08em",
                   textTransform: "uppercase",
                   color: C.txt2,
@@ -4272,7 +4276,7 @@ function Staking({
                 >
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       color: C.txt3,
                       textTransform: "uppercase",
                       letterSpacing: ".4px",
@@ -4303,7 +4307,7 @@ function Staking({
                 >
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       color: C.txt3,
                       textTransform: "uppercase",
                       letterSpacing: ".4px",
@@ -4398,7 +4402,7 @@ function Staking({
                     color: historyFilter === f[0] ? C.gold1 : C.txt3,
                     borderRadius: 9,
                     padding: "7px 4px",
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: 700,
                     cursor: "pointer",
                   }}
@@ -4449,7 +4453,7 @@ function Staking({
                         display: "flex",
                         alignItems: "center",
                         gap: 8,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         fontWeight: 700,
                         letterSpacing: ".5px",
                         textTransform: "uppercase",
@@ -4507,7 +4511,7 @@ function Staking({
                             <div
                               className="mono"
                               style={{
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 color: C.txt3,
                                 marginTop: 1,
                               }}
@@ -4540,7 +4544,7 @@ function Staking({
           )}
           <div
             style={{
-              fontSize: 9.5,
+              fontSize: 11,
               color: C.txt3,
               textAlign: "center",
               marginTop: 8,
@@ -4911,7 +4915,7 @@ function AchieverCard({ rank, onClose }) {
           {photo ? "Choose another photo" : "Choose photo"}
           <input type="file" accept="image/*" onChange={pick} style={{ display: "none" }} />
         </label>
-        <div style={{ fontSize: 10.5, color: C.txt3, marginTop: 6, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 11, color: C.txt3, marginTop: 6, lineHeight: 1.5 }}>
           Your photo stays on this phone. It is only used to draw the card and is never uploaded.
         </div>
         {slider("Zoom", zoom, setZoom, 1, 3, 0.01)}
@@ -5728,7 +5732,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 <div style={{ fontSize: 13, fontWeight: 700, color: C.txt }}>{title}</div>
                 <div style={{ fontSize: 11, color: C.txt3, marginTop: 2, lineHeight: 1.5 }}>{help}</div>
                 <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 14, marginTop: 4, color: toneNum(amount.toFixed(2), "good") }}>{fmt(amount, 2) + " OSG"}</div>
-                {sub ? <div style={{ fontSize: 10.5, color: C.txt3, marginTop: 2 }}>{sub}</div> : null}
+                {sub ? <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>{sub}</div> : null}
               </div>
               <button type="button" className="btn-ghost" style={{ width: "auto", minWidth: 96, minHeight: 44, padding: "10px 14px", fontSize: 13 }} disabled={!btnOn || anyBusy} onClick={onClick}>
                 {btnText}
@@ -5739,7 +5743,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         return (
           <div className="card" style={{ marginTop: 14 }}>
             <div className="sec">My rewards</div>
-            <div style={{ fontSize: 10.5, color: C.txt3 }}>Ready to collect</div>
+            <div style={{ fontSize: 11, color: C.txt3 }}>Ready to collect</div>
             <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 20, color: toneNum(owedNow.toFixed(2), "good") }}>
               {fmt(owedNow, 2) + " OSG"}
             </div>
@@ -5781,16 +5785,16 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
             <div>
               <div style={{ display: "flex", gap: 10 }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 10.5, color: C.txt3 }}>To collect</div>
+                  <div style={{ fontSize: 11, color: C.txt3 }}>To collect</div>
                   <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 15, color: toneNum(fmt(f18(spot.total), 2), "good") }}>
                     {fmt(f18(spot.total), 2) + " OSG"}
                   </div>
-                  <div style={{ fontSize: 10.5, color: C.txt3, marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>
                     {spot.items.length + (spot.items.length === 1 ? " stake" : " stakes")}
                   </div>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 10.5, color: C.txt3 }}>Received so far</div>
+                  <div style={{ fontSize: 11, color: C.txt3 }}>Received so far</div>
                   <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 15, color: C.txt2 }}>
                     {fmt(f18(spot.received), 2) + " OSG"}
                   </div>
@@ -5853,7 +5857,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 <div style={{ fontSize: 15.5, fontWeight: 800, color: have > 0 ? C.purple : C.txt2 }}>
                   {have > 0 ? "Rank " + have + " · " + RANK_META[have - 1].nm : "No rank yet"}
                 </div>
-                <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: C.txt3, marginTop: 3 }}>
+                <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: C.txt3, marginTop: 3 }}>
                   {have > 0
                     ? fmt(f18(tiers[have - 1][3]), 0) + " OSG / month"
                     : "the first crest opens at Bronze"}
@@ -5919,13 +5923,13 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 </div>                
                 <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 10.5, color: C.txt3 }}>Built up</div>
+                    <div style={{ fontSize: 11, color: C.txt3 }}>Built up</div>
                     <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13.5, color: C.gold1 }}>
                       {bonus === null ? "—" : fmt(f18(bonus), 2)}
                     </div>
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 10.5, color: C.txt3 }}>Secured so far</div>
+                    <div style={{ fontSize: 11, color: C.txt3 }}>Secured so far</div>
                     <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13.5, color: C.txt2 }}>
                       {fmt(f18(card.bonusPaidTotal), 2)}
                     </div>
@@ -5962,7 +5966,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                   var pc = x.b > 0 ? Math.min(100, (x.a / x.b) * 100) : 100;
                   return (
                     <div key={k} style={{ marginTop: 11 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontFamily: "'JetBrains Mono',monospace", fontSize: 11 }}>
                         <span style={{ color: C.txt3 }}>{x.k}</span>
                         <span style={{ color: C.txt }}>
                           {fmt(x.a, 0)} <span style={{ color: C.txt3 }}>/ {fmt(x.b, 0)}</span>
@@ -5995,7 +5999,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
               </button>
             )}
                         <div style={{ marginTop: 16, borderTop: "1px solid var(--k-rgba_255_255_255_07, rgba(255,255,255,.07))", paddingTop: 13 }}>
-              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, letterSpacing: 2.2, color: C.txt3, marginBottom: 4 }}>
+              <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: 2.2, color: C.txt3, marginBottom: 4 }}>
                 THE LADDER
               </div>
               {RANK_META.map(function (m, i) {
@@ -6020,7 +6024,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                         <div style={{ fontSize: 12.5, fontWeight: 700, color: done ? C.purple : C.txt2 }}>
                           {"R" + r + " · " + m.nm}
                         </div>
-                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: C.txt3 }}>
+                        <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: C.txt3 }}>
                           {fmt(f18(q[3]), 0) + " OSG / month"}
                         </div>
                       </div>
@@ -6032,7 +6036,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                       <div style={{ paddingBottom: 11 }}>
                         {rows.map(function (x, k) {
                           return (
-                            <div key={k} style={{ display: "flex", justifyContent: "space-between", fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, marginTop: 4 }}>
+                            <div key={k} style={{ display: "flex", justifyContent: "space-between", fontFamily: "'JetBrains Mono',monospace", fontSize: 11, marginTop: 4 }}>
                               <span style={{ color: C.txt3 }}>{x.k}</span>
                               <span style={{ color: x.a >= x.b ? C.green : C.txt2 }}>
                                 {fmt(x.a, 0)} <span style={{ color: C.txt3 }}>/ {fmt(x.b, 0)}</span>
@@ -6126,7 +6130,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
               return (
                 <div key={st.batch}>
                   {i > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "#9AA8C8", fontSize: 10.5, fontWeight: 800, letterSpacing: ".2em" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "#9AA8C8", fontSize: 11, fontWeight: 800, letterSpacing: ".2em" }}>
                       <div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />OR<div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />
                     </div>
                   )}
@@ -6892,7 +6896,7 @@ function P2PPanel({ wallet, network, getProvider, ensureReady, showToast, t, poo
       {" "}
       <div className="sec">P2P Exchange</div>{" "}
       <div style={{ display: "flex", gap: 5, background: C.bg2, borderRadius: 11, padding: 3, marginBottom: 11 }}>{[[1, "OSG / POL"], [2, "OSG / USDT"]].map(function (m) { return (<button key={m[0]} onClick={function () { setPairId(m[0]); setPPrice(""); setPAmount(""); setSelectedOrder(null); }} style={{ flex: 1, border: 0, borderRadius: 9, padding: "9px 4px", cursor: "pointer", fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, fontWeight: 600, background: PAIR_ID === m[0] ? C.card2 : "transparent", color: PAIR_ID === m[0] ? C.gold1 : C.txt3, boxShadow: PAIR_ID === m[0] ? "inset 0 0 0 1px var(--k-rgba_233_185_73_24, rgba(233,185,73,.24))" : "none" }}>{m[1]}</button>); })}</div>
-      {wallet && (<div style={{ display: "flex", gap: 7, marginBottom: 12 }}><div style={{ flex: 1, background: C.bg2, border: "1px solid " + C.line, borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 9, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>Your OSG</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.osg, "osg") }}>{bal.osg.toFixed(2)}</div></div><div style={{ flex: 1, background: C.bg2, border: "1px solid " + C.line, borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 9, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>{"Your " + quoteSym}</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.pol, "info") }}>{bal.pol.toFixed(2)}</div></div><div style={{ flex: 1, background: C.bg2, border: "1px solid var(--k-rgba_233_185_73_28, rgba(233,185,73,.28))", borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 9, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>In orders</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.locked, "osg") }}>{bal.locked.toFixed(2)}</div></div></div>)}
+      {wallet && (<div style={{ display: "flex", gap: 7, marginBottom: 12 }}><div style={{ flex: 1, background: C.bg2, border: "1px solid " + C.line, borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>Your OSG</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.osg, "osg") }}>{bal.osg.toFixed(2)}</div></div><div style={{ flex: 1, background: C.bg2, border: "1px solid " + C.line, borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>{"Your " + quoteSym}</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.pol, "info") }}>{bal.pol.toFixed(2)}</div></div><div style={{ flex: 1, background: C.bg2, border: "1px solid var(--k-rgba_233_185_73_28, rgba(233,185,73,.28))", borderRadius: 11, padding: "8px 11px" }}><div style={{ fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: C.txt3, fontWeight: 700, marginBottom: 3 }}>In orders</div><div className="mono" style={{ fontSize: 14, fontWeight: 600, color: toneNum(bal.locked, "osg") }}>{bal.locked.toFixed(2)}</div></div></div>)}
       <div className="p2p-book">
         {" "}
         <div>
@@ -6988,7 +6992,7 @@ function P2PPanel({ wallet, network, getProvider, ensureReady, showToast, t, poo
         <div
           style={{
             textAlign: "center",
-            fontSize: 10.5,
+            fontSize: 11,
             color: C.txt3,
             marginTop: 4,
           }}
@@ -7177,7 +7181,7 @@ function P2PPanel({ wallet, network, getProvider, ensureReady, showToast, t, poo
           <div
             className="mono"
             style={{
-              fontSize: 10.5,
+              fontSize: 11,
               marginTop: 6,
               color:
                 (parseFloat(pAmount) || 0) > 0 &&
@@ -7353,7 +7357,7 @@ function Swap({
                   </div>
                   <div
                     style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       color: C.txt3,
                       marginTop: 3,
                       letterSpacing: ".3px",
@@ -7365,7 +7369,7 @@ function Swap({
               </div>
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
                   color: C.green,
                   background: "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))",
@@ -7424,7 +7428,7 @@ function Swap({
               >
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     color: C.txt3,
                     letterSpacing: ".4px",
                     textTransform: "uppercase",
@@ -7455,7 +7459,7 @@ function Swap({
               >
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     color: C.txt3,
                     letterSpacing: ".4px",
                     textTransform: "uppercase",
@@ -7486,7 +7490,7 @@ function Swap({
               >
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     color: C.txt3,
                     letterSpacing: ".4px",
                     textTransform: "uppercase",
@@ -7931,7 +7935,7 @@ function Earn({ wallet, ensureReady, showToast }) {
             Stake
             <span
               style={{
-                fontSize: 9,
+                fontSize: 11,
                 letterSpacing: ".13em", display: "none",
                 fontWeight: 700,
                 color: C.green,
@@ -8038,7 +8042,7 @@ function Earn({ wallet, ensureReady, showToast }) {
                   </div>
                   <span
                     className={"chip " + (r.closed ? "muted" : r.capped ? "osg" : "good")}
-                    style={{ fontSize: 10, letterSpacing: ".6px", textTransform: "uppercase" }}
+                    style={{ fontSize: 11, letterSpacing: ".6px", textTransform: "uppercase" }}
                   >
                     {r.closed ? "closed" : r.capped ? "cap reached" : "distributing"}
                   </span>
@@ -8049,7 +8053,7 @@ function Earn({ wallet, ensureReady, showToast }) {
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    fontSize: 10,
+                    fontSize: 11,
                     color: C.txt3,
                     fontFamily: "'JetBrains Mono'",
                     marginBottom: 7,
@@ -8069,7 +8073,7 @@ function Earn({ wallet, ensureReady, showToast }) {
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    fontSize: 10.5,
+                    fontSize: 11,
                     color: C.txt3,
                     fontFamily: "'JetBrains Mono'",
                     marginTop: 7,
@@ -8078,7 +8082,7 @@ function Earn({ wallet, ensureReady, showToast }) {
                   <span>received {fmt(got, 2)}</span>
                   <span>left {fmt(Math.max(0, r.cap - got), 2)}</span>
                 </div>
-                <div style={{ fontSize: 10.5, color: r.emiOver || r.lockLeft <= 0 ? C.green : daysTone(Math.ceil(r.lockLeft / 86400)), fontFamily: "'JetBrains Mono'", marginTop: 6 }}>
+                <div style={{ fontSize: 11, color: r.emiOver || r.lockLeft <= 0 ? C.green : daysTone(Math.ceil(r.lockLeft / 86400)), fontFamily: "'JetBrains Mono'", marginTop: 6 }}>
                   {r.emiOver ? "Emission over - withdraw is open" : r.lockLeft > 0 ? Math.ceil(r.lockLeft / 86400) + " days of the 180-day term left" : "180-day term complete"}
                 </div>
 
@@ -9012,7 +9016,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
           <div className="sec">Choose your lock</div>
           <span
             style={{
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: 800,
               letterSpacing: ".12em",
               color: "var(--k-8ab4ff, #8AB4FF)",
@@ -9056,7 +9060,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
                 <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 26, fontWeight: 700, letterSpacing: "-.02em", lineHeight: 1 }}>
                   {d}
                 </div>
-                <div style={{ fontSize: 9.5, letterSpacing: ".14em", color: C.txt3, fontWeight: 700, marginTop: 4 }}>
+                <div style={{ fontSize: 11, letterSpacing: ".14em", color: C.txt3, fontWeight: 700, marginTop: 4 }}>
                   DAYS
                 </div>
                 {cb != null && (
@@ -9366,7 +9370,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 700,
                     color: C.gold1,
                     border: "1px solid var(--k-rgba_247_210_122_55, rgba(247,210,122,.55))",
@@ -10936,7 +10940,7 @@ function Messenger({
                     <div
                       className="mono"
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         color: mm.mine ? TH.outMeta : TH.meta,
                         marginBottom: 4,
                         display: "flex",
@@ -11026,7 +11030,7 @@ function Messenger({
                     )}
                     <div
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         color: mm.mine ? TH.outMeta : TH.meta,
                         marginTop: 4,
                         textAlign: "right",
@@ -12104,7 +12108,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                   {tier === "premium" ? (
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 800,
                         color: "var(--k-1a1206, #1a1206)",
                         background: "linear-gradient(135deg,var(--k-f3d27a, #f3d27a),var(--k-c9962f, #c9962f))",
@@ -12119,7 +12123,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                   ) : tier === "basic" ? (
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         color: "var(--k-9aa, #9aa)",
                         background: "var(--k-232330, #232330)",
@@ -12133,7 +12137,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                     </span>
                   ) : null}
                 </div>
-                <div><span className="chip good" style={{ fontSize: 10, padding: "1px 7px", marginTop: 2 }}>● Online</span></div>
+                <div><span className="chip good" style={{ fontSize: 11, padding: "1px 7px", marginTop: 2 }}>● Online</span></div>
               </div>
               <div
                 onClick={function () {
@@ -12768,7 +12772,7 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
                     </span>{" "}
                     <span
                       className="scan-ic"
-                      style={{ fontSize: 10, width: "auto", padding: "0 8px" }}
+                      style={{ fontSize: 11, width: "auto", padding: "0 8px" }}
                     >
                       {fmt(s.volumeOSG, 1)}
                     </span>{" "}
@@ -13533,7 +13537,7 @@ export default function App() {
                 >
                   <RankBadge rank={Math.min(5, myRank)} size={36} lit={true} />
                   <span className="rk-txt" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
-                    <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, letterSpacing: ".14em", color: C.txt2 }}>
+                    <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: ".14em", color: C.txt2 }}>
                       {"RANK " + Math.min(5, myRank)}
                     </span>
                     <span style={{ fontFamily: "'Bricolage Grotesque',sans-serif", fontSize: 14, fontWeight: 800, color: C.gold1 }}>
@@ -13921,7 +13925,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
       <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
         <span
           style={{
-            fontSize: 10, fontWeight: 700, letterSpacing: ".7px",
+            fontSize: 11, fontWeight: 700, letterSpacing: ".7px",
             textTransform: "uppercase", color: C.red,
             border: "1px solid var(--k-rgba_242_103_92_4, rgba(242,103,92,.4))",
             borderRadius: 999, padding: "3px 9px",
@@ -13971,7 +13975,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
                 style={{
                   flex: "0 0 19px", height: 19, borderRadius: "50%",
                   background: C.card2, border: "1px solid " + C.line2,
-                  color: C.txt3, fontSize: 10.5, fontWeight: 700,
+                  color: C.txt3, fontSize: 11, fontWeight: 700,
                   display: "flex", alignItems: "center",
                   justifyContent: "center", marginTop: 1,
                 }}
@@ -14238,7 +14242,7 @@ function YourOrders({ wallet, ensureReady, showToast, poolRate, polUsd }) {
             >
               <span
                 className={"chip " + (gone ? "bad" : "good")}
-                style={{ fontSize: 10, letterSpacing: "1.2px" }}
+                style={{ fontSize: 11, letterSpacing: "1.2px" }}
               >
                 {gone ? "EXPIRED" : "OPEN"}
               </span>
