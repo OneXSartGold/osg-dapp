@@ -1197,7 +1197,11 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt}}
 .brand .name{font-family:'Bricolage Grotesque';font-weight:800;font-size:15px;letter-spacing:-.3px}
 .brand .sub{font-size:10px;color:${C.txt3};letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
 .theme-btn{width:42px;height:42px;flex:0 0 42px;border-radius:12px;border:1px solid ${C.line2};background:${C.card};color:${C.gold1};font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.top-right{display:flex;align-items:center;gap:8px;height:42px;align-self:flex-start}
+.top-right{display:flex;align-items:center;gap:8px;height:42px;align-self:flex-start;min-width:0}
+.wallet-pill{white-space:nowrap;flex:0 0 auto}
+.skel{background:${C.line2};border-radius:8px;animation:skelp 1.2s ease-in-out infinite}
+@keyframes skelp{0%,100%{opacity:.45}50%{opacity:1}}
+@media(max-width:419px){.top-right{gap:6px}.rk-txt{display:none!important}.rk-chip{padding:0 3px!important}.conn-w{display:none}.theme-btn{width:36px;flex-basis:36px;font-size:17px}.wallet-pill{flex-direction:row!important;align-items:center!important;gap:6px!important;padding:0 9px!important}.wallet-pill .addr{font-size:11px}}
 .lang{position:relative}
 .lang-btn{display:flex;align-items:center;gap:6px;background:${C.card};border:1px solid ${C.line2};height:42px;padding:0 14px;border-radius:12px;cursor:pointer;font-size:12px;font-weight:600;color:${C.txt};font-family:'Hanken Grotesk'}
 .lang-btn svg{width:14px;height:14px;color:var(--k-38bdf8, #38BDF8)}
@@ -1729,10 +1733,54 @@ async function eventPassCheck(runner, who) {
   }
 }
 
+// Last PUBLIC chain figures (rates, pool totals, prices), kept in this
+// browser for a day so a page opens with them already in place and then
+// refreshes, instead of being built up piece by piece. Never used for a
+// wallet's own balances, and never for a transaction: every write still
+// takes its numbers from a fresh chain read. A kept object carries
+// _old: true until the first fresh read replaces it.
+function useKept(key, initial, drop) {
+  const state = useState(function () {
+    try {
+      var raw = localStorage.getItem("osg:k1:" + key);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && Date.now() - o.t < 86400000 && o.v != null) {
+          return typeof o.v === "object" && !Array.isArray(o.v) ? Object.assign({}, o.v, { _old: true }) : o.v;
+        }
+      }
+    } catch (e) {}
+    return initial;
+  });
+  const v = state[0];
+  const first = useRef(true);
+  useEffect(
+    function () {
+      // Skip the value the page started with; only a fresh read is kept.
+      if (first.current) {
+        first.current = false;
+        return;
+      }
+      if (v == null || (typeof v === "object" && v._old)) return;
+      try {
+        localStorage.setItem(
+          "osg:k1:" + key,
+          JSON.stringify({ t: Date.now(), v: v }, function (k, x) {
+            if (drop && drop.indexOf(k) !== -1) return undefined;
+            return typeof x === "bigint" ? x.toString() : x;
+          }),
+        );
+      } catch (e) {}
+    },
+    [v],
+  );
+  return state;
+}
+
 function EmissionHero({ getProvider }) {
   const EMISSION_SUPPLY = 22540000;
 
-  const [s, setS] = useState({
+  const [s, setS] = useKept("emit", {
     ready: false,
     rewarded: 0,
     claimed: 0,
@@ -2839,7 +2887,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
   // first read leaves halv null and the strip hidden (no made-up figure).
-  const [halv, setHalv] = useState(null);
+  const [halv, setHalv] = useKept("halv", null);
   const [nowMs, setNowMs] = useState(Date.now());
   useEffect(function () {
     var alive = true;
@@ -4858,6 +4906,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   const [chainRows, setChainRows] = useState(null);
   const [directRows, setDirectRows] = useState(null);
   const [card, setCard] = useState(null);
+  const [cardBusy, setCardBusy] = useState(false);
   // Proved rank straight from Referral v5 rankOf: the Achiever card shows this rank only.
   const [provedRank, setProvedRank] = useState(0);
   // v6 only: when the rank was last proven. Rank-gated levels stay open
@@ -4909,8 +4958,10 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         setChainRows(null);
         setDirectRows(null);
         setCard(null);
+        setCardBusy(false);
         return;
       }
+      setCardBusy(true);
       try {
         const p = getReadProvider ? getReadProvider() : getProvider();
         // This used to be fifteen serial rounds of getDirectReferrals plus a
@@ -4953,6 +5004,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           setLevelStats(res ? levels : null);          
           setLevelsTruncated(Boolean(res && res.truncated));
           setCard(wc);
+          setCardBusy(false);
           setBonus(bOwed);
           setTiers([t1, t2, t3, t4, t5]);
           setChainRows(
@@ -4975,7 +5027,9 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           setLevelStats(null);
           setChainRows(null);
           setDirectRows(null);
-          setCard(null);           showToast("⚠️ Could not reach the network. Reload the page to try again.");
+          setCard(null);
+          setCardBusy(false);
+          showToast("⚠️ Could not reach the network. Reload the page to try again.");
         }
       }
     }
@@ -5351,6 +5405,23 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         <h1>{t.referral}</h1>
       </div>
 
+      {/* While the wallet's figures are being read, hold the place of the
+          cards that will appear, so the page does not jump when they land. */}
+      {REF_V6 && wallet && !card && cardBusy && (
+        <div aria-busy="true" aria-label="Loading your rewards">
+          {[["My rewards", 300], ["Rank", 220], ["Your line", 150]].map(function (k) {
+            return (
+              <div className="card" key={k[0]} style={{ marginTop: 14, minHeight: k[1] }}>
+                <div className="sec">{k[0]}</div>
+                <div className="skel" style={{ height: 26, width: "45%", marginTop: 12 }} />
+                <div className="skel" style={{ height: 44, marginTop: 14, borderRadius: 14 }} />
+                <div className="skel" style={{ height: 12, width: "80%", marginTop: 14 }} />
+                <div className="skel" style={{ height: 12, width: "60%", marginTop: 8 }} />
+              </div>
+            );
+          })}
+        </div>
+      )}
       {REF_V6 && wallet && card && (function () {
         var commNow = Number(f18(card.owed));
         var spotNow = spot && spot.v6 && spot.total ? Number(f18(spot.total)) : 0;
@@ -7312,7 +7383,7 @@ function Swap({
 
 function Earn({ wallet, ensureReady, showToast }) {
   const [tab, setTab2] = useState("stake");
-  const [pool, setPool] = useState({
+  const [pool, setPool] = useKept("termPool", {
     rate: 0,
     rateMax: 0,
     totalStaked: "0",
@@ -8005,7 +8076,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const [agree, setAgree] = useState(false);
   const [liqStep, setLiqStep] = useState(1);
   const [busyLiq, setBusyLiq] = useState(false);
-  const [pool, setPool] = useState({
+  const [pool, setPool] = useKept("lpPool", {
     osgPerLp: 0,
     polPerLp: 0,
     polPerOsg: 0,
@@ -8019,7 +8090,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   // 180 / 540 = OSGLPMiningTiers (ADDRESSES.lpTiers) tier 0 / tier 1.
   const [lockDays, setLockDays] = useState(540);
   const [lockAgree, setLockAgree] = useState(false);
-  const [tiers, setTiers] = useState(null);
+  const [tiers, setTiers] = useKept("lpTiers", null, ["openCount"]);
   const [tierPositions, setTierPositions] = useState([]);
   const [calcAmt, setCalcAmt] = useState("100");
   const [calcUnit, setCalcUnit] = useState("USD");
@@ -8567,7 +8638,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const unlockLabel = fmtGB(Date.now() + lockDays * 86400000);
   const tierPaused = isTier && tiers && tiers.paused === true;
   // 180 / 540 stay closed until the paused() read says false.
-  const tierBlocked = isTier && !(tiers && tiers.paused === false);
+  const tierBlocked = isTier && !(tiers && !tiers._old && tiers.paused === false);
   const stakeW = isTier ? tierLpW : lpW;
   const stakeBps = isTier ? liveBps || 0 : rateBps;
 
@@ -8991,7 +9062,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
             ? positions.length >= 5
               ? "You have 5 open positions — the maximum. Withdraw one before staking again."
               : "Minimum " + minDep.toFixed(2) + " LP. Up to 5 open positions per wallet in this lock."
-            : tiers && tiers.openCount >= 10
+            : tiers && !tiers._old && tiers.openCount >= 10
               ? "You have 10 open positions in this lock — the maximum. Withdraw one before locking again."
               : "Minimum " +
                 (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit).toFixed(2) : "…") +
@@ -12592,9 +12663,9 @@ export default function App() {
   const lastGoodRef = useRef({ osgPerPol: 0, totalStaked: "0" });
   const dexPolPerOsgRef = useRef(0);
   // 0 until a live feed answers; every USDT figure shows "—" until then.
-  const [polUsd, setPolUsd] = useState(0);
-  const [holders, setHolders] = useState(null);
-  const [chg24, setChg24] = useState(null);
+  const [polUsd, setPolUsd] = useKept("polUsd", 0);
+  const [holders, setHolders] = useKept("holders", null);
+  const [chg24, setChg24] = useKept("chg24", null);
   const providerRef = useRef(null);
   const t = I18N[lang] || I18N.en;
   // Header crest: the connected wallet's rank, read again on wallet or tab
@@ -13188,6 +13259,7 @@ export default function App() {
                 <button
                   onClick={() => setTab("referral")}
                   aria-label={"Rank " + Math.min(5, myRank) + " " + RANK_META[Math.min(5, myRank) - 1].nm}
+                  className="rk-chip"
                   style={{
                     display: "flex", alignItems: "center", gap: 7, height: 42,
                     padding: "0 11px 0 4px", borderRadius: 13, cursor: "pointer",
@@ -13196,7 +13268,7 @@ export default function App() {
                   }}
                 >
                   <RankBadge rank={Math.min(5, myRank)} size={36} lit={true} />
-                  <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
+                  <span className="rk-txt" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.15 }}>
                     <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, letterSpacing: ".14em", color: C.txt2 }}>
                       {"RANK " + Math.min(5, myRank)}
                     </span>
@@ -13241,7 +13313,7 @@ export default function App() {
                         boxShadow: network ? "0 0 8px " + C.green : "none",
                       }}
                     />
-                    Connected
+                    <span className="conn-w">Connected</span>
                   </span>
                   <span className="addr" style={{ color: C.txt2 }}>
                     {short(wallet)}
