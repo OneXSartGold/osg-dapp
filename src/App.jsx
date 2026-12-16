@@ -1869,6 +1869,27 @@ async function txFailText(e, fallback, stage, from) {
   }
 }
 
+// Ask the contract first (free, nothing sent), then send and wait. `stage`
+// is filled in as it goes, so txFailText can tell a refusal from a node
+// problem and a sent step from an unsent one.
+async function sendChecked(c, fn, args, stage, extra) {
+  const f = c.getFunction(fn);
+  const a = args || [];
+  const tail = extra ? [extra] : [];
+  if (stage) {
+    stage.addr = await c.getAddress();
+    stage.abi = c.interface;
+    stage.fn = fn;
+    stage.args = a;
+    stage.sent = false;
+  }
+  await f.staticCall(...a, ...tail);
+  const gas = await f.estimateGas(...a, ...tail);
+  const tx = await f(...a, Object.assign({}, extra || {}, { gasLimit: gas + 900000n }));
+  if (stage) stage.sent = true;
+  return await tx.wait();
+}
+
 // Last PUBLIC chain figures (rates, pool totals, prices), kept in this
 // browser for a day so a page opens with them already in place and then
 // refreshes, instead of being built up piece by piece. Never used for a
@@ -7715,22 +7736,23 @@ function Earn({ wallet, ensureReady, showToast }) {
     const signer = await ensureReady();
     if (!signer) return;
     setB("dep", true);
+    const stage = {};
     try {
       const amt = parseUnits(String(amount), 18);
       const osg = new Contract(ADDRESSES.token, TOKEN_ABI, signer);
       const allow = await osg.allowance(wallet, ADDRESSES.termStaking);
       if (allow < amt) {
         showToast("1/2 — Approving OSG…");
-        await (await osg.approve(ADDRESSES.termStaking, amt)).wait();
+        await sendChecked(osg, "approve", [ADDRESSES.termStaking, amt], stage);
       }
       showToast("2/2 — Staking…");
       const term = new Contract(ADDRESSES.termStaking, TERM_STAKING_ABI, signer);
-      await (await term.deposit(amt)).wait();
+      await sendChecked(term, "deposit", [amt], stage);
       showToast("✅ Staked");
       setAmount("");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, "Stake failed", stage.fn ? stage : null, wallet)));
     }
     setB("dep", false);
   }
@@ -7739,12 +7761,26 @@ function Earn({ wallet, ensureReady, showToast }) {
     const signer = await ensureReady();
     if (!signer) return;
     setB(key, true);
+    let stage = {};
     try {
-      showToast(label + "…");
       const term = new Contract(ADDRESSES.termStaking, TERM_STAKING_ABI, signer);
       if (method === "claim") {
+        // Check the mint limits before anything is sent: if the claim
+        // cannot mint now, say until when, and spend no gas.
+        const row = rows.find((r) => r.id === arg);
+        const pend = row ? Number(row.pend) || 0 : 0;
+        const pf0 = await mintPreflight(signer, wallet, pend > 0 ? parseUnits(pend.toFixed(6), 18) : 0n);
+        if (pf0.ok && !(pf0.owed > 0)) {
+          showToast("ℹ️ Nothing to claim yet.");
+          return;
+        }
+        if (pf0.ok && !pf0.fits) {
+          showToast(capMsg(pf0));
+          return;
+        }
+        showToast(label + "…");
         try {
-          await (await term.claim(arg, { gasLimit: (await term.claim.estimateGas(arg)) + 900000n })).wait();
+          await sendChecked(term, "claim", [arg], stage);
         } catch (e1) {
           var m1 = (e1 && (e1.shortMessage || e1.reason || e1.message)) || "";
           var ok1 =
@@ -7754,31 +7790,31 @@ function Earn({ wallet, ensureReady, showToast }) {
           if (!ok1) throw e1;
         }
         const pf = await mintPreflight(signer, wallet);
-        if (pf.ok && pf.mintable <= 0) {
-          showToast(capMsg(pf));
+        if (pf.ok && !pf.fits) {
+          showToast(pf.owed > 0 ? capMsg(pf) : "ℹ️ Moved to your secured rewards. Nothing to mint right now.");
           await loadRead();
-          if (typeof setB === "function") setB(key, false);
           return;
         }
         showToast("2/2 — Minting OSG to wallet…");
         const poolC = new Contract(ADDRESSES.pool, POOL_ABI, signer);
         try {
-                    await (await poolC.claim({ gasLimit: (await poolC.claim.estimateGas()) + 900000n, type: 0 })).wait();
+          await sendChecked(poolC, "claim", [], null, { type: 0 });
         } catch (e2) {
           showToast(await mintFailText(signer, wallet, e2));
           await loadRead();
-          setB(key, false);
           return;
         }
       } else {
-        await (await term[method](arg, { gasLimit: (await term[method].estimateGas(arg)) + 900000n })).wait();
+        showToast(label + "…");
+        await sendChecked(term, method, [arg], stage);
       }
       showToast("✅ " + label + " done");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e.shortMessage || "Transaction failed"));
+      showToast("❌ " + (await txFailText(e, label + " failed", stage.fn ? stage : null, wallet)));
+    } finally {
+      setB(key, false);
     }
-    setB(key, false);
   }
 
   /* ---------------- derived ---------------- */
@@ -13190,28 +13226,26 @@ export default function App() {
       const signer = await ensureReady();
       if (!signer) return;
       setBusyKey("stake", true);
+      const stage = {};
       try {
         const amt = parseUnits(String(amount), 18);
         const token = new Contract(ADDRESSES.token, TOKEN_ABI, signer);
         const allowance = await token.allowance(wallet, ADDRESSES.staking);
         if (allowance < amt) {
           showToast(t.tApproving);
-          const txA = await token.approve(ADDRESSES.staking, amt);
-          await txA.wait();
+          await sendChecked(token, "approve", [ADDRESSES.staking, amt], stage);
         }
         const stk = new Contract(ADDRESSES.staking, STAKING_ABI, signer);
         showToast(t.tStaking);
         const ref = referrer && isAddress(referrer) ? referrer : ZERO;
-        let tx;
-        if (referrer === null) tx = await stk.addToStake(amt);
-        else tx = await stk.stake(amt, ref);
-        await tx.wait();
+        if (referrer === null) await sendChecked(stk, "addToStake", [amt], stage);
+        else await sendChecked(stk, "stake", [amt, ref], stage);
         showToast("✅ " + t.tStakeOk);
         fireCelebrate();
         await loadData(wallet);
       } catch (e) {
         console.error(e);
-        showToast("❌ " + (e?.shortMessage || e?.reason || t.tStakeFail));
+        showToast("❌ " + (await txFailText(e, t.tStakeFail || "Stake failed", stage.fn ? stage : null, wallet)));
       } finally {
         setBusyKey("stake", false);
       }
@@ -13220,14 +13254,14 @@ export default function App() {
       const signer = await ensureReady();
       if (!signer) return;
       setBusyKey("unstake", true);
+      const stage = {};
       try {
         const stk = new Contract(ADDRESSES.staking, STAKING_ABI, signer);
-        const tx = await stk.requestUnstake();
-        await tx.wait();
+        await sendChecked(stk, "requestUnstake", [], stage);
         showToast("⏳ " + t.tUnstakeReq);
         await loadData(wallet);
       } catch (e) {
-        showToast("❌ " + (e?.shortMessage || e?.reason || t.tFailed));
+        showToast("❌ " + (await txFailText(e, t.tFailed || "Failed", stage.fn ? stage : null, wallet)));
       } finally {
         setBusyKey("unstake", false);
       }
@@ -13236,14 +13270,14 @@ export default function App() {
       const signer = await ensureReady();
       if (!signer) return;
       setBusyKey("unstake", true);
+      const stage = {};
       try {
         const stk = new Contract(ADDRESSES.staking, STAKING_ABI, signer);
-        const tx = await stk.unstake();
-        await tx.wait();
+        await sendChecked(stk, "unstake", [], stage);
         showToast("✅ " + t.tUnstakeOk);
         await loadData(wallet);
       } catch (e) {
-        showToast("❌ " + (e?.shortMessage || e?.reason || t.tFailed));
+        showToast("❌ " + (await txFailText(e, t.tFailed || "Failed", stage.fn ? stage : null, wallet)));
       } finally {
         setBusyKey("unstake", false);
       }
@@ -13252,14 +13286,14 @@ export default function App() {
       const signer = await ensureReady();
       if (!signer) return;
       setBusyKey("cancel", true);
+      const stage = {};
       try {
         const stk = new Contract(ADDRESSES.staking, STAKING_ABI, signer);
-        const tx = await stk.cancelUnstake();
-        await tx.wait();
+        await sendChecked(stk, "cancelUnstake", [], stage);
         showToast("↩️ " + t.tCancelled);
         await loadData(wallet);
       } catch (e) {
-        showToast("❌ " + (e?.shortMessage || e?.reason || t.tFailed));
+        showToast("❌ " + (await txFailText(e, t.tFailed || "Failed", stage.fn ? stage : null, wallet)));
       } finally {
         setBusyKey("cancel", false);
       }
@@ -13269,6 +13303,13 @@ export default function App() {
       if (!signer) return;
       setBusyKey("claim", true);
       try {
+        // Mint limits first: if storage already holds more than can mint
+        // now, say until when, and spend no gas.
+        const pf0 = await mintPreflight(signer, wallet);
+        if (pf0.ok && pf0.owed > 0 && !pf0.fits) {
+          showToast(capMsg(pf0));
+          return;
+        }
         // ── STEP 1: Staking.claimReward() — pushes pending into RewardStorage ──
         showToast("1/2 — " + (t.tClaimStep1 || "Moving reward to pool..."));
         const stk = new Contract(ADDRESSES.staking, STAKING_ABI, signer);
