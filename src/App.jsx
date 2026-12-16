@@ -1733,6 +1733,26 @@ async function eventPassCheck(runner, who) {
   }
 }
 
+// One plain sentence for a transaction that did not go through. Every
+// write is simulated first, so in most cases nothing was sent and no gas
+// was spent; the sentence says what the wallet or the contract answered.
+function txErr(e, fallback) {
+  var code = e && (e.code || (e.info && e.info.error && e.info.error.code));
+  var m = String((e && (e.shortMessage || e.reason || e.message)) || "");
+  var low = m.toLowerCase();
+  if (code === 4001 || code === "ACTION_REJECTED" || low.indexOf("user rejected") !== -1 || low.indexOf("user denied") !== -1)
+    return "Cancelled in your wallet. Nothing was sent.";
+  if (code === "INSUFFICIENT_FUNDS" || low.indexOf("insufficient funds") !== -1)
+    return "Not enough POL in your wallet for this and its gas fee.";
+  var why = (e && (e.reason || (e.revert && e.revert.name))) || "";
+  // A receipt means it did go out and failed on-chain (gas was spent).
+  if (e && e.receipt) return "Sent, but it failed on-chain" + (why ? ": " + why : "") + ". Check it on Polygonscan.";
+  if (why) return "Not sent. The contract says: " + why;
+  if (low.indexOf("missing revert data") !== -1 || low.indexOf("execution reverted") !== -1)
+    return (fallback || "Not sent") + ". The contract refused it without giving a reason.";
+  return m || fallback || "Not sent";
+}
+
 // Last PUBLIC chain figures (rates, pool totals, prices), kept in this
 // browser for a day so a page opens with them already in place and then
 // refreshes, instead of being built up piece by piece. Never used for a
@@ -8371,10 +8391,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         loadRead();
       }
     } catch (e) {
-      showToast(
-        (e && (e.shortMessage || e.reason || e.message)) || "Transaction failed",
-        "err"
-      );
+      showToast(txErr(e, "Liquidity was not added"), "err");
     }
     setBusyLiq(false);
   }
@@ -8401,6 +8418,8 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         await txA.wait();
       }
       const mining = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, signer);
+      // Ask the contract first; a refusal stops here and costs no gas.
+      await mining.deposit.staticCall(amt);
       showToast("2/2 — Depositing…");
       const tx = await mining.deposit(amt);
       await tx.wait();
@@ -8408,7 +8427,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       setAmount("");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e?.shortMessage || e?.reason || "Deposit failed"));
+      showToast("❌ " + txErr(e, "Deposit failed"));
     } finally {
       setBusy((b) => ({ ...b, dep: false }));
     }
@@ -8438,7 +8457,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       showToast("✅ Withdrawn!");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e?.shortMessage || e?.reason || "Withdraw failed"));
+      showToast("❌ " + txErr(e, "Withdraw failed"));
     } finally {
       setBusy((b) => ({ ...b, wd: false }));
     }
@@ -8502,7 +8521,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       setLockAgree(false);
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e?.shortMessage || e?.reason || "Deposit failed"));
+      showToast("❌ " + txErr(e, "Deposit failed"));
     } finally {
       setBusy((b) => ({ ...b, dep: false }));
     }
@@ -8522,7 +8541,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       showToast("✅ Withdrawn!");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e?.shortMessage || e?.reason || "Withdraw failed"));
+      showToast("❌ " + txErr(e, "Withdraw failed"));
     } finally {
       setBusy((b) => ({ ...b, wd: false }));
     }
@@ -8600,7 +8619,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       showToast("💰 Reward claimed!");
       await loadRead();
     } catch (e) {
-      showToast("❌ " + (e?.shortMessage || e?.reason || "Claim failed"));
+      showToast("❌ " + txErr(e, "Claim failed"));
     } finally {
       setBusy((b) => ({ ...b, cl: false }));
     }
@@ -13601,13 +13620,14 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
       const signer = await ensureReady();
       if (!signer) return;
       const old = new Contract(ADDRESSES.lpMiningLegacy, LP_MINING_ABI, signer);
+      await old.claim.staticCall(posId);
       showToast("Claiming from the older pool…");
       const tx = await old.claim(posId);
       await tx.wait();
       showToast("Claimed. Collect it on the Rewards page.");
       await loadLegacy();
     } catch (e) {
-      showToast("Error: " + (e?.shortMessage || e?.reason || "Claim failed"));
+      showToast("❌ " + txErr(e, "Claim failed"));
     } finally {
       setBusy(function (b) { return { ...b, ["c" + posId]: false }; });
     }
@@ -13619,13 +13639,14 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
       const signer = await ensureReady();
       if (!signer) return;
       const old = new Contract(ADDRESSES.lpMiningLegacy, LP_MINING_ABI, signer);
+      await old.withdraw.staticCall(posId);
       showToast("Withdrawing your LP…");
       const tx = await old.withdraw(posId);
       await tx.wait();
       showToast("LP is back in your wallet. Stake it below.");
       await loadLegacy();
     } catch (e) {
-      showToast("Error: " + (e?.shortMessage || e?.reason || "Withdraw failed"));
+      showToast("❌ " + txErr(e, "Withdraw failed"));
     } finally {
       setBusy(function (b) { return { ...b, ["w" + posId]: false }; });
     }

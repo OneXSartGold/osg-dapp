@@ -125,13 +125,23 @@ export async function addLiquidity(signer, osgAmountHuman, expectedPolAmount) {
   const polAmountMin = applySlippage(expectedPolAmount);
   const deadline = Math.floor(Date.now() / 1000) + DEADLINE_MINUTES * 60;
 
+  // Checks before anything is sent, so a refusal costs no gas.
+  const polBalance = await signer.provider.getBalance(userAddress);
+  if (polBalance < expectedPolAmount) {
+    throw new Error(
+      "Not enough POL: this needs " +
+        Number(ethers.formatEther(expectedPolAmount)).toFixed(2) +
+        " POL plus gas, and your wallet has " +
+        Number(ethers.formatEther(polBalance)).toFixed(2) +
+        "."
+    );
+  }
+  const args = [ADDRESSES.token, osgAmount, osgAmountMin, polAmountMin, userAddress, deadline];
+  // Ask the router first with the same amounts and the same POL value.
+  await router.addLiquidityETH.staticCall(...args, { value: expectedPolAmount });
+
   const tx = await router.addLiquidityETH(
-    ADDRESSES.token,
-    osgAmount,
-    osgAmountMin,
-    polAmountMin,
-    userAddress,
-    deadline,
+    ...args,
     { value: expectedPolAmount } // POL is sent here directly as payable value
   );
 
