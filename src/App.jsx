@@ -13027,6 +13027,58 @@ export default function App() {
     toastTimer.current = null;
     setToast(null);
   }, []);
+  // Phone Back button. The app keeps one extra history entry as a guard:
+  // Back on any tab goes to Home; Back on Home asks once ("Press back again
+  // to exit") and a second Back within 2 s leaves the app. The wallet
+  // browser's own close (x) button cannot be held by any page.
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const noWalletRef = useRef(false);
+  noWalletRef.current = noWallet;
+  useEffect(function () {
+    if (typeof window === "undefined" || !window.history || !window.history.pushState) return;
+    var armedUntil = 0;
+    var leaving = false;
+    var guard = function () {
+      try {
+        window.history.pushState({ osgGuard: true }, "", window.location.href);
+      } catch (e) {}
+    };
+    try {
+      window.history.replaceState({ osgRoot: true }, "", window.location.href);
+    } catch (e) {}
+    guard();
+    var onPop = function () {
+      if (leaving) return;
+      if (noWalletRef.current) {
+        setNoWallet(false);
+        guard();
+        return;
+      }
+      if (tabRef.current !== "dashboard") {
+        setTab("dashboard");
+        try {
+          window.scrollTo(0, 0);
+        } catch (e) {}
+        guard();
+        return;
+      }
+      var now = Date.now();
+      if (now < armedUntil) {
+        leaving = true;
+        window.history.back();
+        return;
+      }
+      armedUntil = now + 2000;
+      showToast("Press back again to exit");
+      guard();
+    };
+    window.addEventListener("popstate", onPop);
+    return function () {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+
   const setBusyKey = (k, v) => setBusy((b) => ({ ...b, [k]: v }));
 
   useEffect(() => {
