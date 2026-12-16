@@ -13,7 +13,22 @@
     <meta property="og:image" content="https://www.onexsmartgold.com/logo.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <script>
+      try { if (localStorage.getItem('osg:theme') === 'light') document.documentElement.setAttribute('data-theme', 'light') } catch (e) {}
+    </script>
+    <div id="root">
+      <!-- Shown until the app starts; React replaces it. -->
+      <style>
+        #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#08080B;color:#9a9486;font-family:Arial,Helvetica,sans-serif}
+        #boot b{font-size:26px;letter-spacing:6px;color:#E9B949}
+        #boot i{width:26px;height:26px;border-radius:50%;border:3px solid rgba(233,185,73,.25);border-top-color:#E9B949;animation:bootspin .9s linear infinite}
+        #boot-msg{font-size:13px;min-height:18px}
+        :root[data-theme="light"] #boot{background:#F3F6FC;color:#4A5D86}
+        :root[data-theme="light"] #boot b{color:#A8650F}
+        @keyframes bootspin{to{transform:rotate(360deg)}}
+      </style>
+      <div id="boot"><b>OSG</b><i></i><div id="boot-msg"></div></div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
