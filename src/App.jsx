@@ -2608,7 +2608,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
 // polPerOsg from the pair reserves, polUsd from the market feed; either at 0
 // shows "Price loading…". An LP deposit is 50 / 50 by value. renderRates
 // draws the per-lock estimate from cCounted; the footer line follows it.
-function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, renderRates }) {
+function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, pool, lpW, bps, unlockLabel, onUse }) {
   var calcUnit = unit;
   var calcAmt = amt;
   var setCalcUnit = setUnit;
@@ -2628,28 +2628,64 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, r
   var polUsdLive = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
   var osgUsd = polPerOsg * polUsdLive;
   var calcReady = polPerOsg > 0 && polUsdLive > 0;
+  // The amount is everything the member has, in one token. An LP deposit
+  // is half OSG and half POL by value, so half of it is swapped first. A
+  // swap inside the OSG / WPOL pair pays that pair's 0.3% fee.
+  var SWAP_FEE = 0.003;
   var a = cnum(calcAmt);
+  var half = a / 2;
   var cOsg = 0,
     cPol = 0;
-  if (calcReady) {
+  var steps = [];
+  if (calcReady && a > 0) {
     if (calcUnit === "USD") {
-      cOsg = a / 2 / osgUsd;
-      cPol = a / 2 / polUsdLive;
+      cOsg = half / osgUsd;
+      cPol = half / polUsdLive;
+      steps = [
+        ["Buy OSG with $" + cfmt(half), "≈ " + cfmt(cOsg) + " OSG"],
+        ["Buy POL with $" + cfmt(half), "≈ " + cfmt(cPol) + " POL"],
+      ];
     } else if (calcUnit === "OSG") {
-      cOsg = a;
-      cPol = a * polPerOsg;
+      cPol = half * (1 - SWAP_FEE) * polPerOsg;
+      cOsg = cPol / polPerOsg;
+      steps = [
+        ["Keep as OSG", cfmt(half) + " OSG"],
+        ["Swap " + cfmt(half) + " OSG to POL", "≈ " + cfmt(cPol) + " POL"],
+      ];
     } else {
-      cPol = a;
-      cOsg = a / polPerOsg;
+      cOsg = (half * (1 - SWAP_FEE)) / polPerOsg;
+      cPol = cOsg * polPerOsg;
+      steps = [
+        ["Keep as POL", cfmt(half) + " POL"],
+        ["Swap " + cfmt(half) + " POL to OSG", "≈ " + cfmt(cOsg) + " OSG"],
+      ];
     }
   }
   var cTotalUsd = cOsg * osgUsd + cPol * polUsdLive;
-  var cCounted = cOsg * 2;
+  // LP minted and its counted value, the way the Add liquidity card and
+  // the mining contract work them out: share of the pool, then lpWeight.
+  var osgRes = pool && Number(pool.osgRes) > 0 ? Number(pool.osgRes) : 0;
+  var lpSupply = pool && Number(pool.lpSupply) > 0 ? Number(pool.lpSupply) : 0;
+  var cLp = osgRes > 0 && lpSupply > 0 ? (cOsg / osgRes) * lpSupply : null;
+  var w = Number(lpW) > 0 ? Number(lpW) : 0;
+  var cCounted = cLp != null && w > 0 ? cLp * w : null;
+  var perDay = cCounted != null && bps != null ? (cCounted * bps) / 10000 : null;
   var calcLabels = {
-    USD: "Total I want to add (USDT)",
-    OSG: "OSG I want to add",
-    POL: "POL I want to add",
+    USD: "USDT I have in total",
+    OSG: "OSG I have in total",
+    POL: "POL I have in total",
   };
+  var stepHead = function (n, text) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "16px 0 8px", fontSize: 13, fontWeight: 800, color: C.txt }}>
+        <span style={{ width: 20, height: 20, flex: "0 0 20px", borderRadius: "50%", background: C.gold2, color: C.bg, fontSize: 11.5, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {n}
+        </span>
+        {text}
+      </div>
+    );
+  };
+  var boxStyle = { background: C.bg2, border: "1px solid " + C.line2, borderRadius: 12, padding: "10px 10px 9px", minWidth: 0 };
   var calcDefaults = { USD: "100", OSG: "100", POL: "1000" };
   // Shown unit names; the mode value stays "USD" so the maths is unchanged.
   var unitNames = { USD: "USDT", OSG: "OSG", POL: "POL" };
@@ -2662,9 +2698,10 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, r
   };
   return (
     <>
+      {stepHead(1, "What do you have?")}
       <div
         role="group"
-        aria-label="I want to enter"
+        aria-label="I have"
         style={{
           display: "flex",
           background: C.bg2,
@@ -2672,7 +2709,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, r
           borderRadius: 999,
           padding: 3,
           gap: 2,
-          marginTop: 12,
+          marginTop: 0,
         }}
       >
         {[
@@ -2757,125 +2794,100 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, r
         </span>
       </div>
       {!calcReady ? (
-        <div
-          style={{
-            marginTop: 12,
-            fontSize: 12,
-            color: C.txt3,
-            textAlign: "center",
-          }}
-        >
-          Price loading…
-        </div>
+        <div style={{ marginTop: 12, fontSize: 12, color: C.txt3, textAlign: "center" }}>Price loading…</div>
+      ) : !(a > 0) ? (
+        <div style={{ marginTop: 12, fontSize: 12, color: C.txt3, textAlign: "center" }}>Enter an amount to see the steps.</div>
       ) : (
         <div>
-          <div style={Object.assign({}, kStyle, { margin: "12px 0 5px" })}>
-            You need
-          </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr auto 1fr",
-              gap: 8,
-              alignItems: "stretch",
-            }}
-          >
-            {[
-              ["OSG", cOsg, cOsg * osgUsd],
-              null,
-              ["POL", cPol, cPol * polUsdLive],
-            ].map(function (sd, i) {
-              if (!sd)
-                return (
-                  <div
-                    key="plus"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      color: C.gold2,
-                      fontWeight: 800,
-                      fontSize: 18,
-                    }}
-                  >
-                    +
-                  </div>
-                );
+          {stepHead(2, "LP needs half OSG, half POL")}
+          <div style={Object.assign({}, boxStyle, { padding: "2px 12px" })}>
+            {steps.map(function (st, i) {
               return (
                 <div
-                  key={sd[0]}
-                  style={{
-                    background: C.bg2,
-                    border: "1px solid " + C.line2,
-                    borderRadius: 12,
-                    padding: "10px 10px 9px",
-                    minWidth: 0,
-                  }}
+                  key={i}
+                  style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 0", fontSize: 13, color: C.txt2, borderTop: i ? "1px solid " + C.line : "none" }}
                 >
-                  <div style={kStyle}>{sd[0]}</div>
-                  <div
-                    className="mono"
-                    style={{
-                      fontSize: 18,
-                      fontWeight: 700,
-                      marginTop: 4,
-                      color: toneNum(sd[1], sd[0] === "OSG" ? "osg" : "info"),
-                      fontVariantNumeric: "tabular-nums",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {cfmt(sd[1])}
-                  </div>
-                  <div style={{ fontSize: 11, color: toneNum(sd[2], "info"), marginTop: 2 }}>
-                    {"≈ $" + cfmt(sd[2])}
-                  </div>
+                  <span>{st[0]}</span>
+                  <b className="mono" style={{ color: C.txt, whiteSpace: "nowrap" }}>{st[1]}</b>
                 </div>
               );
             })}
           </div>
-          <div
-            style={{
-              marginTop: 10,
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 8,
-            }}
-          >
-            <div style={{ borderTop: "1px solid " + C.line, paddingTop: 8 }}>
-              <div style={kStyle}>Total value</div>
-              <div
-                className="mono"
-                style={{ fontSize: 15, fontWeight: 700, marginTop: 3, color: toneNum(cTotalUsd, "info") }}
-              >
-                {"$" + cfmt(cTotalUsd)}
-              </div>
+          <div style={{ fontSize: 11, color: C.txt3, lineHeight: 1.5, marginTop: 5 }}>
+            {calcUnit === "USD"
+              ? "Swap fees and price movement make the amounts a little smaller."
+              : "The swap's 0.3% fee is already taken off. Do the swap in the Swap tab first."}
+          </div>
+
+          {stepHead(3, "Your LP")}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 8, alignItems: "stretch" }}>
+            <div style={boxStyle}>
+              <div style={kStyle}>OSG</div>
+              <div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 4, color: toneNum(cOsg, "osg"), overflowWrap: "anywhere" }}>{cfmt(cOsg)}</div>
+              <div style={{ fontSize: 11, color: toneNum(cOsg * osgUsd, "info"), marginTop: 2 }}>{"≈ $" + cfmt(cOsg * osgUsd)}</div>
             </div>
-            <div style={{ borderTop: "1px solid " + C.line, paddingTop: 8 }}>
-              <div style={kStyle}>Counted as</div>
-              <div
-                className="mono"
-                style={{ fontSize: 15, fontWeight: 700, marginTop: 3, color: toneNum(cCounted, "osg") }}
-              >
-                {"≈ " + cfmt(cCounted) + " OSG"}
-              </div>
+            <div style={{ display: "flex", alignItems: "center", color: C.gold2, fontWeight: 800, fontSize: 18 }}>+</div>
+            <div style={boxStyle}>
+              <div style={kStyle}>POL</div>
+              <div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 4, color: toneNum(cPol, "info"), overflowWrap: "anywhere" }}>{cfmt(cPol)}</div>
+              <div style={{ fontSize: 11, color: toneNum(cPol * polUsdLive, "info"), marginTop: 2 }}>{"≈ $" + cfmt(cPol * polUsdLive)}</div>
             </div>
           </div>
-          {renderRates(cCounted, cfmt, kStyle)}
-          <div
-            style={{
-              marginTop: 10,
-              fontSize: 10.5,
-              color: C.txt3,
-              lineHeight: 1.5,
-            }}
-          >
-            {"1 OSG ≈ " +
-              cfmt(polPerOsg) +
-              " POL ($" +
-              cfmt(osgUsd, 3) +
-              ") · 1 POL ≈ $" +
-              cfmt(polUsdLive, 4) +
-              " · % is on Counted as. Up to = ceiling; it falls when more stake shares the daily budget. Add ~1% extra POL for price movement. DYOR."}
+          <div style={Object.assign({}, boxStyle, { marginTop: 8, textAlign: "center", borderColor: C.gold2 })}>
+            <div style={kStyle}>You get</div>
+            <div className="mono" style={{ fontSize: 22, fontWeight: 700, marginTop: 3, color: C.gold1 }}>
+              {cLp != null ? "≈ " + cfmt(cLp) + " LP" : "—"}
+            </div>
+            <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 3 }}>
+              {"Value ≈ $" + cfmt(cTotalUsd) + (cCounted != null ? " · counted as ≈ " + cfmt(cCounted) + " OSG" : "")}
+            </div>
           </div>
+
+          {stepHead(4, "Reward on this LP")}
+          <div style={Object.assign({}, boxStyle, { textAlign: "center" })}>
+            <div style={kStyle}>Up to, per day</div>
+            <div className="mono" style={{ fontSize: 24, fontWeight: 700, marginTop: 3, color: toneNum(perDay != null ? perDay : "—", "good") }}>
+              {perDay != null ? cfmt(perDay, perDay < 10 ? 3 : 2) + " OSG" : "—"}
+            </div>
+            <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 3 }}>
+              {bps != null && cCounted != null ? (bps / 100).toFixed(2) + "% of " + cfmt(cCounted) + " OSG" : "Reading the rate…"}
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+            <div style={Object.assign({}, boxStyle, { textAlign: "center" })}>
+              <div style={kStyle}>Up to / 30 days</div>
+              <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 4, color: toneNum(perDay != null ? perDay : "—", "good") }}>
+                {perDay != null ? cfmt(perDay * 30) + " OSG" : "—"}
+              </div>
+            </div>
+            <div style={Object.assign({}, boxStyle, { textAlign: "center" })}>
+              <div style={kStyle}>LP unlocks</div>
+              <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 4, color: C.txt }}>{unlockLabel || "—"}</div>
+            </div>
+          </div>
+          <div style={{ marginTop: 10, fontSize: 11.5, color: C.gold1, lineHeight: 1.5 }}>
+            Reward is not fixed. "Up to" is the ceiling; it falls when more stake shares the daily budget. LP value can go down as well as up. DYOR.
+          </div>
+          {onUse ? (
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ marginTop: 12, minHeight: 44 }}
+              onClick={function () {
+                onUse(Math.floor(cOsg * 100) / 100);
+              }}
+            >
+              Use these amounts ↓
+            </button>
+          ) : null}
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ fontSize: 12, color: C.gold1, fontWeight: 700, cursor: "pointer" }}>How is this calculated?</summary>
+            <div style={{ marginTop: 6, fontSize: 11, color: C.txt3, lineHeight: 1.6 }}>
+              {"1 OSG ≈ " + cfmt(polPerOsg) + " POL ($" + cfmt(osgUsd, 3) + ") · 1 POL ≈ $" + cfmt(polUsdLive, 4) + ". "}
+              LP is your share of the OSG / POL pool. The mining contract counts each LP token at a set weight in OSG, and the daily rate is taken on that
+              counted value. Keep about 1% extra POL for price movement and 2 POL for gas.
+            </div>
+          </details>
         </div>
       )}
     </>
@@ -8857,7 +8869,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         {shine}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: C.txt }}>LP Calculator</div>
-          <span style={{ fontSize: 11, color: C.txt3 }}>OSG + POL</span>
+          <span style={{ fontSize: 11, color: C.txt3 }}>{lockDays + "-day lock"}</span>
         </div>
         <LpCalcBody
           polPerOsg={pool.polPerOsg}
@@ -8867,58 +8879,20 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
           amt={calcAmt}
           setAmt={setCalcAmt}
           scrollId="miningCalc"
-          renderRates={(cCounted, cfmt, kStyle) => {
-            const cb = ceilBps[lockDays];
-            const perDay = cb != null ? (cCounted * cb) / 10000 : 0;
-            return (
-              <div
-                aria-label="Estimate for the selected lock"
-                style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 12 }}
-              >
-                {[
-                  ["Up to / day", cb != null ? cfmt(perDay, perDay < 10 ? 3 : 2) + " OSG" : "—", cb != null ? (cb / 100).toFixed(2) + "%" : ""],
-                  ["Up to / 30 days", cb != null ? cfmt(perDay * 30) + " OSG" : "—", cb != null ? Number(((cb * 30) / 100).toFixed(2)) + "%" : ""],
-                  ["Lock", lockDays + " d", ""],
-                ].map((b) => (
-                  <div
-                    key={b[0]}
-                    style={{
-                      background: C.bg2,
-                      border: "1px solid " + C.line2,
-                      borderRadius: 12,
-                      padding: "10px 10px 9px",
-                      minWidth: 0,
-                    }}
-                  >
-                    <div style={kStyle}>{b[0]}</div>
-                    {b[2] ? (
-                      <div className="mono" style={{ fontSize: 13, fontWeight: 700, marginTop: 4, color: C.gold1 }}>
-                        {b[2]}
-                      </div>
-                    ) : null}
-                    <div
-                      className="mono"
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 700,
-                        marginTop: 4,
-                        color: b[0] === "Lock" ? C.txt : toneNum(cb != null ? perDay : "—", "good"),
-                        fontVariantNumeric: "tabular-nums",
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      {b[1]}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            );
+          pool={pool}
+          lpW={addW}
+          bps={liveBps != null ? liveBps : ceilBps[lockDays]}
+          unlockLabel={unlockLabel}
+          onUse={(osg) => {
+            setOsgIn(osg > 0 ? String(osg) : "");
+            const el = document.getElementById("addLiqCard");
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
         />
       </div>
 
       <LegacyMining wallet={wallet} ensureReady={ensureReady} showToast={showToast} />{/* ---------- create LP ---------- */}
-      <div style={heroCard}>
+      <div id="addLiqCard" style={heroCard}>
         {shine}
         <div className="sec">Add liquidity</div>
         <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.6, marginTop: 8 }}>
