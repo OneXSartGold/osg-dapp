@@ -839,14 +839,11 @@ export const REFERRAL_V6_SLOTS = { paid: 122, bonusPaidTotal: 131, airdropPaid: 
 
 export let REF_V6 = false;
 
-export async function activateReferralV6(provider, stillOpen) {
-  // A failed read throws, so the caller can try the next node. The
-  // switch itself only happens while stillOpen() says the app has not
-  // started rendering, so a late answer can never flip it half way.
+// The switch itself. Safe to call more than once: a second call changes
+// nothing, so two answers arriving together cannot swap the addresses twice.
+function switchToReferralV6() {
+  if (REF_V6) return true;
   if (!ADDRESSES.referralLensV6) return false;
-  const c = new Contract(ADDRESSES.referralV6, ["function paused() view returns (bool)"], provider);
-  const isPaused = await c.paused();
-  if (isPaused || (stillOpen && !stillOpen())) return false;
   ADDRESSES.referralV5 = ADDRESSES.referralV42;
   ADDRESSES.referralV42 = ADDRESSES.referralV6;
   ADDRESSES.referralLens = ADDRESSES.referralLensV6;
@@ -854,4 +851,24 @@ export async function activateReferralV6(provider, stillOpen) {
   REFERRAL_V42_ABI = REFERRAL_V6_ABI;
   REF_V6 = true;
   return true;
+}
+
+export async function activateReferralV6(provider, stillOpen) {
+  // A failed read throws, so the caller can try the next node. The
+  // switch itself only happens while stillOpen() says the app has not
+  // started rendering, so a late answer can never flip it half way.
+  if (!ADDRESSES.referralLensV6) return false;
+  if (REF_V6) return true;
+  const c = new Contract(ADDRESSES.referralV6, ["function paused() view returns (bool)"], provider);
+  const isPaused = await c.paused();
+  if (isPaused || (stillOpen && !stillOpen())) return false;
+  return switchToReferralV6();
+}
+
+// Used only when no node answers at start-up and this browser saw v6 live
+// on its last visit. v6 never goes back to v5, so this is the safe side:
+// on v5 a write would go to the old contract.
+export function startOnLastKnownReferralV6(stillOpen) {
+  if (stillOpen && !stillOpen()) return false;
+  return switchToReferralV6();
 }
