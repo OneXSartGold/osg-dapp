@@ -1165,6 +1165,8 @@ const STYLES = `
 .scan-res .cell.b{opacity:.45}
 .scan-note{font-size:11px;color:${C.txt3};margin-top:10px;text-align:center}
 
+.scan-row .addr{white-space:nowrap}
+.scan-group{margin:16px 0 2px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:${C.gold1}}
 .scan-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid ${C.line}}
 .scan-row:last-child{border-bottom:none}
 .scan-row .lbl{font-size:11.5px;color:${C.txt2};font-weight:600;min-width:104px}
@@ -12320,20 +12322,35 @@ const EMPTY = {
   claim: { canClaim: false, amount: "0", total: "0", reason: "" },
 };
 
-// Live contracts shown on OSGScan. Retired ones keep their keys in
-// contracts.js but are not listed here.
-const SCAN_CONTRACTS = [
-  ["OSG Token", ADDRESSES.token],
-  ["OSG / POL Pair", ADDRESSES.pair],
-  ["Reward Pool", ADDRESSES.pool],
-  ["LP Mining · 12 months", ADDRESSES.lpMining],
-  ["LP Mining · 6 & 18 months", ADDRESSES.lpTiers],
-  ["Term Staking", ADDRESSES.termStaking],
-  ["Referral", ADDRESSES.referralV42],
-  ["Spot Reward", ADDRESSES.spot],
-  ["Treasury", ADDRESSES.treasury],
-  ["P2P Exchange", ADDRESSES.p2pExchange],
+// Contracts shown on OSGScan, in groups. Addresses come from
+// contracts.js by their fixed keys (referralV6, spotV6), not from the
+// keys the app re-points at start-up, so the list is right from the
+// first render. Retired contracts are listed last so old links resolve.
+const SCAN_GROUPS = [
+  ["Token", [["OSG Token", ADDRESSES.token], ["OSG / POL Pair", ADDRESSES.pair]]],
+  ["Rewards", [["Reward Pool", ADDRESSES.pool], ["Reward Storage", ADDRESSES.rewardStorage], ["Treasury", ADDRESSES.treasury]]],
+  [
+    "Mining & Stake",
+    [
+      ["LP Mining · 365 days", ADDRESSES.lpMining],
+      ["LP Mining · 180 & 540 days", ADDRESSES.lpTiers],
+      ["Term Staking · 180 days", ADDRESSES.termStaking],
+    ],
+  ],
+  ["Referral", [["Referral v6", ADDRESSES.referralV6], ["Spot Bonus v6", ADDRESSES.spotV6]]],
+  ["Exchange & Governance", [["P2P Exchange", ADDRESSES.p2pExchange], ["Timelock DAO", ADDRESSES.timelock]]],
+  [
+    "Earlier (no longer used)",
+    [
+      ["Referral v5", ADDRESSES.referralV42],
+      ["Spot Reward v5", ADDRESSES.spot],
+      ["LP Mining · earlier", ADDRESSES.lpMiningLegacy],
+    ],
+  ],
 ];
+const SCAN_LIVE_COUNT = SCAN_GROUPS.slice(0, -1).reduce(function (n, g) {
+  return n + g[1].length;
+}, 0);
 function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
   const spark = () =>
     [4, 7, 5, 9, 7, 12, 9, 13, 10, 15].map((h, i) => (
@@ -12617,9 +12634,14 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
       <div className="scan-card card">
         <div className="scan-ctitle">
           <div className="t">Verified Contracts</div>
-          <div className="tag">{SCAN_CONTRACTS.length + " · Polygon"}</div>
+          <div className="tag">{SCAN_LIVE_COUNT + " live · Polygon"}</div>
         </div>
-        {SCAN_CONTRACTS.map(function (row) {
+        {SCAN_GROUPS.map(function (grp) {
+          const old = grp[0].indexOf("Earlier") === 0;
+          return (
+            <div key={grp[0]} style={old ? { opacity: 0.75 } : null}>
+              <div className="scan-group">{grp[0]}</div>
+              {grp[1].map(function (row) {
           return (
             <div className="scan-row" key={row[1]}>
               <div className="lbl">{row[0]}</div>
@@ -12649,6 +12671,9 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
                   ↗️
                 </a>
               </div>
+            </div>
+          );
+              })}
             </div>
           );
         })}
