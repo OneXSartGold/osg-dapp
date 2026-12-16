@@ -2608,7 +2608,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
 // polPerOsg from the pair reserves, polUsd from the market feed; either at 0
 // shows "Price loading…". An LP deposit is 50 / 50 by value. renderRates
 // draws the per-lock estimate from cCounted; the footer line follows it.
-function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, pool, lpW, bps, unlockLabel, onUse }) {
+function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, pool, lpW, bps, unlockLabel, onUse, minLp, capLeft }) {
   var calcUnit = unit;
   var calcAmt = amt;
   var setCalcUnit = setUnit;
@@ -2816,7 +2816,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
           <div style={{ fontSize: 11, color: C.txt3, lineHeight: 1.5, marginTop: 5 }}>
             {calcUnit === "USD"
               ? "Swap fees and price movement make the amounts a little smaller."
-              : "The swap's 0.3% fee is already taken off. Do the swap in the Swap tab first."}
+              : "The swap's 0.3% fee is already taken off, so the pair below is a little under half. Do the swap in the Swap tab first."}
           </div>
 
           {stepHead(3, "Your LP")}
@@ -2839,9 +2839,22 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
               {cLp != null ? "≈ " + cfmt(cLp) + " LP" : "—"}
             </div>
             <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 3 }}>
-              {"Value ≈ $" + cfmt(cTotalUsd) + (cCounted != null ? " · counted as ≈ " + cfmt(cCounted) + " OSG" : "")}
+              {"Value ≈ $" + cfmt(cTotalUsd) + (cCounted != null ? " = " + cfmt(cCounted) + " OSG" : "")}
             </div>
+            {cCounted != null ? (
+              <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>The same LP, measured in OSG. Reward is counted on this.</div>
+            ) : null}
           </div>
+          {cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
+            <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
+              {"This is below the minimum of " + cfmt(Number(minLp)) + " LP for this lock."}
+            </div>
+          ) : null}
+          {cLp != null && capLeft != null && cLp > Number(capLeft) ? (
+            <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
+              {"Only " + cfmt(Math.max(0, Number(capLeft))) + " LP of space is left in this lock."}
+            </div>
+          ) : null}
 
           {stepHead(4, "Reward on this LP")}
           <div style={Object.assign({}, boxStyle, { textAlign: "center" })}>
@@ -8883,6 +8896,16 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
           lpW={addW}
           bps={liveBps != null ? liveBps : ceilBps[lockDays]}
           unlockLabel={unlockLabel}
+          minLp={isTier ? (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit) : 0) : minDep}
+          capLeft={
+            isTier
+              ? tiers && !tiers._old && tiers.capacityLeft != null
+                ? Number(tiers.capacityLeft)
+                : null
+              : info.loaded && capNum > 0
+                ? capNum - fillNum
+                : null
+          }
           onUse={(osg) => {
             setOsgIn(osg > 0 ? String(osg) : "");
             const el = document.getElementById("addLiqCard");
