@@ -221,7 +221,7 @@ const I18N = {
     tEnterAmt: "Enter an amount!",
     tConnFirst: "Connect wallet first!",
     tSwitchPoly: "Switch to Polygon!",
-    tInstall: "Please install MetaMask!",
+    tInstall: "No wallet found. Open this page in your wallet's browser.",
     tApproving: "1/2 — Approving…",
     tStaking: "2/2 — Staking…",
     tStakeOk: "Stake successful!",
@@ -321,7 +321,7 @@ const I18N = {
     tEnterAmt: "राशि दर्ज करें!",
     tConnFirst: "पहले वॉलेट कनेक्ट करें!",
     tSwitchPoly: "Polygon पर स्विच करें!",
-    tInstall: "कृपया MetaMask इंस्टॉल करें!",
+    tInstall: "वॉलेट नहीं मिला। यह पेज अपने वॉलेट के ब्राउज़र में खोलें।",
     tApproving: "1/2 — Approve हो रहा है…",
     tStaking: "2/2 — स्टेक हो रहा है…",
     tStakeOk: "स्टेक सफल!",
@@ -417,7 +417,7 @@ const I18N = {
     tEnterAmt: "请输入金额！",
     tConnFirst: "请先连接钱包！",
     tSwitchPoly: "请切换到 Polygon！",
-    tInstall: "请安装 MetaMask！",
+    tInstall: "未找到钱包。请在钱包的浏览器中打开此页面。",
     tApproving: "1/2 — 授权中…",
     tStaking: "2/2 — 质押中…",
     tStakeOk: "质押成功！",
@@ -517,7 +517,7 @@ const I18N = {
     tEnterAmt: "रक्कम टाका!",
     tConnFirst: "आधी वॉलेट कनेक्ट करा!",
     tSwitchPoly: "Polygon वर स्विच करा!",
-    tInstall: "कृपया MetaMask इन्स्टॉल करा!",
+    tInstall: "वॉलेट सापडलं नाही. हे पान तुमच्या वॉलेटच्या ब्राउझरमध्ये उघडा.",
     tApproving: "1/2 — Approve होत आहे…",
     tStaking: "2/2 — स्टेक होत आहे…",
     tStakeOk: "स्टेक यशस्वी!",
@@ -618,7 +618,7 @@ const I18N = {
     tEnterAmt: "¡Ingresa una cantidad!",
     tConnFirst: "¡Conecta la billetera primero!",
     tSwitchPoly: "¡Cambia a Polygon!",
-    tInstall: "¡Instala MetaMask!",
+    tInstall: "No se encontró una billetera. Abre esta página en el navegador de tu billetera.",
     tApproving: "1/2 — Aprobando…",
     tStaking: "2/2 — Stakeando…",
     tStakeOk: "¡Stake exitoso!",
@@ -12571,6 +12571,7 @@ export default function App() {
     if (m) m.setAttribute("content", theme === "light" ? "#FFFFFF" : "#0A0907");
   }, [theme]);
   function toggleTheme() { setTheme(theme === "light" ? "dark" : "light"); }
+  const [noWallet, setNoWallet] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [chatFullscreen, setChatFullscreen] = useState(false);
   // Official-token notice: shown on every visit; closing hides it until the next visit.
@@ -12921,7 +12922,9 @@ export default function App() {
 
   const connect = async () => {
     if (!window.ethereum) {
-      showToast("⚠️ " + t.tInstall);
+      // No wallet in this browser (Chrome, Safari, a chat app): offer to open
+      // this same page, referral link included, inside a wallet's browser.
+      setNoWallet(true);
       return;
     }
     setConnecting(true);
@@ -13267,6 +13270,35 @@ export default function App() {
             </div>
           </header>
         )}
+        {/* NO WALLET: open this page inside a wallet app */}
+        {noWallet && (function () {
+          var here = window.location.host + window.location.pathname + window.location.search;
+          var mm = "https://link.metamask.io/dapp/" + here;
+          // coin_id 966 = Polygon (SLIP-44)
+          var tw = "https://link.trustwallet.com/open_url?coin_id=966&url=" + encodeURIComponent("https://" + here);
+          var btn = { display: "block", textAlign: "center", textDecoration: "none", padding: "14px 16px", borderRadius: 14, fontWeight: 800, fontSize: 15, marginTop: 10 };
+          return (
+            <div role="dialog" aria-modal="true" aria-label="Open in a wallet" onClick={() => setNoWallet(false)}
+              style={{ position: "fixed", inset: 0, zIndex: 99999, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+              <div onClick={(e) => e.stopPropagation()}
+                style={{ width: "100%", maxWidth: 460, background: C.card, color: C.txt, borderRadius: "22px 22px 0 0", border: "1px solid " + C.line2, padding: "20px 18px calc(20px + env(safe-area-inset-bottom))" }}>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>No wallet found in this browser</div>
+                <div style={{ fontSize: 13.5, color: C.txt2, marginTop: 6, lineHeight: 1.5 }}>
+                  OSG works inside a wallet app. Open this page in your wallet and connect there.
+                </div>
+                <a href={mm} style={Object.assign({}, btn, { background: "#F6851B", color: "#fff" })}>Open in MetaMask</a>
+                <a href={tw} style={Object.assign({}, btn, { background: "#0500FF", color: "#fff" })}>Open in Trust Wallet</a>
+                <div style={{ fontSize: 12, color: C.txt3, marginTop: 12, lineHeight: 1.5 }}>
+                  No wallet app yet? These buttons take you to the official download page. Never type your recovery phrase into any website.
+                </div>
+                <button onClick={() => setNoWallet(false)}
+                  style={{ width: "100%", marginTop: 12, padding: "12px", borderRadius: 14, border: "1px solid " + C.line2, background: "transparent", color: C.txt2, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
+                  Close
+                </button>
+              </div>
+            </div>
+          );
+        })()}
         {/* SCREEN */}
         <main className="screen" onClick={() => setLangOpen(false)}>
           
