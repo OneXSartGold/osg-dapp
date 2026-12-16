@@ -713,8 +713,9 @@ function miniCls(value, kind) {
 }
 
 const STYLES = `
-:root{--bg:#08080B;--bg2:#0E0E14;--card:#15151E;--card2:#1B1B26;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--txt:#F4F4F5;--txt2:#9A9AA8;--txt3:#5E5E6E;--gold1:#F7D27A;--gold2:#E9B949;--gold3:#C4912E;--green:#46D08A;--red:#F2675C;--blue:#38BDF8;--purple:#A78BFA;--grad:linear-gradient(135deg,#F7D27A 0%,#E9B949 45%,#C4912E 100%);}
+:root{--gradtext:linear-gradient(135deg,#F7D27A 0%,#E9B949 45%,#C4912E 100%);--bg:#08080B;--bg2:#0E0E14;--card:#15151E;--card2:#1B1B26;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);--txt:#F4F4F5;--txt2:#9A9AA8;--txt3:#5E5E6E;--gold1:#F7D27A;--gold2:#E9B949;--gold3:#C4912E;--green:#46D08A;--red:#F2675C;--blue:#38BDF8;--purple:#A78BFA;--grad:linear-gradient(135deg,#F7D27A 0%,#E9B949 45%,#C4912E 100%);}
 :root[data-theme="light"]{
+  --gradtext:linear-gradient(135deg,#B8741A 0%,#A8650F 45%,#7A4A0C 100%);
   --k-green-33:rgba(21,128,61,.33);
   --k-green-09:rgba(21,128,61,.09);
   --bg:#F3F6FC;
@@ -997,6 +998,12 @@ const STYLES = `
   --k-rgba_94_94_110_8:rgba(145,145,161,0.8);
   --k-0d0c12:#F2F1F6;
   --k-rgba_70_208_138_18:rgba(70,208,138,.18);
+  --k-232330:#EAEAF0;
+  --k-9aa:#556666;
+  --k-c9962f:#c9962f;
+  --k-f3d27a:#C9960D;
+  --k-rgba_242_103_92_28:rgba(246,100,88,0.28);
+  --k-rgba_70_208_138_10:rgba(70,208,138,.10);
 }
 
 /* ---- emission hero (Home) ---- */
@@ -1060,7 +1067,7 @@ const STYLES = `
 .cert-shine{position:absolute;inset:0;border-radius:50%;overflow:hidden;z-index:2;pointer-events:none}
 .cert-shine::after{content:"";position:absolute;top:-60%;left:-30%;width:40%;height:220%;background:linear-gradient(90deg,transparent,var(--k-rgba_255_255_255_30, rgba(255,255,255,.30)),transparent);transform:rotate(18deg);animation:certsweep 4.5s ease-in-out infinite}
 @keyframes certsweep{0%,72%{left:-40%}86%,100%{left:130%}}
-.cert-title{text-align:center;font-family:'Bricolage Grotesque';font-size:23px;font-weight:800;margin-top:13px;letter-spacing:.2px;background:${C.grad};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.cert-title{text-align:center;font-family:'Bricolage Grotesque';font-size:23px;font-weight:800;margin-top:13px;letter-spacing:.2px;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .cert-ticker{text-align:center;font-size:10px;letter-spacing:5px;color:${C.txt3};margin-top:4px;font-weight:600}
 .cert-rule{display:flex;align-items:center;gap:10px;margin:18px 4px}
 .cert-rule .ln{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--k-rgba_233_185_73_32, rgba(233,185,73,.32)),transparent)}
@@ -1093,7 +1100,7 @@ const STYLES = `
 .scan-head{display:flex;align-items:center;gap:13px;padding:6px 4px 6px}
 .scan-head img{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:0 6px 16px var(--k-rgba_0_0_0_5, rgba(0,0,0,.5))}
 .scan-eyebrow{font-size:9px;letter-spacing:3.5px;text-transform:uppercase;color:${C.gold3};font-weight:700}
-.scan-h1{font-family:'Bricolage Grotesque';font-size:25px;font-weight:800;margin:4px 0 2px;background:${C.grad};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.scan-h1{font-family:'Bricolage Grotesque';font-size:25px;font-weight:800;margin:4px 0 2px;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .scan-sub{font-size:12px;color:${C.txt2};display:flex;align-items:center;gap:7px}
 .scan-dot{width:7px;height:7px;border-radius:50%;background:${C.green};animation:scanpulse 2.2s infinite}
 @keyframes scanpulse{0%{box-shadow:0 0 0 0 var(--k-rgba_70_208_138_45, rgba(70,208,138,.45))}70%{box-shadow:0 0 0 7px var(--k-rgba_70_208_138_0, rgba(70,208,138,0))}100%{box-shadow:0 0 0 0 var(--k-rgba_70_208_138_0, rgba(70,208,138,0))}}
@@ -1113,7 +1120,7 @@ const STYLES = `
 .scan-ctitle .tag.soon{color:${C.blue};border-color:var(--k-rgba_56_189_248_3, rgba(56,189,248,.3))}
 
 .scan-supwrap{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
-.scan-big{font-family:'JetBrains Mono';font-size:25px;font-weight:700;background:${C.grad};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.scan-big{font-family:'JetBrains Mono';font-size:25px;font-weight:700;background:var(--gradtext);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .scan-supmeta{text-align:right;font-size:10px;color:${C.txt3}}
 .scan-bar{height:9px;border-radius:99px;background:var(--k-0e0e16, #0e0e16);border:1px solid ${C.line};overflow:hidden;display:flex}
 .scan-bar .circ{background:linear-gradient(90deg,${C.gold3},${C.gold1})}
@@ -5713,7 +5720,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         // Fresh white / blue card. Steps marked "hidden" in event-pass.json
         // are still checked (so a pass earned there still counts) but are not
         // listed. When the pass is ready, only the step that earned it shows.
-        var PF = { blue: "var(--k-1447c8, #1447C8)", blueD: "var(--k-0a2e8a, #0A2E8A)", ink: "var(--k-0b2a6b, #0B2A6B)", sub: "var(--k-5570a8, #5570A8)", green: "var(--k-17a34a, #17A34A)", greenD: "var(--k-0b6b30, #0B6B30)", red: "var(--k-e3262e, #E3262E)", line: "var(--k-e3ebfa, #E3EBFA)", soft: "var(--k-f7faff, #F7FAFF)" };
+        var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
         var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
         var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
         var liveNow = pass.steps.some(function (st) { return !st.hidden && st.started && !st.closed; });
@@ -5731,26 +5738,26 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
         var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
         return (
-        <div style={{ marginTop: 14, borderRadius: 22, overflow: "hidden", background: "var(--k-fff, #fff)", border: "1px solid var(--k-cfe0ff, #CFE0FF)", boxShadow: "0 10px 30px var(--k-rgba_0_0_0_35, rgba(0,0,0,.35))", fontFamily: font }}>
-          <div style={{ padding: "18px 18px 16px", background: pass.qualified ? "linear-gradient(135deg," + PF.green + "," + PF.greenD + ")" : "linear-gradient(135deg,var(--k-1e5bff, #1E5BFF)," + PF.blueD + ")", color: "var(--k-fff, #fff)" }}>
+        <div style={{ marginTop: 14, borderRadius: 22, overflow: "hidden", background: "#fff", border: "1px solid #CFE0FF", boxShadow: "0 10px 30px rgba(0,0,0,.35)", fontFamily: font }}>
+          <div style={{ padding: "18px 18px 16px", background: pass.qualified ? "linear-gradient(135deg," + PF.green + "," + PF.greenD + ")" : "linear-gradient(135deg,#1E5BFF," + PF.blueD + ")", color: "#fff" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 14, background: "var(--k-fff, #fff)", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+              <div style={{ width: 44, height: 44, borderRadius: 14, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
                 <svg viewBox="0 0 24 24" width="26" height="26"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill={pass.qualified ? PF.green : PF.red} /></svg>
               </div>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 19, lineHeight: 1.2 }}>{pass.title}</div>
-                {lastEnd > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: pass.qualified ? "var(--k-cff5dc, #CFF5DC)" : "var(--k-bbd2ff, #BBD2FF)", marginTop: 3 }}>{new Date((lastEnd - 1) * 1000).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</div>}
+                {lastEnd > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: pass.qualified ? "#CFF5DC" : "#BBD2FF", marginTop: 3 }}>{new Date((lastEnd - 1) * 1000).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</div>}
               </div>
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
               {pass.qualified
-                ? chip("var(--k-rgba_255_255_255_16, rgba(255,255,255,.16))", "var(--k-fff, #fff)", "✓ You qualified", { border: "1px solid var(--k-rgba_255_255_255_35, rgba(255,255,255,.35))" })
-                : chip(PF.green, "var(--k-fff, #fff)", "Any one step is enough")}
-              {!pass.qualified && lastEnd > Date.now() / 1000 && chip(PF.red, "var(--k-fff, #fff)", "Closing " + day(lastEnd - 1))}
+                ? chip("rgba(255,255,255,.16)", "#fff", "✓ You qualified", { border: "1px solid rgba(255,255,255,.35)" })
+                : chip(PF.green, "#fff", "Any one step is enough")}
+              {!pass.qualified && lastEnd > Date.now() / 1000 && chip(PF.red, "#fff", "Closing " + day(lastEnd - 1))}
             </div>
           </div>
           <div style={{ padding: "6px 14px 14px" }}>
-            {pass.image && <img src={pass.image} alt={pass.title} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, filter: "drop-shadow(0 6px 10px var(--k-rgba_11_42_107_22, rgba(11,42,107,.22)))" }} />}
+            {pass.image && <img src={pass.image} alt={pass.title} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
             {shown.map(function (st, i) {
               var isCount = st.kind === "directs";
               var have = Number(f18(st.total));
@@ -5765,22 +5772,22 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 : st.closed ? "Closed"
                 : left <= 1 ? "Ends today" : left + " days left";
               var tone = st.qualified ? "done" : st.failed ? "red" : st.closed || st.skipped ? "grey" : !st.started ? "blue" : left <= 2 ? "red" : (isCount ? "blue" : "green");
-              var box = { done: ["var(--k-17a34a, #17A34A)", "linear-gradient(180deg,var(--k-e9faef, #E9FAEF),var(--k-d7f4e1, #D7F4E1))"], green: [PF.green, "linear-gradient(180deg,var(--k-f0fbf4, #F0FBF4),var(--k-e3f7ea, #E3F7EA))"], red: ["var(--k-f3b7b9, #F3B7B9)", "var(--k-fff6f6, #FFF6F6)"], blue: [PF.line, PF.soft], grey: ["var(--k-e2e5ec, #E2E5EC)", "var(--k-f4f5f8, #F4F5F8)"] }[tone];
-              var accent = { done: PF.green, green: PF.green, red: PF.red, blue: PF.blue, grey: "var(--k-9aa3b5, #9AA3B5)" }[tone];
-              var tagStyle = { done: [PF.green, "var(--k-fff, #fff)"], green: [PF.green, "var(--k-fff, #fff)"], red: ["var(--k-fde2e3, #FDE2E3)", "var(--k-c21c24, #C21C24)"], blue: ["var(--k-e3ecff, #E3ECFF)", PF.blue], grey: ["var(--k-eef0f4, #EEF0F4)", "var(--k-6b7280, #6B7280)"] }[tone];
+              var box = { done: ["#17A34A", "linear-gradient(180deg,#E9FAEF,#D7F4E1)"], green: [PF.green, "linear-gradient(180deg,#F0FBF4,#E3F7EA)"], red: ["#F3B7B9", "#FFF6F6"], blue: [PF.line, PF.soft], grey: ["#E2E5EC", "#F4F5F8"] }[tone];
+              var accent = { done: PF.green, green: PF.green, red: PF.red, blue: PF.blue, grey: "#9AA3B5" }[tone];
+              var tagStyle = { done: [PF.green, "#fff"], green: [PF.green, "#fff"], red: ["#FDE2E3", "#C21C24"], blue: ["#E3ECFF", PF.blue], grey: ["#EEF0F4", "#6B7280"] }[tone];
               var pct = Math.min(100, want ? (have / want) * 100 : 0);
               var toGo = st.qualified || have >= want ? "target met" : st.closed ? "window over" : !st.started ? "opens " + day(st.startsAt) : (isCount ? String(Math.max(0, want - have)) : fmt(Math.max(0, want - have), 0)) + " to go";
               return (
                 <div key={st.batch}>
                   {i > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "var(--k-9aa8c8, #9AA8C8)", fontSize: 10.5, fontWeight: 800, letterSpacing: ".2em" }}>
-                      <div style={{ flex: 1, height: 1, background: "var(--k-dde5f3, #DDE5F3)" }} />OR<div style={{ flex: 1, height: 1, background: "var(--k-dde5f3, #DDE5F3)" }} />
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "#9AA8C8", fontSize: 10.5, fontWeight: 800, letterSpacing: ".2em" }}>
+                      <div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />OR<div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />
                     </div>
                   )}
                   <div style={{ marginTop: 10, padding: 12, borderRadius: 16, border: "1.5px solid " + box[0], background: box[1], opacity: tone === "grey" ? 0.7 : 1 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-                        <div style={{ width: 26, height: 26, borderRadius: "50%", background: accent, color: "var(--k-fff, #fff)", fontWeight: 800, fontSize: 12.5, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{st.qualified ? "✓" : String(i + 1)}</div>
+                        <div style={{ width: 26, height: 26, borderRadius: "50%", background: accent, color: "#fff", fontWeight: 800, fontSize: 12.5, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{st.qualified ? "✓" : String(i + 1)}</div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 700, fontSize: 15, color: PF.ink, lineHeight: 1.2 }}>{label}</div>
                           <div style={{ fontSize: 11.5, fontWeight: 600, color: PF.sub, marginTop: 2 }}>{day(st.startsAt) + " – " + day(st.endsAt - 1)}</div>
@@ -5791,12 +5798,12 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 9, gap: 8 }}>
                       <div style={{ fontWeight: 800, fontSize: 22, color: PF.ink }}>
                         {isCount ? String(have) : fmt(have, 0)}{" "}
-                        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--k-7a8bb5, #7A8BB5)" }}>{"/ " + (isCount ? String(want) + " directs" : fmt(want, 0) + " OSG")}</span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: "#7A8BB5" }}>{"/ " + (isCount ? String(want) + " directs" : fmt(want, 0) + " OSG")}</span>
                       </div>
                       <div style={{ fontSize: 12.5, fontWeight: 600, color: PF.sub, whiteSpace: "nowrap" }}>{toGo}</div>
                     </div>
-                    <div style={{ height: 9, borderRadius: 6, background: "var(--k-e1e8f5, #E1E8F5)", overflow: "hidden", marginTop: 7 }}>
-                      <div style={{ height: "100%", width: pct + "%", borderRadius: 6, background: tone === "done" || tone === "green" ? "linear-gradient(90deg,var(--k-12853f, #12853F),var(--k-2cc46a, #2CC46A))" : tone === "red" ? "linear-gradient(90deg,var(--k-e3262e, #E3262E),var(--k-ff6a70, #FF6A70))" : tone === "grey" ? "var(--k-9aa3b5, #9AA3B5)" : "linear-gradient(90deg,var(--k-1e5bff, #1E5BFF),var(--k-4f86ff, #4F86FF))" }} />
+                    <div style={{ height: 9, borderRadius: 6, background: "#E1E8F5", overflow: "hidden", marginTop: 7 }}>
+                      <div style={{ height: "100%", width: pct + "%", borderRadius: 6, background: tone === "done" || tone === "green" ? "linear-gradient(90deg,#12853F,#2CC46A)" : tone === "red" ? "linear-gradient(90deg,#E3262E,#FF6A70)" : tone === "grey" ? "#9AA3B5" : "linear-gradient(90deg,#1E5BFF,#4F86FF)" }} />
                     </div>
                   </div>
                 </div>
@@ -5808,44 +5815,44 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
               if (!up.length) return null;
               var from = up.reduce(function (m, st) { return Math.min(m, st.startsAt); }, Infinity);
               return (
-                <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,var(--k-fff6e0, #FFF6E0),var(--k-fffbf0, #FFFBF0))", border: "1.5px dashed var(--k-e9b949, #E9B949)" }}>
-                  {pass.nextImage && <img src={pass.nextImage} alt={pass.nextTitle} style={{ display: "block", width: "100%", height: "auto", marginBottom: 10, filter: "drop-shadow(0 6px 10px var(--k-rgba_11_42_107_22, rgba(11,42,107,.22)))" }} />}
+                <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,#FFF6E0,#FFFBF0)", border: "1.5px dashed #E9B949" }}>
+                  {pass.nextImage && <img src={pass.nextImage} alt={pass.nextTitle} style={{ display: "block", width: "100%", height: "auto", marginBottom: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <div style={{ fontWeight: 800, fontSize: 14.5, color: PF.ink }}>{"Coming next: " + (pass.nextTitle || "next pass")}</div>
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "var(--k-e9b949, #E9B949)", color: "var(--k-3a2600, #3A2600)", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "#E9B949", color: "#3A2600", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
                   </div>
                   {up.map(function (st) {
                     var isCount = st.kind === "directs";
                     var want = Number(f18(st.need));
                     var lab = st.label || (isCount ? "Directs with a pass" : "Directs' new LP");
                     return (
-                      <div key={st.batch} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 13, color: "var(--k-5a4a20, #5A4A20)", fontWeight: 600 }}>
+                      <div key={st.batch} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 13, color: "#5A4A20", fontWeight: 600 }}>
                         <span>{lab + " · " + day(st.startsAt) + " – " + day(st.endsAt - 1)}</span>
                         <b style={{ color: PF.ink, whiteSpace: "nowrap" }}>{isCount ? String(want) + " directs" : fmt(want, 0) + " OSG"}</b>
                       </div>
                     );
                   })}
-                  <div style={{ fontSize: 11.5, color: "var(--k-7a6630, #7A6630)", marginTop: 8 }}>Any one is enough. Passes already earned keep counting.</div>
+                  <div style={{ fontSize: 11.5, color: "#7A6630", marginTop: 8 }}>Any one is enough. Passes already earned keep counting.</div>
                 </div>
               );
             })()}
             {pass.qualified && (
-              <div style={{ marginTop: 12, textAlign: "center", padding: 16, borderRadius: 16, background: "linear-gradient(135deg," + PF.green + ",var(--k-0e7a36, #0E7A36))", color: "var(--k-fff, #fff)" }}>
+              <div style={{ marginTop: 12, textAlign: "center", padding: 16, borderRadius: 16, background: "linear-gradient(135deg," + PF.green + ",#0E7A36)", color: "#fff" }}>
                 <div style={{ fontWeight: 800, fontSize: 20 }}>🎉 Your pass is ready</div>
                 <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 4 }}>Show it at the training check-in.</div>
               </div>
             )}
             {!pass.qualified && pass.failed && (
-              <button onClick={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }} style={{ width: "100%", marginTop: 12, padding: 12, borderRadius: 14, border: "1.5px solid " + PF.blue, background: "var(--k-fff, #fff)", color: PF.blue, fontWeight: 800, fontSize: 14, fontFamily: font }}>Check again</button>
+              <button onClick={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }} style={{ width: "100%", marginTop: 12, padding: 12, borderRadius: 14, border: "1.5px solid " + PF.blue, background: "#fff", color: PF.blue, fontWeight: 800, fontSize: 14, fontFamily: font }}>Check again</button>
             )}
             {pass.qualified && (!passQr || passNow >= passQr.exp) && (
-              <button onClick={showPass} style={{ width: "100%", marginTop: 12, padding: 13, borderRadius: 14, border: 0, background: PF.blue, color: "var(--k-fff, #fff)", fontWeight: 800, fontSize: 14.5, fontFamily: font, boxShadow: "0 6px 16px var(--k-rgba_20_71_200_3, rgba(20,71,200,.3))" }}>
+              <button onClick={showPass} style={{ width: "100%", marginTop: 12, padding: 13, borderRadius: 14, border: 0, background: PF.blue, color: "#fff", fontWeight: 800, fontSize: 14.5, fontFamily: font, boxShadow: "0 6px 16px rgba(20,71,200,.3)" }}>
                 {passQr ? "Refresh pass" : "Show pass"}
               </button>
             )}
             {pass.qualified && passQr && passNow < passQr.exp && (
               <div style={{ textAlign: "center", marginTop: 12 }}>
-                <div style={{ background: "var(--k-fff, #fff)", borderRadius: 14, padding: 6, display: "inline-block", width: "min(320px, 86vw)", border: "1px solid " + PF.line }}>
+                <div style={{ background: "#fff", borderRadius: 14, padding: 6, display: "inline-block", width: "min(320px, 86vw)", border: "1px solid " + PF.line }}>
                   <img src={passQr.src} alt="Event pass QR" style={{ width: "100%", height: "auto", display: "block" }} />
                 </div>
                 <div style={{ fontSize: 13, color: PF.sub, marginTop: 8 }}>Show this QR at entry. Turn screen brightness up.</div>
@@ -5854,7 +5861,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
                 </div>
               </div>
             )}
-            <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "var(--k-f2f6ff, #F2F6FF)", fontSize: 12.5, lineHeight: 1.5, color: "var(--k-3b4f7d, #3B4F7D)", fontWeight: 500 }}>{pass.note || "New stake counts Term + LP, open positions only"}</div>
+            <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#F2F6FF", fontSize: 12.5, lineHeight: 1.5, color: "#3B4F7D", fontWeight: 500 }}>{pass.note || "New stake counts Term + LP, open positions only"}</div>
           </div>
         </div>
         );
@@ -7581,8 +7588,8 @@ function Earn({ wallet, ensureReady, showToast }) {
                 letterSpacing: ".13em", display: "none",
                 fontWeight: 700,
                 color: C.green,
-                background: "rgba(70,208,138,.10)",
-                border: "1px solid rgba(70,208,138,.45)",
+                background: "var(--k-rgba_70_208_138_10, rgba(70,208,138,.10))",
+                border: "1px solid var(--k-rgba_70_208_138_45, rgba(70,208,138,.45))",
                 padding: "3px 7px",
                 borderRadius: 999,
                 marginLeft: 9,
@@ -7897,7 +7904,7 @@ function Earn({ wallet, ensureReady, showToast }) {
                   <div
                     className="n"
                     style={{
-                      borderColor: open ? "rgba(233,185,73,.45)" : C.line,
+                      borderColor: open ? "var(--k-rgba_233_185_73_45, rgba(233,185,73,.45))" : C.line,
                       color: open ? C.gold1 : C.txt3,
                     }}
                   >
@@ -11705,8 +11712,8 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           alignItems: "center",
           justifyContent: "center",
           fontSize: 22,
-          color: "#1a1206",
-          boxShadow: "0 6px 20px rgba(233,185,73,.45)",
+          color: "var(--k-1a1206, #1a1206)",
+          boxShadow: "0 6px 20px var(--k-rgba_233_185_73_45, rgba(233,185,73,.45))",
           cursor: "pointer",
           zIndex: 80,
         }}
@@ -11722,7 +11729,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,.55)",
+            background: "var(--k-rgba_0_0_0_55, rgba(0,0,0,.55))",
             zIndex: 90,
             display: "flex",
             alignItems: "flex-end",
@@ -11776,8 +11783,8 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                       style={{
                         fontSize: 10,
                         fontWeight: 800,
-                        color: "#1a1206",
-                        background: "linear-gradient(135deg,#f3d27a,#c9962f)",
+                        color: "var(--k-1a1206, #1a1206)",
+                        background: "linear-gradient(135deg,var(--k-f3d27a, #f3d27a),var(--k-c9962f, #c9962f))",
                         padding: "2px 7px",
                         borderRadius: 8,
                         marginLeft: 6,
@@ -11791,8 +11798,8 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                       style={{
                         fontSize: 10,
                         fontWeight: 700,
-                        color: "#9aa",
-                        background: "#232330",
+                        color: "var(--k-9aa, #9aa)",
+                        background: "var(--k-232330, #232330)",
                         padding: "2px 7px",
                         borderRadius: 8,
                         marginLeft: 6,
@@ -11866,7 +11873,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                               C.gold3 +
                               ")"
                             : C.card2,
-                        color: m.role === "user" ? "#1a1206" : C.txt,
+                        color: m.role === "user" ? "var(--k-1a1206, #1a1206)" : C.txt,
                         fontWeight: m.role === "user" ? 600 : 400,
                       }}
                     >
@@ -11946,7 +11953,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#1a1206",
+                  color: "var(--k-1a1206, #1a1206)",
                   cursor: unlocked && !sending ? "pointer" : "default",
                 }}
               >
@@ -12233,7 +12240,7 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
                 padding: "0 13px",
                 fontSize: 17,
                 color: C.txt2,
-                background: "#0e0e16",
+                background: "var(--k-0e0e16, #0e0e16)",
               }}
             >
               ×
@@ -12265,8 +12272,8 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
                   className="scan-pill"
                   style={{
                     color: C.red,
-                    background: "rgba(242,103,92,.12)",
-                    borderColor: "rgba(242,103,92,.3)",
+                    background: "var(--k-rgba_242_103_92_12, rgba(242,103,92,.12))",
+                    borderColor: "var(--k-rgba_242_103_92_3, rgba(242,103,92,.3))",
                   }}
                 >
                   ERROR
@@ -12364,13 +12371,13 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
                     border:
                       "1px solid " +
                       (activityRange === r[0]
-                        ? "rgba(233,185,73,.5)"
-                        : "rgba(255,255,255,.12)"),
+                        ? "var(--k-rgba_233_185_73_5, rgba(233,185,73,.5))"
+                        : "var(--k-rgba_255_255_255_12, rgba(255,255,255,.12))"),
                     background:
                       activityRange === r[0]
-                        ? "rgba(233,185,73,.12)"
+                        ? "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))"
                         : "transparent",
-                    color: activityRange === r[0] ? "#F7D27A" : "#9A9AA8",
+                    color: activityRange === r[0] ? "var(--k-f7d27a, #F7D27A)" : "var(--k-9a9aa8, #9A9AA8)",
                     borderRadius: 10,
                     padding: "9px 4px",
                     fontSize: 11,
@@ -13529,7 +13536,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
     <div
       className="card"
       style={{
-        border: "1px solid rgba(242,103,92,.28)",
+        border: "1px solid var(--k-rgba_242_103_92_28, rgba(242,103,92,.28))",
         padding: 16,
         marginBottom: 16,
       }}
@@ -13539,7 +13546,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
           style={{
             fontSize: 10, fontWeight: 700, letterSpacing: ".7px",
             textTransform: "uppercase", color: C.red,
-            border: "1px solid rgba(242,103,92,.4)",
+            border: "1px solid var(--k-rgba_242_103_92_4, rgba(242,103,92,.4))",
             borderRadius: 999, padding: "3px 9px",
           }}
         >
@@ -13629,7 +13636,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
             <div style={{ display: "flex", gap: 9, marginTop: 12 }}>
               <button
                 className="btn-ghost"
-                style={{ flex: 1, color: C.green, borderColor: "rgba(70,208,138,.4)" }}
+                style={{ flex: 1, color: C.green, borderColor: "var(--k-rgba_70_208_138_4, rgba(70,208,138,.4))" }}
                 disabled={busy["c" + p.id] || Number(p.pending) <= 0}
                 onClick={function () { doLegacyClaim(p.id); }}
               >
