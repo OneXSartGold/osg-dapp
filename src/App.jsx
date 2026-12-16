@@ -1733,10 +1733,54 @@ async function eventPassCheck(runner, who) {
   }
 }
 
+// Last PUBLIC chain figures (rates, pool totals, prices), kept in this
+// browser for a day so a page opens with them already in place and then
+// refreshes, instead of being built up piece by piece. Never used for a
+// wallet's own balances, and never for a transaction: every write still
+// takes its numbers from a fresh chain read. A kept object carries
+// _old: true until the first fresh read replaces it.
+function useKept(key, initial, drop) {
+  const state = useState(function () {
+    try {
+      var raw = localStorage.getItem("osg:k1:" + key);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && Date.now() - o.t < 86400000 && o.v != null) {
+          return typeof o.v === "object" && !Array.isArray(o.v) ? Object.assign({}, o.v, { _old: true }) : o.v;
+        }
+      }
+    } catch (e) {}
+    return initial;
+  });
+  const v = state[0];
+  const first = useRef(true);
+  useEffect(
+    function () {
+      // Skip the value the page started with; only a fresh read is kept.
+      if (first.current) {
+        first.current = false;
+        return;
+      }
+      if (v == null || (typeof v === "object" && v._old)) return;
+      try {
+        localStorage.setItem(
+          "osg:k1:" + key,
+          JSON.stringify({ t: Date.now(), v: v }, function (k, x) {
+            if (drop && drop.indexOf(k) !== -1) return undefined;
+            return typeof x === "bigint" ? x.toString() : x;
+          }),
+        );
+      } catch (e) {}
+    },
+    [v],
+  );
+  return state;
+}
+
 function EmissionHero({ getProvider }) {
   const EMISSION_SUPPLY = 22540000;
 
-  const [s, setS] = useState({
+  const [s, setS] = useKept("emit", {
     ready: false,
     rewarded: 0,
     claimed: 0,
@@ -2843,7 +2887,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
   // first read leaves halv null and the strip hidden (no made-up figure).
-  const [halv, setHalv] = useState(null);
+  const [halv, setHalv] = useKept("halv", null);
   const [nowMs, setNowMs] = useState(Date.now());
   useEffect(function () {
     var alive = true;
@@ -7339,7 +7383,7 @@ function Swap({
 
 function Earn({ wallet, ensureReady, showToast }) {
   const [tab, setTab2] = useState("stake");
-  const [pool, setPool] = useState({
+  const [pool, setPool] = useKept("termPool", {
     rate: 0,
     rateMax: 0,
     totalStaked: "0",
@@ -8032,7 +8076,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const [agree, setAgree] = useState(false);
   const [liqStep, setLiqStep] = useState(1);
   const [busyLiq, setBusyLiq] = useState(false);
-  const [pool, setPool] = useState({
+  const [pool, setPool] = useKept("lpPool", {
     osgPerLp: 0,
     polPerLp: 0,
     polPerOsg: 0,
@@ -8046,7 +8090,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   // 180 / 540 = OSGLPMiningTiers (ADDRESSES.lpTiers) tier 0 / tier 1.
   const [lockDays, setLockDays] = useState(540);
   const [lockAgree, setLockAgree] = useState(false);
-  const [tiers, setTiers] = useState(null);
+  const [tiers, setTiers] = useKept("lpTiers", null, ["openCount"]);
   const [tierPositions, setTierPositions] = useState([]);
   const [calcAmt, setCalcAmt] = useState("100");
   const [calcUnit, setCalcUnit] = useState("USD");
@@ -8594,7 +8638,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const unlockLabel = fmtGB(Date.now() + lockDays * 86400000);
   const tierPaused = isTier && tiers && tiers.paused === true;
   // 180 / 540 stay closed until the paused() read says false.
-  const tierBlocked = isTier && !(tiers && tiers.paused === false);
+  const tierBlocked = isTier && !(tiers && !tiers._old && tiers.paused === false);
   const stakeW = isTier ? tierLpW : lpW;
   const stakeBps = isTier ? liveBps || 0 : rateBps;
 
@@ -9018,7 +9062,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
             ? positions.length >= 5
               ? "You have 5 open positions — the maximum. Withdraw one before staking again."
               : "Minimum " + minDep.toFixed(2) + " LP. Up to 5 open positions per wallet in this lock."
-            : tiers && tiers.openCount >= 10
+            : tiers && !tiers._old && tiers.openCount >= 10
               ? "You have 10 open positions in this lock — the maximum. Withdraw one before locking again."
               : "Minimum " +
                 (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit).toFixed(2) : "…") +
@@ -12619,9 +12663,9 @@ export default function App() {
   const lastGoodRef = useRef({ osgPerPol: 0, totalStaked: "0" });
   const dexPolPerOsgRef = useRef(0);
   // 0 until a live feed answers; every USDT figure shows "—" until then.
-  const [polUsd, setPolUsd] = useState(0);
-  const [holders, setHolders] = useState(null);
-  const [chg24, setChg24] = useState(null);
+  const [polUsd, setPolUsd] = useKept("polUsd", 0);
+  const [holders, setHolders] = useKept("holders", null);
+  const [chg24, setChg24] = useKept("chg24", null);
   const providerRef = useRef(null);
   const t = I18N[lang] || I18N.en;
   // Header crest: the connected wallet's rank, read again on wallet or tab
