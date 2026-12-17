@@ -3180,7 +3180,59 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
   );
 }
 
-function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam }) {
+// OSG supply for Home and Scan, from this site's own /api/supply — the same
+// figures given to CoinGecko and CoinMarketCap. circulating = total minus
+// the Treasury and Reward Storage balances. MAX_SUPPLY is the constant in
+// contracts/OSGToken.sol. A failed or odd answer keeps the last good value.
+const OSG_MAX_SUPPLY = 23000000;
+function useSupply() {
+  const [supply, setSupply] = useKept("supply", null);
+  useEffect(function () {
+    var alive = true;
+    function one(q) {
+      return fetch("/api/supply?q=" + q).then(function (r) {
+        if (!r.ok) throw new Error("supply " + r.status);
+        return r.text();
+      });
+    }
+    function load() {
+      Promise.all([one("circulating"), one("total")])
+        .then(function (r) {
+          if (!alive) return;
+          var circ = Number(r[0]),
+            total = Number(r[1]);
+          if (!(circ > 0) || !(total > 0) || circ > total || total > OSG_MAX_SUPPLY) return;
+          setSupply({ circ: circ, total: total });
+        })
+        .catch(function () {});
+    }
+    load();
+    var id = setVisibleInterval(load, 300000);
+    return function () {
+      alive = false;
+      clearVisibleInterval(id);
+    };
+  }, []);
+  return supply;
+}
+// "$435.1K" style; null / not a number shows "—".
+function usdShort(n) {
+  if (n == null || !isFinite(n)) return "—";
+  if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+  if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e4) return "$" + (n / 1e3).toFixed(1) + "K";
+  return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+// Whole coins with commas; from ten million up, "12.35M" so it still fits a tile.
+function supplyNum(n) {
+  return n >= 1e7 ? (n / 1e6).toFixed(2) + "M" : fmt(n, 0);
+}
+const homeTile = { background: C.bg, border: "1px solid " + C.line, borderRadius: 12, padding: "9px 7px", minWidth: 0 };
+const homeTileK = { fontSize: 11, fontWeight: 600, color: C.txt3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+// Tile numbers shrink a little on narrow phones so they are never cut off.
+const homeTileV = { fontSize: "clamp(11.5px,3.7vw,14px)", fontWeight: 600, color: C.txt, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+
+function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam }) {
 
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
@@ -3308,6 +3360,39 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
       ? (_up ? "▲ +" : _dn ? "▼ " : "") + _ch.toFixed(2) + "%"
       : "— New";
 
+  // Price hero line and the figures under it. Nothing is shown as a number
+  // until it has really been read: "—" stands for "not loaded yet".
+  var polNow = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
+  var priceUsdNow = effectivePolPerOsg > 0 && polNow > 0 ? effectivePolPerOsg * polNow : 0;
+  var priceTxt = effectivePolPerOsg > 0 ? mkt.priceNum : "—";
+  var usdTxt = priceUsdNow > 0 ? "$" + (priceUsdNow >= 1 ? priceUsdNow.toFixed(2) : priceUsdNow >= 0.01 ? priceUsdNow.toFixed(2) : priceUsdNow.toFixed(4)) : "$ —";
+  var supply = useSupply();
+  var mcapUsd = supply && supply.circ && priceUsdNow > 0 ? supply.circ * priceUsdNow : null;
+  var eqRef = useRef(null);
+  useEffect(
+    function () {
+      var el = eqRef.current;
+      if (!el) return;
+      function fit() {
+        el.style.fontSize = "27px";
+        var w = el.clientWidth,
+          sw = el.scrollWidth;
+        // Step down until the line fits (the gaps do not shrink with the font).
+        for (var f = 26.5; w > 0 && sw > w && f >= 14; f -= 0.5) {
+          el.style.fontSize = f + "px";
+          sw = el.scrollWidth;
+        }
+      }
+      fit();
+      window.addEventListener("resize", fit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(function () {});
+      return function () {
+        window.removeEventListener("resize", fit);
+      };
+    },
+    [priceTxt, usdTxt],
+  );
+
   // halving countdown (seconds -> "2y 114d" / "30d" / "5h")
   var hsecs = Number(data.timeNextHalving) || 0;
   var hc = "";
@@ -3356,6 +3441,133 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                   ",transparent)",
               }}
             ></div>
+            <div
+              style={{
+                margin: "-18px -16px 0",
+                padding: "16px 16px 14px",
+                background:
+                  "radial-gradient(120% 90% at 50% 0%,var(--k-rgba_233_185_73_12, rgba(233,185,73,.12)) 0%,transparent 70%)",
+                borderBottom: "1px solid var(--k-rgba_233_185_73_2, rgba(233,185,73,.2))",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <img
+                  src={LOGO}
+                  alt="OSG"
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: "50%",
+                    flex: "none",
+                    boxShadow: "0 0 0 2px var(--k-rgba_233_185_73_2, rgba(233,185,73,.2))",
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontFamily: "'Bricolage Grotesque',sans-serif",
+                      fontWeight: 800,
+                      fontSize: 17,
+                      color: C.txt,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    OSG{" "}
+                    <span
+                      style={{
+                        fontFamily: "'Hanken Grotesk',sans-serif",
+                        fontWeight: 500,
+                        fontSize: 12,
+                        color: C.txt2,
+                      }}
+                    >
+                      OneX Smart Gold
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: C.txt3, marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    OSG / WPOL · QuickSwap V2
+                  </div>
+                </div>
+                <span
+                  style={{
+                    flex: "none",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: ".5px",
+                    color: mkt.live ? C.green : C.gold1,
+                    background: mkt.live
+                      ? "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))"
+                      : "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))",
+                    border:
+                      "1px solid " +
+                      (mkt.live ? "var(--k-rgba_70_208_138_35, rgba(70,208,138,.35))" : "var(--k-rgba_233_185_73_3, rgba(233,185,73,.3))"),
+                    padding: "4px 9px",
+                    borderRadius: 30,
+                  }}
+                >
+                  {mkt.live ? "● LIVE" : "PRE-MARKET"}
+                </span>
+              </div>
+              {/* 1 OSG = x POL = $y, one line, one size; shrinks to fit narrow phones */}
+              <div
+                ref={eqRef}
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  gap: 6,
+                  marginTop: 16,
+                  fontFamily: "'Bricolage Grotesque',sans-serif",
+                  fontWeight: 800,
+                  fontSize: 27,
+                  letterSpacing: "-.8px",
+                  lineHeight: 1.1,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                }}
+              >
+                <span style={{ color: C.gold1 }}>1 OSG</span>
+                <span style={{ color: C.txt3, fontWeight: 600 }}>=</span>
+                <span style={{ color: C.txt }}>{priceTxt} POL</span>
+                <span style={{ color: C.txt3, fontWeight: 600 }}>=</span>
+                <span style={{ color: C.green }}>{usdTxt}</span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginTop: 12,
+                }}
+              >
+                <span
+                  className="mono"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: _chCol,
+                    background: _chBg,
+                    border: "1px solid " + _chBd,
+                    borderRadius: 8,
+                    padding: "4px 9px",
+                  }}
+                >
+                  {_chTxt}
+                  <span style={{ fontFamily: "'Hanken Grotesk',sans-serif", fontSize: 11, fontWeight: 600, color: C.txt2 }}>
+                    24h
+                  </span>
+                </span>
+                <span style={{ fontSize: 12, color: C.txt2 }}>
+                  {pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : "POL price loading…"}
+                </span>
+              </div>
+            </div>
             {halv && halv.nextIn > 0 && !halv.stopped
               ? (function () {
                   var s = Math.max(0, Math.floor((halv.nextAt - nowMs) / 1000));
@@ -3371,7 +3583,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                   return (
                     <div
                       style={{
-                        marginBottom: 16,
+                        marginTop: 12,
                         border: "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))",
                         background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))",
                         borderRadius: 14,
@@ -3456,335 +3668,110 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, t, network, getProvid
                   );
                 })()
               : null}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                <span
-                  style={{
-                    position: "relative",
-                    width: 9,
-                    height: 9,
-                    display: "inline-flex",
-                  }}
-                >
-                  <span
-                    style={{
-                      position: "absolute",
-                      inset: -4,
-                      borderRadius: "50%",
-                      border: "2px solid " + (mkt.live ? C.green : C.gold2),
-                      animation: "osgping 1.6s ease-out infinite",
-                    }}
-                  ></span>
-                  <span
-                    style={{
-                      position: "relative",
-                      width: 9,
-                      height: 9,
-                      borderRadius: "50%",
-                      background: mkt.live ? C.green : C.gold2,
-                      boxShadow: "0 0 8px " + (mkt.live ? C.green : C.gold2),
-                    }}
-                  ></span>
-                </span>
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    letterSpacing: ".5px",
-                    color: C.txt2,
-                  }}
-                >
-                  OSG / WPOL · QuickSwap V2
-                </span>
-              </span>
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: ".5px",
-                  color: mkt.live ? C.green : C.gold1,
-                  background: mkt.live
-                    ? "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))"
-                    : "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))",
-                  border:
-                    "1px solid " +
-                    (mkt.live ? "var(--k-rgba_70_208_138_35, rgba(70,208,138,.35))" : "var(--k-rgba_233_185_73_3, rgba(233,185,73,.3))"),
-                  padding: "4px 9px",
-                  borderRadius: 30,
-                }}
-              >
-                {mkt.live ? "● LIVE" : "PRE-MARKET"}
-              </span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6, marginTop: 12 }}>
+              {[
+                ["Market cap", usdShort(mcapUsd)],
+                ["Liquidity", usdShort(liqUsd)],
+                ["Holders", holders ? Number(holders).toLocaleString("en-US") : "—"],
+              ].map(function (x) {
+                return (
+                  <div key={x[0]} style={homeTile}>
+                    <div style={homeTileK}>{x[0]}</div>
+                    <div className="mono" style={homeTileV}>{x[1]}</div>
+                  </div>
+                );
+              })}
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-end",
-                gap: 12,
-                flexWrap: "wrap",
-                marginTop: 15,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  letterSpacing: "3px",
-                  textTransform: "uppercase",
-                  color: C.green,
-                  background: "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))",
-                  border: "1px solid var(--k-rgba_70_208_138_3, rgba(70,208,138,.3))",
-                  borderRadius: 6,
-                  padding: "3px 8px",
-                }}
-              >
-                <span
-                  style={{
-                    color: C.green,
-                    fontWeight: 800,
-                    fontSize: 15,
-                    fontFamily: "'Bricolage Grotesque',sans-serif",
-                  }}
-                >
-                  1
-                </span>{" "}
-                <span
-                  style={{
-                    fontFamily: "'Bricolage Grotesque',sans-serif",
-                    fontWeight: 800,
-                    fontSize: 16,
-                    letterSpacing: "0px",
-                    textTransform: "none",
-                    background:
-                      "linear-gradient(110deg," +
-                      C.gold3 +
-                      " 20%," +
-                      C.gold1 +
-                      " 40%,var(--k-fff7e0, #fff7e0) 50%," +
-                      C.gold1 +
-                      " 60%," +
-                      C.gold3 +
-                      " 80%)",
-                    backgroundSize: "220% 100%",
-                    WebkitBackgroundClip: "text",
-                    backgroundClip: "text",
-                    color: "transparent",
-                    animation: "shine 3.2s linear infinite",
-                  }}
-                >
-                  OSG
-                </span>{" "}
-              </span>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: 13,
-                flexWrap: "wrap",
-                marginTop: 4,
-              }}
-            >
-              <span
-                className="disp"
-                style={{
-                  fontWeight: 700,
-                  fontSize: 52,
-                  letterSpacing: "-2px",
-                  lineHeight: ".95",
-                  background:
-                    "linear-gradient(160deg,var(--k-fff, #fff)," +
-                    C.gold1 +
-                    " 50%," +
-                    C.gold2 +
-                    ")",
-                  WebkitBackgroundClip: "text",
-                  backgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                }}
-              >
-                {mkt.priceNum}
-                <span style={{ fontSize: 20, marginLeft: 6, color: C.green }}>
-                  POL
-                </span>
-              </span>
-              <span
-                className="mono"
-                style={{
-                  fontFamily: "'Bricolage Grotesque',sans-serif",
-                  fontSize: 16,
-                  fontWeight: 800,
-                  color: C.green,
-                  border: "1px solid var(--k-rgba_70_208_138_3, rgba(70,208,138,.3))",
-                  background: "var(--k-rgba_70_208_138_06, rgba(70,208,138,.06))",
-                  borderRadius: 30,
-                  padding: "5px 12px",
-                  letterSpacing: "-.3px",
-                }}
-              >
-                {pol > 0 && effectivePolPerOsg > 0
-                  ? "≈ $" + (effectivePolPerOsg * pol).toFixed(2)
-                  : "≈ $ —"}
-              </span>
-            </div>
-            <div style={{ fontSize: 11.5, color: pol > 0 ? C.blue : C.txt3, marginTop: 8 }}>
-              {pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) + " · Market live" : "1 POL ≈ $ — · Price loading…"}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                marginTop: 15,
-                borderTop: "1px solid " + C.line,
-                borderBottom: "1px solid " + C.line,
-                padding: "11px 0",
-              }}
-            >
-              <div style={{ flex: 1 }}>
-                <div
-                  style={{
-                    fontSize: 11,
-                    letterSpacing: ".4px",
-                    textTransform: "uppercase",
-                    color: C.txt3,
-                    fontWeight: 600,
-                  }}
-                >
-                  24h
-                </div>
-                <div
-                  className="mono"
-                  style={{ fontSize: 13.5, color: C.txt, marginTop: 4 }}
-                >
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      color: _chCol,
-                      background: _chBg,
-                      border: "1px solid " + _chBd,
-                      borderRadius: 7,
-                      padding: "3px 8px",
-                      boxShadow: _up
-                        ? "0 0 10px var(--k-rgba_70_208_138_25, rgba(70,208,138,.25))"
-                        : _dn
-                          ? "0 0 10px var(--k-rgba_242_103_92_25, rgba(242,103,92,.25))"
-                          : "none",
-                    }}
-                  >
-                    {_chTxt}
-                  </span>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1.05fr) minmax(0,1.2fr)", gap: 6, marginTop: 6 }}>
+              <div style={homeTile}>
+                <div style={homeTileK}>Circulating</div>
+                <div className="mono" style={Object.assign({}, homeTileV, { color: supply && supply.circ ? C.gold1 : C.txt2 })}>
+                  {supply && supply.circ ? supplyNum(supply.circ) : "—"}
                 </div>
               </div>
+              <div style={homeTile}>
+                <div style={homeTileK}>Total supply</div>
+                <div className="mono" style={homeTileV}>{supply && supply.total ? supplyNum(supply.total) : "—"}</div>
+              </div>
+              <div style={homeTile}>
+                <div style={homeTileK}>Max supply</div>
+                <div className="mono" style={homeTileV}>{OSG_MAX_SUPPLY.toLocaleString("en-US")}</div>
+                <div style={{ fontSize: 11, color: C.txt2, marginTop: 2 }}>
+                  {supply && supply.total ? ((supply.total / OSG_MAX_SUPPLY) * 100).toFixed(2) + "% created" : "—"}
+                </div>
+              </div>
+            </div>
+            {wallet ? (
+              <div style={Object.assign({}, homeTile, { marginTop: 6, padding: "9px 10px" })}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: C.txt2 }}>Your wallet</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 6 }}>
+                  <div>
+                    <div style={homeTileK}>OSG</div>
+                    <div className="mono" style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: toneNum(data.balance, "osg") }}>
+                      {isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
+                    </div>
+                    <div className="mono" style={{ fontSize: 11, color: C.txt2, marginTop: 2 }}>
+                      {priceUsdNow > 0 ? "≈ " + usdShort(Number(data.balance) * priceUsdNow) : "≈ $ —"}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={homeTileK}>POL</div>
+                    <div className="mono" style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: toneNum(data.polBalance, "info") }}>
+                      {isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
+                    </div>
+                    <div className="mono" style={{ fontSize: 11, color: C.txt2, marginTop: 2 }}>
+                      {pol > 0 ? "≈ " + usdShort(Number(data.polBalance) * pol) : "≈ $ —"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
               <div
                 style={{
-                  flex: 1,
-                  borderLeft: "1px solid " + C.line,
-                  paddingLeft: 12,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  marginTop: 6,
+                  border: "1px dashed " + C.line2,
+                  borderRadius: 12,
+                  padding: "10px 12px",
                 }}
               >
-                <div
-                  style={{
-                    fontSize: 11,
-                    letterSpacing: ".4px",
-                    textTransform: "uppercase",
-                    color: C.txt3,
-                    fontWeight: 600,
-                  }}
-                >
-                  Holders
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.txt }}>Your wallet</div>
+                  <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 2 }}>Connect to see your OSG and POL</div>
                 </div>
-                <div
-                  className="mono"
-                  style={{ fontSize: 13.5, color: toneNum(mkt.holders, "team"), marginTop: 4 }}
-                >
-                  {mkt.holders}
-                </div>
+                {onConnect ? (
+                  <button
+                    onClick={onConnect}
+                    style={{
+                      flex: "none",
+                      background: "transparent",
+                      color: C.gold1,
+                      border: "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))",
+                      borderRadius: 30,
+                      padding: "0 14px",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Connect
+                  </button>
+                ) : null}
               </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginTop: 13,
-                paddingTop: 12,
-                borderTop: "1px solid " + C.line,
+            )}
+            <button
+              className="btn-gold"
+              onClick={function () {
+                setTab("mining");
               }}
+              style={{ marginTop: 12 }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 2 }}
-                >
-                  <span
-                    style={{
-                      fontSize: 11,
-                      letterSpacing: "1px",
-                      textTransform: "uppercase",
-                      color: C.gold2,
-                      fontWeight: 700,
-                    }}
-                  >
-                    OSG
-                  </span>
-                  <span
-                    className="mono"
-                    style={{ fontSize: 15, fontWeight: 600, color: wallet ? toneNum(data.balance, "osg") : C.txt2 }}
-                  >
-                    {wallet ? fmt(data.balance) : "0.00"}
-                  </span>
-                </div>
-                <div
-                  style={{ width: 1, height: 22, background: C.line2 }}
-                ></div>
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 2 }}
-                >
-                  <span
-                    style={{
-                      fontSize: 11,
-                      letterSpacing: "1px",
-                      textTransform: "uppercase",
-                      color: C.gold2,
-                      fontWeight: 700,
-                    }}
-                  >
-                    POL
-                  </span>
-                  <span
-                    className="mono"
-                    style={{ fontSize: 15, fontWeight: 600, color: wallet ? toneNum(data.polBalance, "info") : C.txt2 }}
-                  >
-                    {wallet ? fmt(data.polBalance) : "0.00"}
-                  </span>
-                </div>
-              </div>
-              <a
-                href={
-                  "https://polygonscan.com/address/0xA15214B09a9b3E1c821B94fB97d6d3BcA8201Cd2"
-                }
-                className="touch"
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  color: C.gold2,
-                  fontWeight: 600,
-                  fontSize: 13,
-                  textDecoration: "none",
-                }}
-              >
-                View pool ↗️
-              </a>
-            </div>
+              Start LP mining →
+            </button>
           </div>
         );
       })()}
@@ -12401,8 +12388,11 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
   const [scanData, setScanData] = useState({
     price: null,
     liq: null,
-    circ: null,
   });
+  // Supply from /api/supply (same figures as the listing sites).
+  var sup = useSupply();
+  var supCirc = sup && sup.circ ? sup.circ : null;
+  var supTotal = sup && sup.total ? sup.total : null;
   useEffect(function () {
     var alive = true;
     function load() {
@@ -12425,22 +12415,6 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
           });
         })
         .catch(function () {});
-      try {
-        var p = new JsonRpcProvider(RPC_URLS[0], 137);
-        new Contract(
-          ADDRESSES.token,
-          ["function totalSupply() view returns (uint256)"],
-          p,
-        )
-          .totalSupply()
-          .then(function (ts) {
-            if (alive)
-              setScanData(function (s) {
-                return Object.assign({}, s, { circ: Number(f18(ts)) });
-              });
-          })
-          .catch(function () {});
-      } catch (e) {}
     }
     load();
     var id = setVisibleInterval(load, 120000);
@@ -12450,8 +12424,8 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
     };
   }, []);
   var mcap =
-    scanData.price != null && scanData.circ != null
-      ? scanData.price * scanData.circ
+    scanData.price != null && supCirc != null
+      ? scanData.price * supCirc
       : null;
   var cUsd = function (n) {
     if (n == null) return "—";
@@ -12561,13 +12535,13 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
         </div>
         <div className="scan-supwrap">
           <div className="scan-big">
-            {scanData.circ != null ? fmt(scanData.circ, 0) : "—"}
+            {supCirc != null ? fmt(supCirc, 0) : "—"}
           </div>
           <div className="scan-supmeta">
             Circulating
             <br />
-            {scanData.circ != null
-              ? ((scanData.circ / 23000000) * 100).toFixed(2)
+            {supCirc != null
+              ? ((supCirc / OSG_MAX_SUPPLY) * 100).toFixed(2)
               : "—"}{" "}
             % of max
           </div>
@@ -12577,8 +12551,8 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
             className="circ"
             style={{
               width:
-                (scanData.circ != null
-                  ? ((scanData.circ / 23000000) * 100).toFixed(2)
+                (supCirc != null
+                  ? ((supCirc / OSG_MAX_SUPPLY) * 100).toFixed(2)
                   : 0) + "%",
             }}
           />
@@ -12588,9 +12562,14 @@ function OSGScan({ wallet, data, holders, polUsd, chg24, t }) {
           <div className="scan-sg">
             <i style={{ background: C.gold2 }} />
             Circulating
-            <div className="n" style={{ color: toneNum(scanData.circ != null ? scanData.circ : "—", "osg") }}>
-              {scanData.circ != null ? fmt(scanData.circ, 0) : "—"}
+            <div className="n" style={{ color: toneNum(supCirc != null ? supCirc : "—", "osg") }}>
+              {supCirc != null ? fmt(supCirc, 0) : "—"}
             </div>
+          </div>
+          <div className="scan-sg">
+            <i style={{ background: C.txt3 }} />
+            Total supply
+            <div className="n">{supTotal != null ? fmt(supTotal, 0) : "—"}</div>
           </div>
           <div className="scan-sg">
             <i style={{ background: C.red }} />
@@ -12989,6 +12968,7 @@ export default function App() {
   const [polUsd, setPolUsd] = useKept("polUsd", 0);
   const [holders, setHolders] = useKept("holders", null);
   const [chg24, setChg24] = useKept("chg24", null);
+  const [liqUsd, setLiqUsd] = useKept("liqUsd", null);
   const providerRef = useRef(null);
   const t = I18N[lang] || I18N.en;
   // Header crest: the connected wallet's rank, read again on wallet or tab
@@ -13135,6 +13115,8 @@ export default function App() {
             if (polNow > 0.01 && polNow < 10) setPolUsd(polNow);
           }
           if (c !== undefined && c !== null) setChg24(Number(c));
+          var lq = pr && pr.liquidity ? Number(pr.liquidity.usd) : 0;
+          if (lq > 0) setLiqUsd(lq);
         })
         .catch(function () {});
     };
@@ -13770,6 +13752,8 @@ export default function App() {
     polUsd={polUsd}
     holders={holders}
     chg24={chg24}
+    liqUsd={liqUsd}
+    onConnect={connect}
     t={t}
     network={network}
     getProvider={getProvider}
