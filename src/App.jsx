@@ -3776,6 +3776,25 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
         );
       })()}
 
+      {/* OneX Wallet for Android: one link to the official download page (the APK and its SHA-256 live only there). */}
+      <div className="card" style={{ marginTop: 14, padding: "14px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <img src="/onex-wallet.png" alt="" width={44} height={44} style={{ borderRadius: "50%", flex: "none" }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: 15, color: C.txt }}>OneX Wallet for Android</div>
+            <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 2, lineHeight: 1.4 }}>Hold, send and swap OSG on your phone.</div>
+          </div>
+        </div>
+        <a
+          href="https://onexsmartchain.com/download"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, marginTop: 12, textDecoration: "none", borderRadius: 12, fontWeight: 800, fontSize: 14, background: C.grad, color: "#1A1205" }}
+        >
+          Download from onexsmartchain.com
+        </a>
+      </div>
+
       {/* compact Reward Secured */}
       {wallet && Number(data.storageReward) > 1 && (
         <div
