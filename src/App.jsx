@@ -1265,6 +1265,8 @@ body{font-family:'Hanken Grotesk',sans-serif;background:${C.bg};color:${C.txt};-
 .seal .go{position:relative;overflow:hidden;width:100%;border:none;cursor:pointer;margin-top:16px;font-family:'Hanken Grotesk';font-weight:700;font-size:14.5px;color:var(--k-1a1407, #1A1407);background:${C.grad};border-radius:14px;padding:14px;box-shadow:0 10px 30px -10px var(--k-rgba_233_185_73_55, rgba(233,185,73,.55));transition:.18s}
 .seal .go:active{transform:scale(.98)}
 .seal .go:disabled{opacity:.6;cursor:progress}
+.seal .go.shut{background:${C.line2};color:${C.txt2};box-shadow:none}
+.seal .go.shut::after{display:none}
 .seal .go::after{content:"";position:absolute;top:-60%;left:-40%;width:38%;height:220%;background:linear-gradient(90deg,transparent,var(--k-rgba_255_255_255_45, rgba(255,255,255,.45)),transparent);transform:rotate(18deg);animation:sealsweep 4.5s ease-in-out infinite}
 @keyframes sealsweep{0%,72%{left:-40%}86%,100%{left:130%}}
 .seal .badge{margin-top:16px;display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono';font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${C.green};padding:10px 16px;border-radius:99px;background:var(--k-rgba_70_208_138_1, rgba(70,208,138,.1));border:1px solid var(--k-rgba_70_208_138_34, rgba(70,208,138,.34))}
@@ -2049,7 +2051,10 @@ function useKept(key, initial, drop) {
   return state;
 }
 
-function EmissionHero({ getProvider }) {
+// Public figures on Home are read through the app's own nodes (/api/rpc
+// first, then public ones), never through the wallet's node: a slow or
+// broken wallet node must not hide or freeze them.
+function EmissionHero() {
   const EMISSION_SUPPLY = 22540000;
 
   const [s, setS] = useKept("emit", {
@@ -2074,9 +2079,8 @@ function EmissionHero({ getProvider }) {
   useEffect(() => {
     let dead = false;
     async function load() {
-      if (!getProvider) return;
       try {
-        const p = getProvider();
+        const p = new FallbackProvider();
         const store = new Contract(
           ADDRESSES.rewardStorage,
           STORAGE_ABI,
@@ -2115,7 +2119,7 @@ function EmissionHero({ getProvider }) {
       dead = true;
       clearVisibleInterval(t);
     };
-  }, [getProvider]);
+  }, []);
 
   /* ---- a block every two seconds, between resyncs ---- */
   useEffect(() => {
@@ -2300,7 +2304,7 @@ function EmissionHero({ getProvider }) {
   );
 }
 
-function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast }) {
+function TeamJoin({ wallet, refParam, ensureReady, showToast }) {
   /* register() binds a new member. Term v2's deposit() takes no referrer, so
      a wallet that goes straight there can never gain an upline afterwards --
      this has to happen BEFORE they stake anywhere. The sponsor comes from the
@@ -2315,18 +2319,23 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
   const [reg, setReg] = useState({ ok: false, reason: "", busy: false });
   const [flash, setFlash] = useState(false);
 
+  // Read through the app's own nodes, not the wallet's: with a broken
+  // wallet node this card used to vanish. A failed read keeps the card
+  // in "checking" and tries again, it never counts as "not on a team".
+  const [tries, setTries] = useState(0);
   const loadUpline = useCallback(
     async function () {
-      if (!wallet || !getReadProvider) {
+      if (!wallet) {
         setUpline({ loading: false, referrer: ZERO, isLegacy: false, exists: false });
         return;
       }
       try {
-        const p = getReadProvider();
+        const p = new FallbackProvider();
         const lens = new Contract(ADDRESSES.referralLens, REFERRAL_LENS_ABI, p);
         const u = await lens.uplineOf(wallet);
         setUpline({
           loading: false,
+          failed: false,
           referrer: u.referrer,
           isLegacy: Boolean(u.isLegacy),
           exists: Boolean(u.exists),
@@ -2338,14 +2347,20 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
             return { ...s, ok: Boolean(h.ok), reason: h.reason };
           });
         }
+        setTries(0);
       } catch (e) {
-        setReg(function (s) { return { ...s, ok: false, reason: "Couldn't check right now — please try again in a moment." }; });
+        setReg(function (s) {
+          return { ...s, ok: false, reason: "Checking your team… the network is slow, trying again." };
+        });
         setUpline(function (u) {
-          return { ...u, loading: false };
+          return { ...u, loading: false, failed: true };
+        });
+        setTries(function (n) {
+          return n + 1;
         });
       }
     },
-    [wallet, sponsor, getReadProvider],
+    [wallet, sponsor],
   );
 
   useEffect(
@@ -2353,6 +2368,18 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
       loadUpline();
     },
     [loadUpline],
+  );
+
+  // After a failed read: try again in 4, 8, 16, then every 30 seconds.
+  useEffect(
+    function () {
+      if (!tries || !upline.failed) return;
+      var id = setTimeout(loadUpline, Math.min(30000, 2000 * Math.pow(2, tries)));
+      return function () {
+        clearTimeout(id);
+      };
+    },
+    [tries, upline.failed, loadUpline],
   );
 
   async function doRegister() {
@@ -2388,6 +2415,8 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
   if (!upline.exists && !sponsor) return null;
 
   const joined = upline.exists;
+  // Why the button is shut, shown on the button itself.
+  const shutText = reg.ok ? "" : upline.failed ? "Checking…" : reg.reason ? "Can't join yet" : "Checking…";
 
   async function joinAndFlash() {
     const before = upline.exists;
@@ -2441,8 +2470,21 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
             Bonded on-chain
           </span>
         ) : (
-          <button className="go" disabled={reg.busy || !reg.ok} onClick={joinAndFlash}>
-            {reg.busy ? <span className="spin" /> : "Join this team"}
+          <button
+            className={"go" + (reg.ok || reg.busy ? "" : " shut")}
+            disabled={reg.busy}
+            aria-disabled={!reg.ok}
+            onClick={function () {
+              if (reg.ok) {
+                joinAndFlash();
+                return;
+              }
+              // Tapping a shut button says why, and checks again.
+              showToast((upline.failed ? "⏳ " : "⚠️ ") + (reg.reason || "Checking…"));
+              loadUpline();
+            }}
+          >
+            {reg.busy ? <span className="spin" /> : reg.ok ? "Join this team" : shutText}
           </button>
         )}
         <div className="fine">
@@ -2452,14 +2494,14 @@ function TeamJoin({ wallet, refParam, getReadProvider, ensureReady, showToast })
               : "The bond is permanent and it is what carries commission up to your sponsor. Pick a pool below whenever you are ready."
             : reg.ok
               ? "Join before you stake. The bond is permanent, and it is what carries commission up to your sponsor."
-              : reg.reason || "Checking…"}
+              : <b style={{ color: C.txt, fontWeight: 600, fontSize: 12.5 }}>{reg.reason || "Checking…"}</b>}
         </div>
       </div>
     </div>
   );
 }
 
-function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
+function PoolCards({ wallet, oldStaked, setTab }) {
   const [p, setP] = useState({
     ready: false, base: 0,
     lpDaily: 0, lpTotal: 0, lpMine: 0,
@@ -2469,9 +2511,8 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
   useEffect(() => {
     let dead = false;
     async function load() {
-      if (!getProvider) return;
       try {
-        const pv = getProvider();
+        const pv = new FallbackProvider();
         const term = new Contract(ADDRESSES.termStaking, TERM_STAKING_ABI, pv);
         const mine = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, pv);
         const pool = new Contract(ADDRESSES.pool, POOL_ABI, pv);
@@ -2505,7 +2546,7 @@ function PoolCards({ getProvider, wallet, oldStaked, setTab }) {
       dead = true;
       clearVisibleInterval(t);
     };
-  }, [getProvider, wallet]);
+  }, [wallet]);
 
   const pct = (d) => (p.base > 0 ? Math.round((d / p.base) * 100) : 0);
 
@@ -3411,7 +3452,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
 
   return (
     <div className="page stag">
-      <EmissionHero getProvider={getProvider} />
+      <EmissionHero />
       {/* MARKET HERO — balance + market */}
       {(function () {
         // Live POL price only; 0 means not loaded yet and shows "—".
@@ -3872,8 +3913,8 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       )}
 
       
-      <TeamJoin wallet={wallet} refParam={refParam} getReadProvider={getProvider} ensureReady={ensureReady} showToast={showToast} />
-      <PoolCards getProvider={getProvider} wallet={wallet} oldStaked={data.staked} setTab={setTab} />
+      <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} />
+      <PoolCards wallet={wallet} oldStaked={data.staked} setTab={setTab} />
     </div>
   );
 }
@@ -5401,7 +5442,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
     var off = false;
     (async function () {
       try {
-        var ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, getProvider());
+        var ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, new FallbackProvider());
         var v = Number(f18(await ref.minDirectStake()));
         if (!off && v > 0) setMinDirect(v);
       } catch (e) {}
@@ -5410,7 +5451,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   }, [wallet]);
   async function refreshCard() {
     try {
-      const p = getProvider();
+      const p = new FallbackProvider();
       const lens = new Contract(ADDRESSES.referralLens, REFERRAL_LENS_ABI, p);
       setCard(await walletCardOf(lens, wallet));
     } catch {}
@@ -5681,7 +5722,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
     setAllBusy(false);
     setSpotTick(function (n) { return n + 1; });
     await refreshCard();
-    try { setBonus(await new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, getProvider()).bonusOwed(wallet)); } catch (e) {}
+    try { setBonus(await new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, new FallbackProvider()).bonusOwed(wallet)); } catch (e) {}
   }
 
   async function claimCommission() {
@@ -13082,8 +13123,24 @@ export default function App() {
 
   useEffect(() => {
     try {
+      // The sponsor from a referral link is kept for 7 days on this phone,
+      // so closing the wallet browser (to buy POL, say) does not lose it.
+      // A newer link replaces it. It is only a suggestion: joining still
+      // needs the member's own tap and the contract's checks.
       const p = new URLSearchParams(window.location.search).get("ref");
-      if (p && isAddress(p)) { setRefParam(p); try { sessionStorage.setItem("osgRef", p); } catch {} } else { try { var s = sessionStorage.getItem("osgRef"); if (s && isAddress(s)) setRefParam(s); } catch {} }
+      if (p && isAddress(p)) {
+        setRefParam(p);
+        try { localStorage.setItem("osg:ref", JSON.stringify({ a: p, t: Date.now() })); } catch {}
+      } else {
+        try {
+          var kept = JSON.parse(localStorage.getItem("osg:ref") || "null");
+          if (kept && isAddress(kept.a) && Date.now() - kept.t < 7 * 86400000) setRefParam(kept.a);
+          else {
+            var s = sessionStorage.getItem("osgRef");
+            if (s && isAddress(s)) setRefParam(s);
+          }
+        } catch {}
+      }
     } catch {}
   }, []);
   useEffect(() => {
