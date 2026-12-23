@@ -13,11 +13,11 @@ import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, st
                   reload; TakeOut and Stake are the screens before them.
    All chain work and safety checks are in makeLpSteps.js and lpOutSteps.js.
 
-   Closed to members until the owner has tested it with a small amount:
-   it shows only on a device that opened the app once with ?makelp=test
-   (?makelp=off hides it again). To open it, set OPEN to true.
+   Open to everyone since 23 Dec 2026, after live tests of all three.
+   To close it again, set OPEN to false: it then shows only on a device
+   that opened the app once with ?makelp=test (?makelp=off hides it).
    ══════════════════════════════════════════════════════════ */
-const OPEN = false;
+const OPEN = true;
 export function makeLpOn() {
   if (OPEN) return true;
   try {
