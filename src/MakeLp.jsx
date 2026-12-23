@@ -13,14 +13,14 @@ import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, st
                   reload; TakeOut and Stake are the screens before them.
    All chain work and safety checks are in makeLpSteps.js and lpOutSteps.js.
 
-   Open to everyone since 23 Dec 2026, after live tests of all three.
-   To close it again, set OPEN to false: it then shows only on a device
-   that opened the app once with ?makelp=test (?makelp=off hides it).
-
-   "Use my coins" (LP from OSG and POL the member already holds) is still
-   closed in that same way, until OPEN_COINS is true.
+   Both switches are off until the launch planned for Sunday 27 Dec 2026,
+   7 pm IST. OPEN shows the box to everyone, OPEN_COINS the "Use my coins"
+   choice in it. While they are off:
+   - a device that opened the app once with ?makelp=test sees everything
+     (?makelp=off hides it again)
+   - a wallet with an LP job half done still sees its Continue button
    ══════════════════════════════════════════════════════════ */
-const OPEN = true;
+const OPEN = false;
 const OPEN_COINS = false;
 function testDevice() {
   try {
@@ -32,7 +32,11 @@ function testDevice() {
     return false;
   }
 }
-export const makeLpOn = () => testDevice() || OPEN;
+const halfDone = function (wallet) {
+  const j = wallet ? loadJob(wallet) : null;
+  return !!j && j.step < 6;
+};
+export const makeLpOn = (wallet) => testDevice() || OPEN || halfDone(wallet);
 const coinsOn = () => testDevice() || OPEN_COINS;
 
 const head = { fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800 };

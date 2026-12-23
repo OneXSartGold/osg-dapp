@@ -3805,7 +3805,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 ) : null}
               </div>
             )}
-            {makeLpOn() ? (
+            {makeLpOn(wallet) ? (
               <MakeLpCard
                 key={wallet || "none"}
                 C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
