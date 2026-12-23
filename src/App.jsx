@@ -13984,14 +13984,17 @@ export default function App() {
             ))}
           </nav>
         )}{" "}
-        <AIAssistant
-          wallet={wallet}
-          staked={data.staked}
-          getReadProvider={getReadProvider}
-          liveData={data}
-          holders={holders}
-          polUsd={polUsd}
-        />
+        {/* Hidden, not removed, on the LP screens: the button covered their figures. */}
+        <div style={{ display: tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
+          <AIAssistant
+            wallet={wallet}
+            staked={data.staked}
+            getReadProvider={getReadProvider}
+            liveData={data}
+            holders={holders}
+            polUsd={polUsd}
+          />
+        </div>
       </div>
       {toast && (
         <div className="toast" role="status" aria-live="polite" onClick={closeToast} title="Tap to close">

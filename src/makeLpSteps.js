@@ -279,7 +279,15 @@ export async function bridgeStatus(job) {
   const back = job.kind === "out";
   const toId = back ? BSC_ID : POLYGON_ID;
   const q = new URLSearchParams({ txHash: job.sent.bridge.hash, fromChain: String(back ? POLYGON_ID : BSC_ID), toChain: String(toId) });
-  const res = await fetch(LIFI + "/status?" + q.toString());
+  // Never a stored answer, and never stuck on one that does not come.
+  const cut = new AbortController();
+  const id = setTimeout(() => cut.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(LIFI + "/status?" + q.toString(), { cache: "no-store", signal: cut.signal });
+  } finally {
+    clearTimeout(id);
+  }
   if (!res.ok) return { state: "wait" };   // not indexed yet: unknown, never "failed"
   const s = await res.json();
   const link = /^https:\/\/([a-z0-9-]+\.)?li\.fi\//.test(s.lifiExplorerLink || "") ? s.lifiExplorerLink : "";
@@ -323,13 +331,16 @@ export function plan(pol, rv) {
   const after = Number(rv.pol + swap) / Number(rv.osg - osg);
   return { swap, osg, rest: pol - swap, impact: after / before - 1 };
 }
-// POL kept back for the network fees of the steps still to come.
-export async function gasKeep(read) {
+// What some gas can cost at most, and the POL kept back for steps still to come.
+export async function feeFor(read, gas) {
   // From the latest block, not getFeeData(): on Polygon that asks a separate
   // gas-station website, and this must not depend on it.
   const b = await read.getBlock("latest");
   const price = ((b && b.baseFeePerGas) || 0n) * 2n + 60000000000n;
-  const need = price * 1500000n;
+  return price * gas;
+}
+export async function gasKeep(read, gas) {
+  const need = await feeFor(read, gas || 1500000n);
   const floor = parseUnits("0.5", 18);
   return need > floor ? need : floor;
 }
@@ -341,7 +352,9 @@ export async function stepSwap(ctx) {
   if (!(ctx.job().sent && ctx.job().sent.swap && ctx.job().sent.swap.hash)) {
     await mayAsk(ctx, "swap", read);
     const got = BigInt(ctx.job().polGot);
-    const keep = await gasKeep(read);
+    // Enough for these steps and for staking the LP afterwards: a wallet asks
+    // for the whole gas limit up front, and a stake needs a large one.
+    const keep = await gasKeep(read, 3000000n);
     const bal = await read.getBalance(ctx.wallet);
     // Never more than arrived, and always leave the fee money in the wallet.
     let use = got - keep;
