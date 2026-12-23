@@ -391,6 +391,33 @@ export async function stepSwap(ctx) {
   ctx.save(Object.assign({}, ctx.job(), { osgGot: osg.toString(), step: 4 }));
 }
 
+// "Use my coins": nothing is swapped. Checks what the member chose against
+// the wallet as it is now, and fixes the most POL the LP may use. Sends nothing.
+export async function readMine(read, wallet) {
+  const [osg, pol, keep, rv, min] = await Promise.all([
+    new Contract(ADDRESSES.token, TOKEN_ABI, read).balanceOf(wallet), read.getBalance(wallet), gasKeep(read, 2500000n), reserves(read), minLp(read),
+  ]);
+  const total = await new Contract(ADDRESSES.lpPair, LP_TOKEN_ABI, read).totalSupply();
+  return { osg, pol, keep, rv, min, total };
+}
+export async function stepReady(ctx) {
+  const read = ctx.read;
+  const osg = BigInt(ctx.job().osgWant);
+  const [have, bal, keep, rv] = await Promise.all([
+    new Contract(ADDRESSES.token, TOKEN_ABI, read).balanceOf(ctx.wallet), read.getBalance(ctx.wallet), gasKeep(read, 1000000n), reserves(read),
+  ]);
+  if (have < osg) throw new Stop("There is less OSG in your wallet than you chose. Stop here and choose again.");
+  const need = (osg * rv.pol) / rv.osg;
+  // Never more than the amount the member saw, plus 3% for a price move.
+  const cap = (BigInt(ctx.job().polWant) * 103n) / 100n;
+  let rest = need < cap ? need + need / 100n : cap;
+  if (rest > cap) rest = cap;
+  if (rest > bal - keep) rest = bal - keep;
+  if (rest < (need * 97n) / 100n)
+    throw new Stop("The POL for this LP is not enough any more, or the price has moved. Nothing was sent. Stop here and choose again.");
+  ctx.save(Object.assign({}, ctx.job(), { osgGot: osg.toString(), polRest: rest.toString(), step: 4 }));
+}
+
 export async function stepApproveOsg(ctx) {
   const read = ctx.read;
   const amount = BigInt(ctx.job().osgGot);
