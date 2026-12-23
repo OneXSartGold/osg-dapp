@@ -10,10 +10,10 @@
 //  Same rules as makeLpSteps.js: only what came out of this LP is used,
 //  every write is simulated first, nothing is sent a second time.
 // ======================================================================
-import { Contract, Interface } from "ethers";
+import { Contract, Interface, formatUnits } from "ethers";
 import { ADDRESSES, LP_TOKEN_ABI, ROUTER_ABI, TOKEN_ABI } from "./contracts.js";
 import {
-  ADD_SLIP_BPS, ERC20, MAX_IMPACT, POLYGON_ID, SWAP_SLIP_BPS, Stop, checkQuote, covers, deadline, gasKeep, getQuote, mayAsk, mined,
+  ADD_SLIP_BPS, ERC20, MAX_IMPACT, POLYGON_ID, SWAP_SLIP_BPS, Stop, checkQuote, covers, deadline, feeFor, gasKeep, getQuote, mayAsk, mined,
   outFor, reserves, same, sendOnce, signerOn,
 } from "./makeLpSteps.js";
 
@@ -42,11 +42,18 @@ export function outPlan(lp, total, rv) {
   return { osg, pol, sold, impact };
 }
 
+// Says so before anything is signed when the wallet cannot pay the fees.
+async function canPay(read, wallet, gas) {
+  const [bal, need] = await Promise.all([read.getBalance(wallet), feeFor(read, gas)]);
+  if (bal >= need) return;
+  const pol = Math.ceil(Number(formatUnits(need, 18)) * 10) / 10;
+  throw new Stop("Keep about " + pol + " POL in this wallet for the network fee, then try again. Most of it is not used.");
+}
+const STAKE_GAS = 1500000n, OUT_GAS = 500000n;
+
 async function approveExact(ctx, name, coin, spender, amount) {
   const read = ctx.read;
   if ((await coin.allowance(ctx.wallet, spender)) >= amount) return;
-  if (!hashOf(ctx, name) && (await read.getBalance(ctx.wallet)) === 0n)
-    throw new Stop("You need a little POL in this wallet for the network fee.");
   const signer = await signerOn(POLYGON_ID, ctx.wallet);
   await coin.approve.staticCall(spender, amount, { from: ctx.wallet });
   const h = await sendOnce(ctx, name, read, () => coin.connect(signer).approve(spender, amount));
@@ -60,6 +67,7 @@ export async function stepAllowLp(ctx) {
   const lp = new Contract(ADDRESSES.lpPair, LP_TOKEN_ABI, ctx.read);
   if ((await lp.balanceOf(ctx.wallet)) < amount) throw new Stop("There is less LP in your wallet than you chose. Cancel and choose again.");
   if (ctx.job().kind === "stake") await checkStake(ctx.read, ctx.wallet, ctx.job().days, amount);
+  else if (!hashOf(ctx, "approveLp")) await canPay(ctx.read, ctx.wallet, OUT_GAS);
   await approveExact(ctx, "approveLp", lp, ctx.job().kind === "stake" ? lockAddress(ctx.job().days) : ADDRESSES.quickswapRouter, amount);
   put(ctx, { step: 1 });
 }
@@ -191,6 +199,7 @@ export async function checkStake(read, wallet, days, amount) {
   if (amount < min) throw new Stop("This is less LP than this lock accepts.");
   if (amount > left) throw new Stop("There is not enough room left in this lock. Choose another one.");
   if (Number(open) >= (days === 365 ? 5 : 10)) throw new Stop("You already have the most open positions this lock allows.");
+  await canPay(read, wallet, STAKE_GAS);
 }
 
 export async function stepStake(ctx) {
