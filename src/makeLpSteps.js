@@ -20,25 +20,25 @@ import { ADDRESSES, PAIR_ABI, ROUTER_ABI, TOKEN_ABI, LP_TOKEN_ABI } from "./cont
 export const BSC_ID = 56;
 export const POLYGON_ID = 137;
 export const BSC_USDT = "0x55d398326f99059fF775485246999027B3197955"; // 18 decimals on BNB Chain
-const NATIVE = "0x0000000000000000000000000000000000000000";
+export const NATIVE = "0x0000000000000000000000000000000000000000";
 
-// LI.FI's entry contract on BNB Chain (docs.li.fi, smart contract
+// LI.FI's entry contract, the same on BNB Chain and Polygon (docs.li.fi, smart contract
 // addresses). Pinned on purpose: an answer that names any other contract
 // is refused, so a wrong or tampered answer cannot move a member's USDT.
 export const LIFI_DIAMOND = "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE";
-const LIFI = "https://li.quest/v1";
+export const LIFI = "https://li.quest/v1";
 
 export const MIN_USDT = 10;
 export const MAX_USDT = 500;
-const BRIDGE_SLIPPAGE = 0.01;          // 1%
-const MAX_BRIDGE_LOSS = 0.05;          // refuse if the guaranteed POL is worth 5% less
+export const BRIDGE_SLIPPAGE = 0.01;          // 1%
+export const MAX_BRIDGE_LOSS = 0.05;          // refuse if the guaranteed POL is worth 5% less
 const MAX_NATIVE_FEE = parseUnits("0.01", 18); // most BNB a bridge may ask for on top
-const SWAP_SLIP_BPS = 100n;            // 1%
-const ADD_SLIP_BPS = 150n;             // 1.5%, as in addLiquidity.js
-const MAX_IMPACT = 0.05;               // refuse a swap that moves the price more than 5%
+export const SWAP_SLIP_BPS = 100n;            // 1%
+export const ADD_SLIP_BPS = 150n;             // 1.5%, as in addLiquidity.js
+export const MAX_IMPACT = 0.05;               // refuse a swap that moves the price more than 5%
 const DEADLINE = 20 * 60;
 
-const ERC20 = [
+export const ERC20 = [
   "function balanceOf(address) view returns (uint256)",
   "function allowance(address,address) view returns (uint256)",
   "function approve(address,uint256) returns (bool)",
@@ -53,7 +53,7 @@ const BSC_PARAMS = {
   blockExplorerUrls: ["https://bscscan.com"],
 };
 
-const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+export const same = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export class Stop extends Error {}     // a plain sentence for the member
 
@@ -133,7 +133,7 @@ const rejected = (e) => {
 // Sends once. The account's transaction count is saved before the wallet
 // opens. If the wallet gives no answer, a later try goes ahead only when
 // that count has not moved, i.e. nothing went out.
-async function mayAsk(ctx, name, provider) {
+export async function mayAsk(ctx, name, provider) {
   const old = (ctx.job().sent || {})[name];
   if (old && !old.hash && Date.now() - (old.at || 0) < 60000)
     throw new Stop("Your wallet may still have this request open. Look there first, then try again in a minute.");
@@ -145,7 +145,7 @@ async function mayAsk(ctx, name, provider) {
   return count;
 }
 
-async function sendOnce(ctx, name, provider, send) {
+export async function sendOnce(ctx, name, provider, send) {
   const old = (ctx.job().sent || {})[name];
   if (old && old.hash) return old.hash;
   const count = await mayAsk(ctx, name, provider);
@@ -162,7 +162,7 @@ async function sendOnce(ctx, name, provider, send) {
 }
 
 // A node can lag a moment behind the receipt, so look a few times.
-async function covers(coin, owner, spender, amount) {
+export async function covers(coin, owner, spender, amount) {
   for (let i = 0; i < 5; i++) {
     if ((await coin.allowance(owner, spender)) >= amount) return true;
     await wait(1500);
@@ -170,7 +170,7 @@ async function covers(coin, owner, spender, amount) {
   return false;
 }
 
-async function mined(provider, hash, chainName) {
+export async function mined(provider, hash, chainName) {
   let r = null;
   try {
     r = await provider.waitForTransaction(hash, 1, 180000);
@@ -180,12 +180,13 @@ async function mined(provider, hash, chainName) {
 }
 
 // ---- step 1 + 2: BNB Chain -------------------------------------------
-export async function getQuote(wallet, amount) {
+// back = false: USDT on BNB Chain -> POL on Polygon. back = true: the other way.
+export async function getQuote(wallet, amount, back) {
   const q = new URLSearchParams({
-    fromChain: String(BSC_ID),
-    toChain: String(POLYGON_ID),
-    fromToken: BSC_USDT,
-    toToken: NATIVE,
+    fromChain: String(back ? POLYGON_ID : BSC_ID),
+    toChain: String(back ? BSC_ID : POLYGON_ID),
+    fromToken: back ? NATIVE : BSC_USDT,
+    toToken: back ? BSC_USDT : NATIVE,
     fromAmount: amount.toString(),
     fromAddress: wallet,
     toAddress: wallet,
@@ -203,22 +204,26 @@ export async function getQuote(wallet, amount) {
 }
 
 // Refuses any answer that is not exactly what was asked for.
-export function checkQuote(q, wallet, amount, polUsd) {
+export function checkQuote(q, wallet, amount, polUsd, back) {
+  const fromId = back ? POLYGON_ID : BSC_ID, toId = back ? BSC_ID : POLYGON_ID;
+  const fromCoin = back ? NATIVE : BSC_USDT, toCoin = back ? BSC_USDT : NATIVE;
   const bad = (why) => new Stop("The bridge's answer did not pass our safety check (" + why + "), so nothing was sent.");
   const a = (q && q.action) || {}, e = (q && q.estimate) || {}, t = (q && q.transactionRequest) || {};
-  if (Number(t.chainId) !== BSC_ID || Number(a.fromChainId) !== BSC_ID || Number(a.toChainId) !== POLYGON_ID) throw bad("network");
-  if (!same(t.to, LIFI_DIAMOND) || !same(e.approvalAddress, LIFI_DIAMOND)) throw bad("contract");
-  if (!a.fromToken || !same(a.fromToken.address, BSC_USDT) || !a.toToken || !same(a.toToken.address, NATIVE)) throw bad("coin");
+  if (Number(t.chainId) !== fromId || Number(a.fromChainId) !== fromId || Number(a.toChainId) !== toId) throw bad("network");
+  if (!same(t.to, LIFI_DIAMOND) || (!back && !same(e.approvalAddress, LIFI_DIAMOND))) throw bad("contract");
+  if (!a.fromToken || !same(a.fromToken.address, fromCoin) || !a.toToken || !same(a.toToken.address, toCoin)) throw bad("coin");
   if (BigInt(a.fromAmount || 0) !== amount) throw bad("amount");
   if (!same(a.toAddress, wallet) || (t.from && !same(t.from, wallet))) throw bad("receiver");
   // The receiver is written inside the call itself; it must be this wallet.
   if (String(t.data || "").toLowerCase().indexOf(String(wallet).toLowerCase().slice(2)) === -1) throw bad("receiver");
   const value = BigInt(t.value || 0);
-  if (value > MAX_NATIVE_FEE) throw bad("fee");
+  // POL is sent as the value itself; anything on top of it is a fee.
+  if (back ? value < amount || value > amount + amount / 50n : value > MAX_NATIVE_FEE) throw bad("fee");
   const min = BigInt(e.toAmountMin || 0), out = BigInt(e.toAmount || 0);
   if (min <= 0n || out < min) throw bad("result");
   if (!(polUsd > 0)) throw new Stop("The POL price has not loaded yet. Try again in a moment.");
-  if (Number(formatUnits(min, 18)) * polUsd < Number(formatUnits(amount, 18)) * (1 - MAX_BRIDGE_LOSS))
+  const paid = Number(formatUnits(back ? value : amount, 18)) * (back ? polUsd : 1);
+  if (Number(formatUnits(min, 18)) * (back ? 1 : polUsd) < paid * (1 - MAX_BRIDGE_LOSS))
     throw new Stop("The bridge would give back more than 5% less than you send. Nothing was sent. Try again later.");
   return { to: t.to, data: t.data, value, gasLimit: t.gasLimit ? BigInt(t.gasLimit) : undefined, min, out, tool: q.tool || "" };
 }
@@ -271,7 +276,9 @@ export async function stepBridge(ctx) {
 
 // One look at the transfer. { state: "wait" | "done" | "refunded" | "other" | "failed" }
 export async function bridgeStatus(job) {
-  const q = new URLSearchParams({ txHash: job.sent.bridge.hash, fromChain: String(BSC_ID), toChain: String(POLYGON_ID) });
+  const back = job.kind === "out";
+  const toId = back ? BSC_ID : POLYGON_ID;
+  const q = new URLSearchParams({ txHash: job.sent.bridge.hash, fromChain: String(back ? POLYGON_ID : BSC_ID), toChain: String(toId) });
   const res = await fetch(LIFI + "/status?" + q.toString());
   if (!res.ok) return { state: "wait" };   // not indexed yet: unknown, never "failed"
   const s = await res.json();
@@ -280,7 +287,7 @@ export async function bridgeStatus(job) {
   if (s.status !== "DONE") return { state: "wait", link };
   if (s.substatus === "REFUNDED") return { state: "refunded", link };
   const rc = s.receiving || {};
-  if (Number(rc.chainId) !== POLYGON_ID || !rc.token || !same(rc.token.address, NATIVE) || !(BigInt(rc.amount || 0) > 0n))
+  if (Number(rc.chainId) !== toId || !rc.token || !same(rc.token.address, back ? BSC_USDT : NATIVE) || !(BigInt(rc.amount || 0) > 0n))
     return { state: "other", link };
   return { state: "done", link, amount: BigInt(rc.amount) };
 }
@@ -317,7 +324,7 @@ export function plan(pol, rv) {
   return { swap, osg, rest: pol - swap, impact: after / before - 1 };
 }
 // POL kept back for the network fees of the steps still to come.
-async function gasKeep(read) {
+export async function gasKeep(read) {
   // From the latest block, not getFeeData(): on Polygon that asks a separate
   // gas-station website, and this must not depend on it.
   const b = await read.getBlock("latest");
@@ -326,7 +333,7 @@ async function gasKeep(read) {
   const floor = parseUnits("0.5", 18);
   return need > floor ? need : floor;
 }
-const deadline = () => Math.floor(Date.now() / 1000) + DEADLINE;
+export const deadline = () => Math.floor(Date.now() / 1000) + DEADLINE;
 
 export async function stepSwap(ctx) {
   const read = ctx.read;

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, Component } from "react";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
-import { MakeLpCard, MakeLpPage, makeLpOn } from "./MakeLp.jsx";
+import { MakeLpCard, LpPage, makeLpOn } from "./MakeLp.jsx";
 import {
   BrowserProvider,
   JsonRpcProvider,
@@ -3809,7 +3809,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
               <MakeLpCard
                 key={wallet || "none"}
                 C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
-                onOpen={function () { setTab("makelp"); }}
+                onOpen={function (view) { setTab(view || "makelp"); }}
                 onHaveLp={function () { setTab("mining"); }}
               />
             ) : (
@@ -13830,11 +13830,13 @@ export default function App() {
         <main className="screen" onClick={() => setLangOpen(false)}>
           <TabGuard tabKey={tab} onHome={() => setTab("dashboard")}>
           
-         {tab === "makelp" && (
-            <MakeLpPage
-              key={wallet || "none"}
+         {(tab === "makelp" || tab === "lpout" || tab === "lpstake") && (
+            <LpPage
+              key={tab + (wallet || "none")}
+              view={tab}
               C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} errText={txErr}
               onBack={() => setTab("dashboard")}
+              onOpen={(v) => setTab(v)}
               onMiner={() => setTab("mining")}
             />
           )}
