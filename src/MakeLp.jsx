@@ -2,24 +2,27 @@ import { useState, useEffect, useRef } from "react";
 import { formatUnits, parseUnits } from "ethers";
 import {
   MIN_USDT, MAX_USDT, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, lpFor, minLp,
-  stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT,
+  stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT, readMine, stepReady,
 } from "./makeLpSteps.js";
 import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, stepSell, stepSendBack, stepStake } from "./lpOutSteps.js";
 
 /* ══════════════════════════════════════════════════════════
    Make LP from USDT on BNB Chain, take it out again, or stake it.
    MakeLpCard  -- the box in the Home price card.
-   LpPage      -- the steps of all three, with progress that survives a
+   LpPage      -- the steps of all of them, with progress that survives a
                   reload; TakeOut and Stake are the screens before them.
    All chain work and safety checks are in makeLpSteps.js and lpOutSteps.js.
 
    Open to everyone since 23 Dec 2026, after live tests of all three.
    To close it again, set OPEN to false: it then shows only on a device
    that opened the app once with ?makelp=test (?makelp=off hides it).
+
+   "Use my coins" (LP from OSG and POL the member already holds) is still
+   closed in that same way, until OPEN_COINS is true.
    ══════════════════════════════════════════════════════════ */
 const OPEN = true;
-export function makeLpOn() {
-  if (OPEN) return true;
+const OPEN_COINS = false;
+function testDevice() {
   try {
     const v = new URLSearchParams(window.location.search).get("makelp");
     if (v === "test") localStorage.setItem("osg:makelp:test", "1");
@@ -29,6 +32,8 @@ export function makeLpOn() {
     return false;
   }
 }
+export const makeLpOn = () => testDevice() || OPEN;
+const coinsOn = () => testDevice() || OPEN_COINS;
 
 const head = { fontFamily: "'Bricolage Grotesque',sans-serif", fontWeight: 800 };
 const num = (v, d) => Number(v).toLocaleString("en-US", { maximumFractionDigits: d === undefined ? 2 : d });
@@ -54,6 +59,7 @@ function parseAmt(s) {
 
 export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOpen, onHaveLp }) {
   const [amt, setAmt] = useState("");
+  const [way, setWay] = useState("usdt");
   const [bal, setBal] = useState(null);
   const [balErr, setBalErr] = useState(false);
   const [rv, setRv] = useState(null);
@@ -110,13 +116,23 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
           <div style={{ fontSize: 13, color: C.txt2, margin: "8px 0 0", lineHeight: 1.45 }}>
             {job.kind === "out" ? "You are taking out LP: " + num(formatUnits(BigInt(job.lp), 18), 4) + " LP."
               : job.kind === "stake" ? "You are staking " + num(formatUnits(BigInt(job.lp), 18), 4) + " LP for " + job.days + " days."
+              : job.kind === "mine" ? "You have an LP in progress: " + fmt(job.osgWant) + " of your own OSG."
               : "You have an LP in progress: " + fmt(job.amount) + " USDT from BNB Chain."}
           </div>
           <button className="btn-gold" style={{ marginTop: 12 }} onClick={() => onOpen()}>Continue</button>
         </>
       ) : (
         <>
-          <div style={{ fontSize: 12, fontWeight: 700, color: C.txt2, margin: "10px 0 6px" }}>Pay with USDT on BNB Chain</div>
+          {coinsOn() ? (
+            <div style={{ margin: "12px 0 8px" }}>
+              <Chips C={C} items={[{ v: "usdt", t: "Pay with USDT", sub: "On BNB Chain" }, { v: "mine", t: "Use my coins", sub: "OSG and POL" }]} value={way} onPick={setWay} />
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.txt2, margin: "10px 0 6px" }}>Pay with USDT on BNB Chain</div>
+          )}
+          {way === "mine" ? (
+            <MyCoins C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
+          ) : (<>
           <div style={{ background: C.bg, border: "1px solid " + C.line2, borderRadius: 14, padding: "11px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <input
@@ -167,14 +183,159 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
               }}
             >See the 4 steps</button>
           )}
-          {lp && lp.bal > DUST ? null : <button className="btn-ghost" style={{ marginTop: 8 }} onClick={onHaveLp}>I already have LP</button>}
           <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>
             The transfer between chains is done by LI.FI, an outside service. Your wallet address and the amount are sent to it.
           </div>
+          </>)}
+          {lp && lp.bal > DUST ? null : <button className="btn-ghost" style={{ marginTop: 10 }} onClick={onHaveLp}>I already have LP</button>}
           {lp && lp.bal > DUST ? <InWallet C={C} lp={lp} polUsd={polUsd} onOpen={onOpen} /> : null}
         </>
       )}
     </div>
+  );
+}
+
+// LP from OSG and POL the member already holds. The three boxes are one
+// calculator: type in any of them and the other two follow the pool's price.
+const TOP_MIN = 5;           // smallest USDT top-up worth a bridge
+const TOP_LOSS = 0.985;      // POL to count on per dollar sent
+const toWei = (x) => (x > 0 && isFinite(x) ? parseUnits(x.toFixed(6), 18) : 0n);
+const toNum = (w) => Number(formatUnits(w, 18));
+const plain = (x, d) => (x > 0 ? String(Number(x.toFixed(d))) : "");
+
+function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen }) {
+  const [box, setBox] = useState({ k: "osg", v: "" });
+  const [me, setMe] = useState(null);
+  const [bad, setBad] = useState("");
+  const [top, setTop] = useState(false);
+  const load = function () {
+    setBad("");
+    if (wallet) readMine(getReadProvider(), wallet).then(setMe).catch(() => setBad("Your coins did not load."));
+  };
+  useEffect(load, [wallet]);
+
+  const pool = (me && me.rv) || rv;
+  const rate = pool ? toNum(pool.pol) / toNum(pool.osg) : 0;      // POL for 1 OSG
+  const typed = parseAmt(box.v);
+  let osg = 0n;                                                    // exact when OSG itself is typed
+  if (typed > 0n && rate > 0) {
+    if (box.k === "osg") osg = typed;
+    else if (box.k === "pol") osg = (typed * pool.osg) / pool.pol;
+    else if (polUsd > 0) osg = toWei(toNum(typed) / 2 / polUsd / rate);
+  }
+  const pol = pool && osg > 0n ? (osg * pool.pol) / pool.osg : 0n;
+  const worth = toNum(pol) * 2 * polUsd;
+  const show = {
+    osg: box.k === "osg" ? box.v : plain(toNum(osg), 4),
+    pol: box.k === "pol" ? box.v : plain(toNum(pol), 2),
+    usd: box.k === "usd" ? box.v : polUsd > 0 ? plain(worth, 2) : "",
+  };
+
+  // What the wallet can pay for, with 1% spare for a price move.
+  const free = me ? (me.pol > me.keep ? me.pol - me.keep : 0n) : 0n;
+  const need = pol + pol / 100n;
+  const short = me && osg > 0n && need > free;
+  const capUsd = bsc ? Math.min(MAX_USDT, toNum(down2(bsc.usdt))) : 0;
+  const lack = short ? toNum(need + me.keep - me.pol) : 0;
+  const rawTop = (lack * polUsd) / TOP_LOSS;
+  const topUsd = short && polUsd > 0 ? Math.max(TOP_MIN, Math.ceil(rawTop * 100) / 100) : 0;
+  const most = function () {
+    if (!me || !(rate > 0)) return 0n;
+    const more = polUsd > 0 && capUsd >= TOP_MIN && bsc.bnb > 0n ? (capUsd * TOP_LOSS) / polUsd : 0;
+    const polMax = Math.max(0, toNum(me.pol) - toNum(me.keep) + more);
+    const m = toWei(Math.max(0, polMax / 1.011 / rate));
+    return m < me.osg ? m : me.osg;
+  };
+  const part = (n) => setBox({ k: "osg", v: formatUnits(((most() * BigInt(n)) / 100n / 10n ** 12n) * 10n ** 12n, 18).replace(/\.0$/, "") });
+
+  let stop = "";
+  if (box.v && typed === 0n) stop = "Enter a number, for example 100.";
+  else if (me && osg > me.osg) stop = "You have " + fmt(me.osg) + " OSG. Use a smaller amount.";
+  else if (osg > 0n && worth > 0 && worth < 1) stop = "This is too small. Use a larger amount.";
+  else if (short && !(polUsd > 0)) stop = "You do not have enough POL for this.";
+  else if (short && (!bsc || topUsd > capUsd + 0.005))
+    stop = "You do not have enough POL for this" + (bsc ? ", and not enough USDT on BNB Chain to get it" : "") + ". Tap Max to see the most you can make.";
+  else if (short && bsc.bnb === 0n) stop = "You need a little BNB in this wallet for the network fee on BNB Chain.";
+  const useTop = short && !stop;
+  const ready = wallet && me && osg > 0n && !stop && (!short || top);
+  const tiny = me && osg > 0n && !stop && (pol * me.total) / me.rv.pol < (me.min * 105n) / 100n;
+
+  const field = function (k, name, unit, note, red) {
+    return (
+      <div style={{ background: C.bg, border: "1px solid " + (box.k === k && box.v ? C.gold2 : C.line2), borderRadius: 14, padding: "10px 12px", marginTop: 6 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <input
+            aria-label={name} inputMode="decimal" placeholder="0" value={show[k]}
+            onChange={(e) => setBox({ k, v: e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "") })}
+            style={{ ...head, flex: 1, minWidth: 0, fontSize: 25, lineHeight: 1.1, color: C.txt, background: "transparent", border: 0, outline: "none", padding: 0 }}
+          />
+          <span style={{ ...head, fontSize: 15, color: C.txt2, whiteSpace: "nowrap" }}>{unit}</span>
+        </div>
+        {note ? <div style={{ fontSize: 12, color: red ? C.red : C.txt2, marginTop: 4 }}>{note}</div> : null}
+      </div>
+    );
+  };
+  const wait = !wallet ? "Connect to see your balance" : bad || "Reading your balance…";
+  return (
+    <>
+      <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.4 }}>Type in any box. The other two fill in by themselves.</div>
+      {field("osg", "OSG amount", "OSG", me ? "You have " + fmt(me.osg) + " OSG" : wait, me && osg > me.osg)}
+      {field("pol", "POL amount", "POL", me ? "You have " + fmt(me.pol) + " POL" + (short ? ". " + num(lack, 1) + " more needed, fees included." : "") : wait, short)}
+      {field("usd", "LP value in dollars", "$ in total", "")}
+      {me && me.osg > 0n ? (
+        <div style={{ marginTop: 6 }}>
+          <Chips C={C} items={[{ v: 25, t: "25%" }, { v: 50, t: "50%" }, { v: 75, t: "75%" }, { v: 100, t: "Max" }]} value={0} onPick={part} />
+        </div>
+      ) : null}
+      {bad ? <button className="btn-ghost" style={{ marginTop: 8 }} onClick={load}>Try again</button> : null}
+      {useTop ? (
+        <label style={{ border: "1px solid " + C.gold2, borderRadius: 14, padding: "11px 12px", marginTop: 8, display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
+          <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, flex: "none" }} />
+          <span>
+            <span style={{ display: "block", fontWeight: 800, fontSize: 14.5, color: C.txt }}>Get the missing POL with USDT</span>
+            <span style={{ display: "block", fontSize: 12.5, color: C.txt2, marginTop: 2, lineHeight: 1.4 }}>
+              {"About " + num(topUsd) + " of your " + fmt(bsc.usdt) + " USDT on BNB Chain." + (rawTop < TOP_MIN ? " That is the smallest transfer; the POL left over stays in your wallet." : "")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+      {me && osg > 0n && !stop ? (
+        <div style={{ marginTop: 8 }}>
+          <Row C={C} k="Goes into the pool" v={"≈ " + fmt(osg) + " OSG + " + fmt(pol, 1) + " POL"} c={C.gold1} />
+          <Row C={C} k="OSG left in your wallet" v={fmt(me.osg - osg) + " OSG"} />
+          <Row C={C} k="OSG bought or sold" v="none" />
+          <Row C={C} k="Approvals in your wallet" v={short ? "4" : "2"} />
+        </div>
+      ) : null}
+      {stop ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop}</div> : null}
+      {tiny ? (
+        <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 8, lineHeight: 1.4 }}>
+          This makes less LP than the 180 and 540 day Miner accepts. Use a larger amount if you plan to stake there.
+        </div>
+      ) : null}
+      {!wallet ? (
+        <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button>
+      ) : (
+        <button
+          className="btn-gold" style={{ marginTop: 10, opacity: ready ? 1 : 0.5 }} disabled={!ready}
+          onClick={() => {
+            const j = { v: 1, kind: "mine", step: 3, osgWant: osg.toString(), polWant: pol.toString(), at: Date.now() };
+            if (short) Object.assign(j, { top: true, step: 0, amount: parseUnits(Math.min(topUsd, capUsd).toFixed(2), 18).toString() });
+            try {
+              saveJob(wallet, j);
+            } catch (e) {
+              setBad("This browser cannot keep your progress, so nothing was started.");
+              return;
+            }
+            onOpen();
+          }}
+        >{short ? "See the 3 steps" : "See the 2 steps"}</button>
+      )}
+      <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>
+        {useTop ? "The transfer between chains is done by LI.FI, an outside service. Your wallet address and the amount are sent to it."
+          : "Only the OSG and POL shown here are used, and a little POL is kept for network fees."}
+      </div>
+    </>
   );
 }
 
@@ -358,11 +519,12 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
   };
   const kind = job ? job.kind || "make" : view === "lpout" ? "out" : view === "lpstake" ? "stake" : "make";
   const step = job ? job.step : -1;
+  const mine = kind === "mine", top = mine && !!job.top;
   const out = kind === "out", back = out && job && job.want === "usdt";
   const sentAny = !!(job && job.sent && Object.values(job.sent).some(Boolean));
   const bridgeSent = !!(job && job.sent && job.sent.bridge);
-  const waitStep = kind === "make" ? 2 : back ? 5 : 99;   // 99: never waits
-  const needsQuote = !!job && !bridgeSent && (kind === "make" ? step < 2 : back && step === 0);
+  const waitStep = kind === "make" || top ? 2 : back ? 5 : 99;   // 99: never waits
+  const needsQuote = !!job && !bridgeSent && (kind === "make" || top ? step < 2 : back && step === 0);
 
   // A real quote, once, before anything is signed.
   const askQuote = function () {
@@ -431,6 +593,12 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
         await go(3, "Confirm the swap in your wallet", stepSwap);
         await go(4, "Allow OSG in your wallet", stepApproveOsg);
         await go(5, "Confirm the LP in your wallet", stepAdd);
+      } else if (mine) {
+        await go(0, "Allow USDT in your wallet", stepApproveUsdt);
+        await go(1, "Confirm the transfer in your wallet", stepBridge);
+        await go(3, "Checking your coins", stepReady);
+        await go(4, "Allow OSG in your wallet", stepApproveOsg);
+        await go(5, "Confirm the LP in your wallet", stepAdd);
       } else if (kind === "out") {
         await go(0, "Allow LP in your wallet", stepAllowLp);
         await go(1, "Confirm taking out the LP", stepRemove);
@@ -466,7 +634,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
   };
 
   const done = step === 6;
-  const name = kind === "make" ? (done ? "Your LP is ready" : "Make LP")
+  const name = kind === "make" || mine ? (done ? "Your LP is ready" : "Make LP")
     : out ? (done ? (back ? "Your USDT has arrived" : "Your LP is out") : "Take out LP")
     : done ? "Your LP is staked" : "Stake LP";
   const title = (
@@ -507,6 +675,15 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
       ["Allow the pool to use your OSG", "1 approval. Only this amount.", osg],
       ["Create your LP", "1 approval. The LP comes to your wallet.", done && job.lpGot ? num(formatUnits(BigInt(job.lpGot), 18), 4) + " LP" : ""],
     ];
+  } else if (mine) {
+    const first = top ? 1 : 0;
+    at = step <= 2 ? 0 : step === 5 ? first + 1 : first;
+    const polIn = job.polGot ? fmt(job.polGot, 1) + " POL" : job.polOut ? "≈ " + fmt(job.polOut, 1) + " POL" : quote ? "≈ " + fmt(quote.out, 1) + " POL" : "";
+    steps = [
+      ["Allow the pool to use your OSG", "1 approval. Only this amount.", fmt(job.osgWant) + " OSG"],
+      ["Create your LP", "1 approval. The LP comes to your wallet.", done && job.lpGot ? num(formatUnits(BigInt(job.lpGot), 18), 4) + " LP" : "≈ " + fmt(job.osgWant) + " OSG + " + fmt(job.polWant, 1) + " POL"],
+    ];
+    if (top) steps.unshift(["Get the missing POL", "2 approvals in your wallet, on BNB Chain.", fmt(job.amount) + " USDT" + (polIn ? " → " + polIn : "")]);
   } else if (out) {
     const osg = job.osgGot ? fmt(job.osgGot) + " OSG" : "≈ " + fmt(job.osgEst) + " OSG";
     const pol = job.polGot ? fmt(job.polGot) + " POL" : "≈ " + fmt(job.polEst) + " POL";
@@ -556,7 +733,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
 
       {done ? (
         <div className="card" style={{ marginTop: 14 }}>
-          {kind === "make" ? (
+          {kind === "make" || mine ? (
             <>
               <div style={{ fontWeight: 800, fontSize: 16, color: C.txt }}>Next: stake it, if you want</div>
               <div style={{ fontSize: 12.5, color: C.txt2, margin: "3px 0 0", lineHeight: 1.45 }}>
@@ -603,7 +780,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
             <button className="btn-gold" style={{ marginTop: 8 }} onClick={askQuote}>Try again</button>
           ) : (
             <button className="btn-gold" disabled={!canRun} style={{ marginTop: 8, opacity: canRun ? 1 : 0.6 }} onClick={run}>
-              {busy || (step === 0 && !job.sent ? "Start" : "Continue")}
+              {busy || ((step === 0 || (mine && !top)) && !job.sent ? "Start" : "Continue")}
             </button>
           )}
           {bridgeSent && job.sent.bridge.hash ? (
@@ -617,7 +794,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
             asking ? (
               <div style={{ marginTop: 10 }}>
                 <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.45 }}>
-                  {kind === "make" ? (bridgeSent ? "The app will forget this progress. Coins that arrived stay in your wallet, and you can finish by hand under Add liquidity in the Miner." : "Cancel this LP? Nothing has been sent to the bridge.")
+                  {kind === "make" || top ? (bridgeSent ? "The app will forget this progress. Coins that arrived stay in your wallet, and you can finish by hand under Add liquidity in the Miner." : "Cancel this LP? Nothing has been sent to the bridge.")
                     : sentAny ? "The app will forget this progress. What you have at this point stays in your wallet." : "Cancel? Nothing has been sent."}
                 </div>
                 <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => finish(onBack)}>Yes, stop here</button>
