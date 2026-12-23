@@ -279,7 +279,15 @@ export async function bridgeStatus(job) {
   const back = job.kind === "out";
   const toId = back ? BSC_ID : POLYGON_ID;
   const q = new URLSearchParams({ txHash: job.sent.bridge.hash, fromChain: String(back ? POLYGON_ID : BSC_ID), toChain: String(toId) });
-  const res = await fetch(LIFI + "/status?" + q.toString());
+  // Never a stored answer, and never stuck on one that does not come.
+  const cut = new AbortController();
+  const id = setTimeout(() => cut.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(LIFI + "/status?" + q.toString(), { cache: "no-store", signal: cut.signal });
+  } finally {
+    clearTimeout(id);
+  }
   if (!res.ok) return { state: "wait" };   // not indexed yet: unknown, never "failed"
   const s = await res.json();
   const link = /^https:\/\/([a-z0-9-]+\.)?li\.fi\//.test(s.lifiExplorerLink || "") ? s.lifiExplorerLink : "";

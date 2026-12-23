@@ -332,7 +332,8 @@ function Stake({ C, wallet, polUsd, getReadProvider, onStart }) {
 }
 
 const MIN_OUT = 5;   // dollars; less than this is not worth a bridge
-const WAITS = [15000, 15000, 20000, 30000];
+// How often to look for the arrival: every 8 seconds for 5 minutes, then every 30.
+const LOOK_FAST = 8000, LOOK_SLOW = 30000, FAST_LOOKS = 38;
 
 export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBack, onOpen, onMiner }) {
   // A finished job is only shown on the page that finished it.
@@ -382,12 +383,16 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
   // Watching the transfer. Only looks; it never sends anything.
   useEffect(function () {
     if (step !== waitStep) return;
-    let on = true, id = 0, n = 0;
+    let on = true, id = 0, n = 0, looking = false;
     const look = async function () {
+      if (looking) return;
+      looking = true;
+      clearTimeout(id);
       let s = { state: "wait" };
       try {
         s = await bridgeStatus(loadJob(wallet));
       } catch (e) {}
+      looking = false;
       if (!on) return;
       if (s.link) setLink(s.link);
       if (s.state === "done") {
@@ -401,10 +406,13 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
           : "The bridge reports that this transfer failed. Open the transfer page to see where your coins are.");
         return;
       }
-      id = setTimeout(look, WAITS[Math.min(n++, WAITS.length - 1)]);
+      id = setTimeout(look, n++ < FAST_LOOKS ? LOOK_FAST : LOOK_SLOW);
     };
+    // Phones pause timers in the background, so look at once on return.
+    const seen = function () { if (!document.hidden) look(); };
+    document.addEventListener("visibilitychange", seen);
     look();
-    return function () { on = false; clearTimeout(id); };
+    return function () { on = false; clearTimeout(id); document.removeEventListener("visibilitychange", seen); };
   }, [step, waitStep]);
 
   async function run() {
@@ -468,7 +476,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
     </div>
   );
   const risk = (
-    <div style={{ fontSize: 12, color: C.txt2, lineHeight: 1.45, margin: "14px 72px 0 4px" }}>
+    <div style={{ fontSize: 12, color: C.txt2, lineHeight: 1.45, margin: "14px 4px 0" }}>
       {out ? "What you get back depends on the prices at that time. It can be less or more than you put in."
         : "Prices can move while you do this. If the price of OSG changes a lot, LP can be worth less than holding the coins. Do your own research."}
     </div>
@@ -590,7 +598,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
           {ended ? <div role="alert" style={{ fontSize: 13, color: C.red, lineHeight: 1.45 }}>{ended}</div> : null}
           {err ? <div role="alert" style={{ fontSize: 13, color: C.red, lineHeight: 1.45, margin: "6px 0" }}>{err}</div> : null}
           {waiting ? (
-            !ended ? <div style={{ fontSize: 13.5, color: C.txt, lineHeight: 1.45 }}>{back ? "Waiting for your USDT to arrive on BNB Chain." : "Waiting for your POL to arrive on Polygon."}</div> : null
+            !ended ? <div style={{ fontSize: 13.5, color: C.txt, lineHeight: 1.45 }}>{back ? "Waiting for your USDT to arrive on BNB Chain." : "Waiting for your POL to arrive on Polygon."}{" It usually takes less than 2 minutes. This page checks by itself."}</div> : null
           ) : needsQuote && !quote && err ? (
             <button className="btn-gold" style={{ marginTop: 8 }} onClick={askQuote}>Try again</button>
           ) : (
