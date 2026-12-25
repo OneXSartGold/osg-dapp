@@ -23,7 +23,7 @@ import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, st
    ══════════════════════════════════════════════════════════ */
 const OPEN = false;
 const OPEN_COINS = false;
-// "Pay with" list: BNB, ETH, and USDT or POL on Polygon beside the two above.
+// "You pay" list: BNB, ETH, and USDT or POL on Polygon beside the two above.
 // Off until each coin has been tried live. ?makelp=any shows it on one device.
 const OPEN_ANY = false;
 function testDevice() {
@@ -76,44 +76,30 @@ function parseAmt(s) {
   return parseUnits(s, 18);
 }
 
-export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOpen, onHaveLp }) {
-  const [amt, setAmt] = useState("");
-  const [way, setWay] = useState("usdt");
+export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOpen }) {
   const [bal, setBal] = useState(null);
-  const [balErr, setBalErr] = useState(false);
   const [rv, setRv] = useState(null);
   const [lp, setLp] = useState(null);
+  const [turned, setTurned] = useState(false);
   const job = wallet ? loadJob(wallet) : null;
 
   useEffect(function () {
     let alive = true;
     setBal(null);
-    setBalErr(false);
-    if (wallet)
-      readBsc(wallet).then((b) => alive && setBal(b)).catch(() => alive && setBalErr(true));
+    if (wallet) readBsc(wallet).then((b) => alive && setBal(b)).catch(() => {});
     setLp(null);
-    if (wallet) readLp(getReadProvider(), wallet).then((x) => alive && setLp(x)).catch(() => {});
+    // Without a wallet this still gives the pool, for the LP price.
+    readLp(getReadProvider(), wallet || "0x0000000000000000000000000000000000000000").then((x) => alive && setLp(x)).catch(() => {});
     reserves(getReadProvider()).then((r) => alive && setRv(r)).catch(() => {});
     return function () { alive = false; };
   }, [wallet]);
 
-  const wei = parseAmt(amt);
-  const usd = Number(formatUnits(wei, 18));
-  const pol = wei > 0n && polUsd > 0 ? parseUnits(Math.max(0, usd / polUsd).toFixed(6), 18) : 0n;
-  const pl = pol > 0n && rv ? plan(pol, rv) : null;
-
-  let stop = "";
-  if (amt && wei === 0n) stop = "Enter a number, for example 100.";
-  else if (bal && wei > bal.usdt) stop = "This is more USDT than you have on BNB Chain.";
-  else if (bal && wei > 0n && bal.bnb === 0n) stop = "You need a little BNB in this wallet for the network fee.";
-  else if (pl && pl.impact > 0.05) stop = "This amount would move the OSG price by more than 5%. Use a smaller amount.";
-  const ready = wallet && bal && wei > 0n && pl && !stop;
   const gb = "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))";
 
   return (
     <div id="makelp" style={{ marginTop: 12, border: gb, background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))", borderRadius: 16, padding: "14px 12px 12px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ ...head, fontSize: 19, color: C.txt }}>Make LP</span>
+        <span style={{ ...head, fontSize: 19, color: C.txt }}>{turned && !(job && job.step < 6) ? "Your LP" : "Make LP"}</span>
         <span style={{ fontSize: 12, color: C.txt2 }}>OSG / POL on Polygon</span>
       </div>
       {job && job.step < 6 ? (
@@ -127,73 +113,7 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
           <button className="btn-gold" style={{ marginTop: 12 }} onClick={() => onOpen()}>Continue</button>
         </>
       ) : (
-        <>
-          {anyOn() ? (
-            <PayAny C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
-          ) : (<>
-          {coinsOn() ? (
-            <div style={{ margin: "12px 0 8px" }}>
-              <Chips C={C} items={[{ v: "usdt", t: "Pay with USDT", sub: "On BNB Chain" }, { v: "mine", t: "Use my coins", sub: "OSG and POL" }]} value={way} onPick={setWay} />
-            </div>
-          ) : (
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.txt2, margin: "10px 0 6px" }}>Pay with USDT on BNB Chain</div>
-          )}
-          {way === "mine" ? (
-            <MyCoins C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
-          ) : (<>
-          <div style={{ background: C.bg, border: "1px solid " + C.line2, borderRadius: 14, padding: "11px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <input
-                aria-label="USDT amount" inputMode="decimal" placeholder="0" value={amt}
-                onChange={(e) => setAmt(e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, ""))}
-                style={{ ...head, width: "100%", fontSize: 28, lineHeight: 1, color: C.txt, background: "transparent", border: 0, outline: "none", padding: 0 }}
-              />
-              <div style={{ fontSize: 12, color: C.txt2, marginTop: 6 }}>
-                {!wallet ? "Connect to see your balance" : bal ? "You have " + fmt(bal.usdt) + " USDT" : balErr ? "Your BNB Chain balance did not load" : "Reading your balance…"}
-              </div>
-            </div>
-            {bal && bal.usdt > 0n ? (
-              <button
-                onClick={() => {
-                  setAmt(formatUnits(down2(bal.usdt), 18).replace(/\.0$/, ""));
-                }}
-                style={{ fontSize: 13, fontWeight: 800, color: C.gold1, border: gb, background: "transparent", borderRadius: 30, padding: "8px 14px", minHeight: 40, cursor: "pointer", fontFamily: "inherit" }}
-              >Max</button>
-            ) : null}
-          </div>
-          {pl && !stop ? (
-            <div style={{ marginTop: 8 }}>
-              <Row C={C} k="Goes into the pool" v={"≈ " + fmt(pl.osg) + " OSG + " + fmt(pl.rest, 0) + " POL"} c={C.gold1} />
-              <Row C={C} k="Price change from your swap" v={small(pl.impact)} />
-              <Row C={C} k="Bridge fee" v="shown on the next screen" />
-            </div>
-          ) : null}
-          {stop ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop}</div> : null}
-          {pl && !stop ? <StakeNote C={C} worth={toNum(pl.rest) * 2 * polUsd} paid={usd} /> : null}
-          {!wallet ? (
-            <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button>
-          ) : (
-            <button
-              className="btn-gold" style={{ marginTop: 10, opacity: ready ? 1 : 0.5 }} disabled={!ready}
-              onClick={() => {
-                try {
-                  saveJob(wallet, { v: 1, step: 0, amount: wei.toString(), at: Date.now() });
-                } catch (e) {
-                  setBalErr(true);
-                  return;
-                }
-                onOpen();
-              }}
-            >See the 4 steps</button>
-          )}
-          <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>
-            The transfer between chains is done by LI.FI, an outside service. Your wallet address and the amount are sent to it.
-          </div>
-          </>)}
-          </>)}
-          {lp && lp.bal > DUST ? null : <button className="btn-ghost" style={{ marginTop: 10 }} onClick={onHaveLp}>I already have LP</button>}
-          {lp && lp.bal > DUST ? <InWallet C={C} lp={lp} polUsd={polUsd} onOpen={onOpen} /> : null}
-        </>
+        <PayAny C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} lp={lp} turned={turned} setTurned={setTurned} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
       )}
     </div>
   );
@@ -210,11 +130,14 @@ function StakeNote({ C, worth, paid }) {
 }
 
 // "Pay with": pick one coin, type it or its dollars, see the steps.
-const PAY = ["usdt", "bnb", "usdtp", "pol", "eth"];
+// The coins on this device now: the launch has the first and the last.
+const payKeys = () => (anyOn() ? ["usdt", "bnb", "usdtp", "pol", "eth"] : ["usdt"]);
 const DOT = { usdt: "#26A17B", usdtp: "#26A17B", bnb: "#E0A800", pol: "#7B3FE4", eth: "#6F8BE8", mine: "#E9B949" };
-function PayAny({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen }) {
-  const [pick, setPick] = useState("");
-  const [open, setOpen] = useState(true);
+// One window: what you pay, an arrow, what you get. The arrow turns it round,
+// so the same window takes LP out or stakes it.
+function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProvider, onConnect, onOpen }) {
+  const [pick, setPick] = useState("usdt");
+  const [open, setOpen] = useState(false);
   const [info, setInfo] = useState({});       // key -> { bal, own, price, keep } or "bad"
   const [box, setBox] = useState({ k: "coin", v: "" });
   const [bad, setBad] = useState("");
@@ -225,7 +148,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen
   };
   useEffect(function () {
     setInfo({});
-    if (wallet && polUsd > 0) PAY.forEach(load);
+    if (wallet && polUsd > 0) payKeys().forEach(load);
   }, [wallet, polUsd > 0]);
 
   const src = SRC[pick], me = info[pick] && info[pick] !== "bad" ? info[pick] : null;
@@ -260,79 +183,159 @@ function PayAny({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen
     if (!b) return "…";
     return num(formatUnits(b.bal, SRC[key].dec), SRC[key].price ? 5 : 2);
   };
-  const row = function (key, on) {
-    const c = SRC[key];
+  const dot = (key, z) => <span style={{ width: z || 10, height: z || 10, borderRadius: "50%", background: DOT[key], flex: "none" }} />;
+  const nameOf = (key) => (SRC[key] ? SRC[key].name : "OSG + POL");
+  const placeOf = (key) => (SRC[key] ? "On " + SRC[key].on : "Already in your wallet");
+  const shell = { background: C.bg, border: "1px solid " + C.line2, borderRadius: 16, padding: "11px 13px" };
+  const small2 = { fontSize: 12.5, fontWeight: 600, color: C.txt2 };
+  const lpPill = (
+    <span style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid " + C.line2, borderRadius: 30, padding: "8px 13px", flex: "none" }}>
+      <span style={{ display: "flex" }}>{dot("mine", 14)}<span style={{ marginLeft: -5, display: "flex" }}>{dot("pol", 14)}</span></span>
+      <span style={{ fontWeight: 800, fontSize: 15, color: C.txt }}>LP</span>
+    </span>
+  );
+  const arrow = (
+    <div style={{ display: "flex", justifyContent: "center", height: 0, position: "relative", zIndex: 1 }}>
+      <button
+        aria-label={turned ? "Turn round: make LP" : "Turn round: take out or stake LP"}
+        onClick={() => { setOpen(false); setTurned(!turned); }}
+        style={{ width: 46, height: 46, marginTop: -19, borderRadius: "50%", border: "4px solid " + C.card, background: "linear-gradient(135deg,#F8D679,#D49428)", color: "#1A1207", cursor: "pointer", display: "grid", placeItems: "center", padding: 0 }}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 3v12M2.5 12l3 3 3-3M12.5 15V3M9.5 6l3-3 3 3" /></svg>
+      </button>
+    </div>
+  );
+  const gap = <div style={{ height: 8 }} />;
+  // One LP in dollars now: its share of the pool, both coins.
+  const lpUsd = lp && lp.total > 0n && polUsd > 0 ? (Number(lp.rv.pol) / Number(lp.total)) * 2 * polUsd : 0;
+  const rate = (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, padding: "0 2px 9px" }}>
+      <span className="mono" style={{ fontSize: 14, fontWeight: 700, color: C.gold1, whiteSpace: "nowrap" }}>{lpUsd > 0 ? "1 LP ≈ $" + lpUsd.toFixed(lpUsd < 1 ? 4 : 2) : "1 LP ≈ …"}</span>
+      <span className="mono" style={{ fontSize: 12.5, color: C.txt2, whiteSpace: "nowrap" }}>{lpUsd > 0 ? "$1 ≈ " + num(1 / lpUsd) + " LP" : ""}</span>
+    </div>
+  );
+
+  if (turned) {
+    const has = lp && lp.bal > DUST, o = has ? outPlan(lp.bal, lp.total, lp.rv) : null;
     return (
-      <>
-        <span style={{ width: 10, height: 10, borderRadius: "50%", background: DOT[key], flex: "none" }} />
-        <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-          <span style={{ display: "block", fontWeight: 800, fontSize: 15, color: C.txt }}>{c ? c.name : "OSG + POL"}</span>
-          <span style={{ display: "block", fontSize: 12, color: C.txt2, marginTop: 1 }}>{c ? "On " + c.on : "Already in your wallet"}</span>
-        </span>
-        <span style={{ textAlign: "right" }}>
-          <span className="mono" style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: C.txt }}>{have(key)}</span>
-          {on ? <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: C.gold1, marginTop: 1 }}>Change</span> : null}
-        </span>
-      </>
-    );
-  };
-  const line = { display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 54, padding: "8px 13px", background: "transparent", border: 0, cursor: "pointer", fontFamily: "inherit" };
-  const shell = { background: C.bg, border: "1px solid " + C.line2, borderRadius: 14, overflow: "hidden" };
-  const head2 = <div style={{ fontSize: 12.5, fontWeight: 700, color: C.txt2, margin: "10px 0 6px" }}>{open || !pick ? "Pick the coin you have" : "Pay with"}</div>;
-  if (open || !pick)
-    return (
-      <>
-        {head2}
+      <div style={{ marginTop: 10 }}>
+        {rate}
         <div style={shell}>
-          {PAY.concat("mine").map((key, i) => (
-            <button key={key} style={{ ...line, borderTop: i ? "1px solid " + C.line2 : 0 }} onClick={() => { setBad(""); if (key !== pick) setBox({ k: "coin", v: "" }); setPick(key); setOpen(false); }}>{row(key)}</button>
-          ))}
+          <div style={small2}>You give</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 5 }}>
+            <span style={{ ...head, flex: 1, minWidth: 0, fontSize: 28, lineHeight: 1.1, color: has ? C.txt : C.txt2 }}>{has ? num(formatUnits(lp.bal, 18), 4) : "0"}</span>
+            {lpPill}
+          </div>
+          <div style={{ ...small2, marginTop: 7 }}>{has ? (polUsd > 0 ? "≈ $" + usdOf(o.pol * 2n, polUsd) + ". " : "") + "All the LP in this wallet." : !wallet ? "Connect your wallet to see your LP." : lp ? "No LP in this wallet. Staked LP is in the Miner tab." : "Loading…"}</div>
         </div>
-        {!wallet ? <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button> : null}
-      </>
-    );
-  const chosen = <div style={shell}><button aria-label="Change coin" style={line} onClick={() => setOpen(true)}>{row(pick, true)}</button></div>;
-  if (pick === "mine")
-    return (
-      <>
-        {head2}{chosen}
-        <div style={{ height: 10 }} />
-        <MyCoins C={C} wallet={wallet} polUsd={polUsd} bsc={bsc} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
-      </>
-    );
-  const field = function (k, name, unit) {
-    return (
-      <div style={{ background: C.bg, border: "1px solid " + (box.k === k && box.v ? C.gold2 : C.line2), borderRadius: 14, padding: "10px 12px", marginTop: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            aria-label={name} inputMode="decimal" placeholder="0" value={show[k]}
-            onChange={(e) => setBox({ k, v: e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "") })}
-            style={{ ...head, flex: 1, minWidth: 0, fontSize: 25, lineHeight: 1.1, color: C.txt, background: "transparent", border: 0, outline: "none", padding: 0 }}
-          />
-          <span style={{ ...head, fontSize: 15, color: C.txt2, whiteSpace: "nowrap" }}>{unit}</span>
-          {k === "coin" && me && room > 0n ? (
-            <button
-              onClick={() => {
-                const one = 10n ** BigInt(src.dec - (src.price ? 5 : 2));
-                const m = (room / one) * one;
-                setBox({ k: "coin", v: formatUnits(m, src.dec).replace(/\.0$/, "") });
-              }}
-              style={{ fontSize: 13, fontWeight: 800, color: C.gold1, border: "1px solid " + C.gold2, background: "transparent", borderRadius: 30, padding: "8px 14px", minHeight: 40, cursor: "pointer", fontFamily: "inherit" }}
-            >Max</button>
-          ) : null}
+        {gap}{arrow}
+        <div style={shell}>
+          <div style={small2}>You get</div>
+          <div style={{ ...head, fontSize: 22, lineHeight: 1.2, color: has ? C.gold1 : C.txt2, marginTop: 5 }}>{has ? "≈ " + fmt(o.osg) + " OSG + " + fmt(o.pol, 1) + " POL" : "OSG + POL"}</div>
+          <div style={{ ...small2, marginTop: 7 }}>Or USDT on BNB Chain. Choose the coin and the amount on the next screen.</div>
         </div>
+        {!wallet ? <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button> : (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
+            <button className="btn-gold" style={{ opacity: has ? 1 : 0.5 }} disabled={!has} onClick={() => onOpen("lpout")}>Take out LP</button>
+            <button className="btn-ghost" style={{ opacity: has ? 1 : 0.5 }} disabled={!has} onClick={() => onOpen("lpstake")}>Stake it</button>
+          </div>
+        )}
       </div>
     );
-  };
+  }
+
+  const chooser = (
+    <button
+      aria-label="Change coin" aria-expanded={open} onClick={() => setOpen(!open)}
+      style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid " + (open ? C.gold2 : C.line2), background: "transparent", borderRadius: 30, padding: "6px 12px", minHeight: 44, cursor: "pointer", fontFamily: "inherit", flex: "none" }}
+    >
+      {dot(pick, 14)}
+      <span style={{ textAlign: "left" }}>
+        <span style={{ display: "block", fontWeight: 800, fontSize: 15, lineHeight: 1.15, color: C.txt, whiteSpace: "nowrap" }}>{nameOf(pick)}</span>
+        {src ? <span style={{ display: "block", fontSize: 10.5, lineHeight: 1.2, color: C.txt2, whiteSpace: "nowrap" }}>{src.on}</span> : null}
+      </span>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke={C.gold1} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none" }}><path d="M2 4l4 4 4-4" /></svg>
+    </button>
+  );
+  const list = open ? (
+    <div style={{ margin: "10px -13px -11px", borderTop: "1px solid " + C.line2 }}>
+      {payKeys().concat(coinsOn() ? ["mine"] : []).map((key, i) => (
+        <button
+          key={key} aria-pressed={key === pick}
+          onClick={() => { setBad(""); if (key !== pick) setBox({ k: "coin", v: "" }); setPick(key); setOpen(false); }}
+          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 50, padding: "7px 13px", background: key === pick ? "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))" : "transparent", border: 0, borderTop: i ? "1px solid " + C.line2 : 0, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          {dot(key)}
+          <span style={{ flex: 1, textAlign: "left" }}>
+            <span style={{ fontWeight: 800, fontSize: 14.5, color: C.txt }}>{nameOf(key)}</span>{" "}
+            <span style={{ fontSize: 12, color: C.txt2, marginLeft: 7 }}>{placeOf(key)}</span>
+          </span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: C.txt }}>{have(key)}</span>
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  if (pick === "mine")
+    return (
+      <div style={{ marginTop: 10 }}>
+        {rate}
+        <div style={shell}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ ...small2, flex: 1 }}>You pay with coins you already have</span>{chooser}</div>
+          {list}
+        </div>
+        <div style={{ height: 10 }} />
+        <MyCoins C={C} wallet={wallet} polUsd={polUsd} bsc={bsc} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
+        <button className="btn-ghost" style={{ marginTop: 10 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
+      </div>
+    );
+  const type = (k) => (e) => setBox({ k, v: e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "") });
+  const bare = { ...head, minWidth: 0, background: "transparent", border: 0, outline: "none", padding: 0 };
+  // Your own swap puts POL into the pool first, so the LP is counted after it.
+  const lpEst = pl && !stop && lp && lp.total > 0n && rv ? toNum((pl.rest * lp.total) / (rv.pol + pol - pl.rest)) : 0;
   return (
-    <>
-      {head2}{chosen}
-      {field("coin", "Amount", src.name)}
-      {field("usd", "Amount in dollars", "in dollars")}
-      {info[pick] === "bad" ? <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => load(pick)}>Your balance did not load. Try again</button> : null}
+    <div style={{ marginTop: 10 }}>
+      {rate}
+      <div key="pay" style={{ ...shell, border: "1px solid " + (box.v ? C.gold2 : C.line2) }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 30 }}>
+          <span style={small2}>You pay</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {info[pick] === "bad" ? <button className="btn-ghost" style={{ width: "auto", minHeight: 30, padding: "4px 10px", fontSize: 12 }} onClick={() => load(pick)}>Balance did not load. Try again</button>
+              : wallet ? <span className="mono" style={{ fontSize: 12.5, color: C.txt2 }}>{"Balance " + have(pick)}</span> : null}
+            {me && room > 0n ? (
+              <button
+                onClick={() => {
+                  const one = 10n ** BigInt(src.dec - (src.price ? 5 : 2));
+                  const m = (room / one) * one;
+                  setBox({ k: "coin", v: formatUnits(m, src.dec).replace(/\.0$/, "") });
+                }}
+                style={{ fontSize: 12.5, fontWeight: 800, color: C.gold1, border: "1px solid " + C.gold2, background: "transparent", borderRadius: 30, padding: "4px 12px", minHeight: 32, cursor: "pointer", fontFamily: "inherit" }}
+              >Max</button>
+            ) : null}
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 9 }}>
+          <input aria-label="Amount" inputMode="decimal" placeholder="0" value={show.coin} onChange={type("coin")} style={{ ...bare, flex: 1, width: "100%", fontSize: 30, lineHeight: 1.15, color: C.txt }} />
+          {chooser}
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 4, minHeight: 30, fontSize: 16, color: C.txt2, cursor: "text" }}>
+          <span>≈ $</span>
+          <input aria-label="Amount in dollars" inputMode="decimal" placeholder="0" value={show.usd} onChange={type("usd")} style={{ ...bare, fontFamily: "inherit", fontWeight: 600, flex: 1, fontSize: 16, color: C.txt2, borderBottom: "1px dashed " + C.line2 }} />
+        </label>
+        {list}
+      </div>
+      {gap}{arrow}
+      <div style={shell}>
+        <div style={small2}>You get</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 5 }}>
+          <span style={{ ...head, flex: 1, minWidth: 0, fontSize: 30, lineHeight: 1.15, color: lpEst > 0 ? C.gold1 : C.txt2 }}>{lpEst > 0 ? "≈ " + num(lpEst) : "0"}</span>
+          {lpPill}
+        </div>
+        {lpEst > 0 ? <div style={{ fontSize: 16, fontWeight: 600, color: C.txt, marginTop: 4 }}>{"≈ $ " + num(lpEst * lpUsd)}</div> : null}
+        <div style={{ ...small2, marginTop: 6 }}>{pl && !stop ? "≈ " + fmt(pl.osg) + " OSG + " + fmt(pl.rest, 0) + " POL in the pool" : "OSG / POL LP, in your own wallet"}</div>
+      </div>
       {pl && !stop ? (
         <div style={{ marginTop: 8 }}>
-          <Row C={C} k="Goes into the pool" v={"≈ " + fmt(pl.osg) + " OSG + " + fmt(pl.rest, 0) + " POL"} c={C.gold1} />
           <Row C={C} k="Price change from your swap" v={small(pl.impact)} />
           {src.local ? null : <Row C={C} k="Bridge fee" v="shown on the next screen" />}
           {feeUsd > 0 ? <Row C={C} k="Ethereum network fee" v={"up to about $" + num(feeUsd)} /> : null}
@@ -340,12 +343,12 @@ function PayAny({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen
         </div>
       ) : null}
       {stop || bad ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || bad}</div> : null}
-      {pl && !stop ? <StakeNote C={C} worth={toNum(pl.rest) * 2 * polUsd} paid={usd} /> : null}
+      {pl && !stop ? <StakeNote C={C} worth={lpEst > 0 && lpUsd > 0 ? lpEst * lpUsd : toNum(pl.rest) * 2 * polUsd} paid={usd} /> : null}
       {!wallet ? (
-        <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button>
+        <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button>
       ) : (
         <button
-          className="btn-gold" style={{ marginTop: 10, opacity: ready ? 1 : 0.5 }} disabled={!ready}
+          className="btn-gold" style={{ marginTop: 12, opacity: ready ? 1 : 0.5 }} disabled={!ready}
           onClick={() => {
             const j = { v: 1, src: pick, step: 0, amount: wei.toString(), at: Date.now() };
             if (pick === "pol") Object.assign(j, { step: 3, polGot: wei.toString() });
@@ -359,11 +362,12 @@ function PayAny({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpen
           }}
         >{"See the " + steps + " steps"}</button>
       )}
+      <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
       <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>
         {src.local ? "Everything happens on Polygon. Only the amount you type is used, plus a little POL for network fees."
           : "The transfer between chains is done by LI.FI, an outside service. Your wallet address and the amount are sent to it."}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -506,22 +510,6 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
   );
 }
 
-function InWallet({ C, lp, polUsd, onOpen }) {
-  const p = outPlan(lp.bal, lp.total, lp.rv);
-  return (
-    <div style={{ borderTop: "1px solid " + C.line2, marginTop: 14, paddingTop: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-        <span style={{ ...head, fontSize: 16, color: C.txt }}>LP in your wallet</span>
-        {polUsd > 0 ? <span className="mono" style={{ fontSize: 16, fontWeight: 700, color: C.gold1 }}>{"≈ $" + usdOf(p.pol * 2n, polUsd)}</span> : null}
-      </div>
-      <div style={{ fontSize: 12.5, color: C.txt2, margin: "3px 0 10px" }}>{fmt(p.osg) + " OSG + " + fmt(p.pol) + " POL. Not staked."}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <button className="btn-ghost" onClick={() => onOpen("lpout")}>Take out LP</button>
-        <button className="btn-ghost" onClick={() => onOpen("lpstake")}>Stake it</button>
-      </div>
-    </div>
-  );
-}
 const usdOf = (pol, polUsd) => num(Number(formatUnits(pol, 18)) * polUsd);
 
 function Chips({ C, items, value, onPick }) {
