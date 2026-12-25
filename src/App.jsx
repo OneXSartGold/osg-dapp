@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef, Component } from "react";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
-import { MakeLpCard, LpPage, makeLpOn } from "./MakeLp.jsx";
+import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
+import { STAKE_USD } from "./makeLpSteps.js";
 import {
   BrowserProvider,
   JsonRpcProvider,
@@ -3160,7 +3161,11 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
               <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>The same LP, measured in OSG. Reward is counted on this.</div>
             ) : null}
           </div>
-          {cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
+          {stakeRuleOn() && cLp != null && minLp != null && cTotalUsd > 0 && cTotalUsd < STAKE_USD ? (
+            <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
+              {"You can make this LP, but staking needs LP worth $" + STAKE_USD + " or more."}
+            </div>
+          ) : cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
             <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
               {"This is below the minimum of " + cfmt(Number(minLp)) + " LP for this lock."}
             </div>
@@ -8732,6 +8737,18 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
     setBusyLiq(false);
   }
 
+  // One stake must be LP worth STAKE_USD. The contracts only check a minimum in LP.
+  function tooSmallToStake() {
+    if (!stakeRuleOn()) return false;
+    if (!(lpUsd > 0)) {
+      showToast("⚠️ The LP price has not loaded yet. Try again in a moment.");
+      return true;
+    }
+    if (Number(amount) * lpUsd >= STAKE_USD) return false;
+    showToast("⚠️ Staking needs LP worth $" + STAKE_USD + " or more");
+    return true;
+  }
+
   async function doDeposit() {
     if (!amount || Number(amount) <= 0) {
       showToast("⚠️ Enter an amount");
@@ -8741,6 +8758,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       showToast("⚠️ Minimum deposit is 0.10 LP");
       return;
     }
+    if (tooSmallToStake()) return;
     const signer = await ensureReady();
     if (!signer) return;
     setBusy((b) => ({ ...b, dep: true }));
@@ -8806,6 +8824,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
       showToast("⚠️ Enter an amount");
       return;
     }
+    if (tooSmallToStake()) return;
     const signer = await ensureReady();
     if (!signer) return;
     setBusy((b) => ({ ...b, dep: true }));
@@ -8991,6 +9010,9 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const pUsd = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
   const osgUsd = pool.polPerOsg > 0 ? pool.polPerOsg * pUsd : 0;
   const lpUsd = pUsd > 0 && pool.polPerLp > 0 ? pool.polPerLp * pUsd + pool.osgPerLp * osgUsd : 0;
+  const underRule = stakeRuleOn() && Number(amount) > 0 && lpUsd > 0 && Number(amount) * lpUsd < STAKE_USD;
+  // The smallest stake now: the dollar rule in LP, or the contract's own minimum if that is more.
+  const stakeMin = (own) => !stakeRuleOn() ? "Minimum " + (own != null ? own.toFixed(2) : "…") + " LP." : "Minimum: LP worth $" + STAKE_USD + (lpUsd > 0 ? ", about " + Math.ceil(Math.max(STAKE_USD / lpUsd, own || 0)) + " LP now." : ".");
 
   const fmtDate = (t) =>
     t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -9393,6 +9415,12 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
           </div>
         )}
 
+        {underRule ? (
+          <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 10, lineHeight: 1.5 }}>
+            {"This is worth about $" + (Math.floor(Number(amount) * lpUsd * 100) / 100).toFixed(2) + ". Staking needs LP worth $" + STAKE_USD + " or more."}
+          </div>
+        ) : null}
+
         <label style={{ display: "flex", gap: 9, alignItems: "flex-start", marginTop: 14, fontSize: 12, color: C.txt2, lineHeight: 1.5, cursor: "pointer" }}>
           <input type="checkbox" checked={lockAgree} onChange={(e) => setLockAgree(e.target.checked)} style={{ marginTop: 2 }} />
           <span>
@@ -9403,7 +9431,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         <button
           className="btn-gold"
           style={{ marginTop: 14 }}
-          disabled={busy.dep || !lockAgree || tierBlocked}
+          disabled={busy.dep || !lockAgree || tierBlocked || underRule}
           onClick={() => (isTier ? doDepositTier(tierIdx) : doDeposit())}
         >
           {busy.dep ? (
@@ -9418,12 +9446,11 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
           {!isTier
             ? positions.length >= 5
               ? "You have 5 open positions — the maximum. Withdraw one before staking again."
-              : "Minimum " + minDep.toFixed(2) + " LP. Up to 5 open positions per wallet in this lock."
+              : stakeMin(minDep) + " Up to 5 open positions per wallet in this lock."
             : tiers && !tiers._old && tiers.openCount >= 10
               ? "You have 10 open positions in this lock — the maximum. Withdraw one before locking again."
-              : "Minimum " +
-                (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit).toFixed(2) : "…") +
-                " LP. Up to 10 open positions per wallet across 180 and 540 days."}
+              : stakeMin(tiers && tiers.minDeposit != null ? Number(tiers.minDeposit) : null) +
+                " Up to 10 open positions per wallet across 180 and 540 days."}
         </div>
       </div>
 
