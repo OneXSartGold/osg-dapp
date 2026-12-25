@@ -39,6 +39,7 @@ export const SRC = {
   },
   usdtp: { name: "USDT", on: "Polygon", gas: "POL", chain: 137, coin: ADDRESSES.usdt, dec: 6, local: true },
   pol: { name: "POL", on: "Polygon", gas: "POL", chain: 137, coin: NATIVE, dec: 18, local: true },
+  usdte: { name: "USDT", on: "Ethereum", gas: "ETH", chain: 1, coin: "0xdAC17F958D2ee523a2206206994597C13D831ec7", dec: 6, feeCap: parseUnits("0.002", 18) },
   eth: {
     name: "ETH", on: "Ethereum", gas: "ETH", chain: 1, coin: NATIVE, dec: 18, feeCap: parseUnits("0.002", 18),
     price: {
@@ -69,7 +70,8 @@ const DEADLINE = 20 * 60;
 export const ERC20 = [
   "function balanceOf(address) view returns (uint256)",
   "function allowance(address,address) view returns (uint256)",
-  "function approve(address,uint256) returns (bool)",
+  // No return value here: USDT on Ethereum gives none, and nothing reads it.
+  "function approve(address,uint256)",
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 ];
 const BSC_RPCS = ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.bnbchain.org", "https://1rpc.io/bnb"];
@@ -131,13 +133,14 @@ const KEEP_GAS = 600000n;  // a bridge call is well under this
 export async function readSource(key, wallet, poly, polUsd) {
   const src = SRC[key], read = readOf(src, poly);
   const native = src.coin === NATIVE;
-  const [bal, own, price, keep] = await Promise.all([
+  const [bal, own, price, keep, eth] = await Promise.all([
     native ? 0n : new Contract(src.coin, ERC20, read).balanceOf(wallet),
     read.getBalance(wallet),
     coinPrice(key, polUsd),
     key === "pol" ? gasKeep(read, 3000000n) : key === "usdtp" ? gasKeep(read, 1200000n) : srcFee(src, poly, KEEP_GAS),
+    src.chain === 1 ? coinPrice("eth") : 0,
   ]);
-  return { bal: native ? own : bal, own, price, keep, native };
+  return { bal: native ? own : bal, own, price, keep, native, eth };
 }
 
 export async function readBsc(wallet) {
@@ -326,16 +329,26 @@ export async function stepApproveUsdt(ctx) {
     ctx.save(Object.assign({}, ctx.job(), { step: 1 }));
     return;
   }
-  const usdt = new Contract(BSC_USDT, ERC20, read);
-  if ((await usdt.balanceOf(ctx.wallet)) < amount) throw new Stop("Not enough USDT on BNB Chain in this wallet.");
-  if ((await usdt.allowance(ctx.wallet, LIFI_DIAMOND)) < amount) {
-    const signer = await signerOn(BSC_ID, ctx.wallet);
-    const c = new Contract(BSC_USDT, ERC20, signer);
+  const usdt = new Contract(src.coin, ERC20, read);
+  const again = (name) => ctx.save(Object.assign({}, ctx.job(), { sent: Object.assign({}, ctx.job().sent, { [name]: null }) }));
+  if ((await usdt.balanceOf(ctx.wallet)) < amount) throw new Stop("Not enough USDT on " + src.on + " in this wallet.");
+  const has = await usdt.allowance(ctx.wallet, LIFI_DIAMOND);
+  if (has < amount) {
+    const signer = await signerOn(src.chain, ctx.wallet);
+    const c = usdt.connect(signer);
+    // USDT on Ethereum refuses to change an old permission. It has to be 0 first.
+    if (src.chain === 1 && has > 0n) {
+      const z = await sendOnce(ctx, "clearUsdt", read, () => c.approve(LIFI_DIAMOND, 0n));
+      if ((await mined(read, z, src.on)).status !== 1) {
+        again("clearUsdt");
+        throw new Stop("The old permission was not cleared. Try again.");
+      }
+    }
     await usdt.approve.staticCall(LIFI_DIAMOND, amount, { from: ctx.wallet });
     const h = await sendOnce(ctx, "approveUsdt", read, () => c.approve(LIFI_DIAMOND, amount));
-    const r = await mined(read, h, "BNB Chain");
+    const r = await mined(read, h, src.on);
     if (r.status !== 1 || !(await covers(usdt, ctx.wallet, LIFI_DIAMOND, amount))) {
-      ctx.save(Object.assign({}, ctx.job(), { sent: Object.assign({}, ctx.job().sent, { approveUsdt: null }) }));
+      again("approveUsdt");
       throw new Stop("The permission did not cover the full amount. Try again, and keep the amount the wallet shows.");
     }
   }

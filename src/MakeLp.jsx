@@ -23,9 +23,10 @@ import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, st
    ══════════════════════════════════════════════════════════ */
 const OPEN = false;
 const OPEN_COINS = false;
-// "You pay" list: BNB, ETH, and USDT or POL on Polygon beside the two above.
-// Off until each coin has been tried live. ?makelp=any shows it on one device.
-const OPEN_ANY = false;
+// Every coin is in the list. Members can use the ones named here; the others
+// say "Soon". Add a coin's key once it has been tried live: "bnb", "usdte",
+// "eth", "usdtp", "pol". ?makelp=any opens all of these on one device.
+const OPEN_ANY = [];
 function testDevice() {
   try {
     const v = new URLSearchParams(window.location.search).get("makelp");
@@ -39,9 +40,9 @@ function testDevice() {
 }
 function anyOn() {
   try {
-    return testDevice() && localStorage.getItem("osg:makelp:any") === "1" || OPEN_ANY;
+    return testDevice() && localStorage.getItem("osg:makelp:any") === "1";
   } catch (e) {
-    return OPEN_ANY;
+    return false;
   }
 }
 const payTxt = (job, d) => { const c = srcOf(job); return num(formatUnits(BigInt(job.amount), c.dec), d === undefined ? (c.price ? 5 : 2) : d) + " " + c.name; };
@@ -130,9 +131,12 @@ function StakeNote({ C, worth, paid }) {
 }
 
 // "Pay with": pick one coin, type it or its dollars, see the steps.
-// The coins on this device now: the launch has the first and the last.
-const payKeys = () => (anyOn() ? ["usdt", "bnb", "usdtp", "pol", "eth"] : ["usdt"]);
-const DOT = { usdt: "#26A17B", usdtp: "#26A17B", bnb: "#E0A800", pol: "#7B3FE4", eth: "#6F8BE8", mine: "#E9B949" };
+const LIST = ["usdt", "tronusdt", "usdte", "usdtp", "bnb", "trx", "eth", "pol", "mine"];
+// Tron needs its own kind of signature, so these two are only named for now.
+const TRON = { tronusdt: { name: "USDT", on: "Tron" }, trx: { name: "TRX", on: "Tron" } };
+const payKeys = () => LIST.filter((k) => SRC[k] && (k === "usdt" || anyOn() || OPEN_ANY.includes(k)));
+const isReady = (k) => (k === "mine" ? coinsOn() : payKeys().includes(k));
+const DOT = { usdt: "#26A17B", usdte: "#26A17B", usdtp: "#26A17B", tronusdt: "#26A17B", bnb: "#E0A800", pol: "#7B3FE4", eth: "#6F8BE8", trx: "#E5484D", mine: "#E9B949" };
 // One window: what you pay, an arrow, what you get. The arrow turns it round,
 // so the same window takes LP out or stakes it.
 function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProvider, onConnect, onOpen }) {
@@ -164,13 +168,13 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
   const pol = wei > 0n && polUsd > 0 ? (pick === "pol" ? wei : parseUnits((usd / polUsd).toFixed(6), 18)) : 0n;
   const pl = pol > 0n && rv ? plan(pol, rv) : null;
   const room = me ? (me.native ? (me.bal > me.keep ? me.bal - me.keep : 0n) : me.bal) : 0n;
-  const feeUsd = pick === "eth" && me ? toNum(me.keep) * price : 0;
+  const feeUsd = src && src.chain === 1 && me && me.eth > 0 ? toNum(me.keep) * me.eth : 0;
 
   let stop = "";
   if (src && box.v && !good) stop = "Enter a number, for example " + (box.k === "usd" || !src.price ? "100." : "0.1.");
   else if (me && wei > me.bal) stop = "This is more " + src.name + " than you have on " + src.on + ".";
   else if (me && wei > room) stop = "Keep about " + num(toNum(me.keep), src.price ? 5 : 1) + " " + src.gas + " for the network fee. Tap Max for the most you can use.";
-  else if (me && wei > 0n && !me.native && me.own < (pick === "usdtp" ? me.keep / 4n : 1n)) stop = "You need a little " + src.gas + " in this wallet for the network fee.";
+  else if (me && wei > 0n && !me.native && me.own < (pick === "usdtp" ? me.keep / 4n : src.chain === 1 ? me.keep / 2n : 1n)) stop = "You need a little " + src.gas + " in this wallet for the network fee.";
   else if (pl && pl.impact > MAX_IMPACT) stop = "This amount would move the OSG price by more than 5%. Use a smaller amount.";
   const ready = wallet && me && wei > 0n && pl && !stop;
   const steps = pick === "pol" ? 3 : pick === "usdtp" ? 5 : 4;
@@ -184,8 +188,8 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
     return num(formatUnits(b.bal, SRC[key].dec), SRC[key].price ? 5 : 2);
   };
   const dot = (key, z) => <span style={{ width: z || 10, height: z || 10, borderRadius: "50%", background: DOT[key], flex: "none" }} />;
-  const nameOf = (key) => (SRC[key] ? SRC[key].name : "OSG + POL");
-  const placeOf = (key) => (SRC[key] ? "On " + SRC[key].on : "Already in your wallet");
+  const nameOf = (key) => ((SRC[key] || TRON[key] || { name: "OSG + POL" }).name);
+  const placeOf = (key) => { const c = SRC[key] || TRON[key]; return c ? "On " + c.on : "Already in your wallet"; };
   const shell = { background: C.bg, border: "1px solid " + C.line2, borderRadius: 16, padding: "11px 13px" };
   const small2 = { fontSize: 12.5, fontWeight: 600, color: C.txt2 };
   const lpPill = (
@@ -259,18 +263,18 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
   );
   const list = open ? (
     <div style={{ margin: "10px -13px -11px", borderTop: "1px solid " + C.line2 }}>
-      {payKeys().concat(coinsOn() ? ["mine"] : []).map((key, i) => (
+      {LIST.map((key, i) => (
         <button
-          key={key} aria-pressed={key === pick}
+          key={key} aria-pressed={key === pick} disabled={!isReady(key)}
           onClick={() => { setBad(""); if (key !== pick) setBox({ k: "coin", v: "" }); setPick(key); setOpen(false); }}
-          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 50, padding: "7px 13px", background: key === pick ? "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))" : "transparent", border: 0, borderTop: i ? "1px solid " + C.line2 : 0, cursor: "pointer", fontFamily: "inherit" }}
+          style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 50, padding: "7px 13px", background: key === pick ? "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))" : "transparent", border: 0, borderTop: i ? "1px solid " + C.line2 : 0, cursor: isReady(key) ? "pointer" : "default", opacity: isReady(key) ? 1 : 0.6, fontFamily: "inherit" }}
         >
           {dot(key)}
           <span style={{ flex: 1, textAlign: "left" }}>
             <span style={{ fontWeight: 800, fontSize: 14.5, color: C.txt }}>{nameOf(key)}</span>{" "}
             <span style={{ fontSize: 12, color: C.txt2, marginLeft: 7 }}>{placeOf(key)}</span>
           </span>
-          <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: C.txt }}>{have(key)}</span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 600, color: C.txt }}>{isReady(key) ? have(key) : "Soon"}</span>
         </button>
       ))}
     </div>
@@ -336,10 +340,10 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
       </div>
       {pl && !stop ? (
         <div style={{ marginTop: 8 }}>
-          <Row C={C} k="Price change from your swap" v={small(pl.impact)} />
+          <Row C={C} k="Price change" v={small(pl.impact)} />
           {src.local ? null : <Row C={C} k="Bridge fee" v="shown on the next screen" />}
           {feeUsd > 0 ? <Row C={C} k="Ethereum network fee" v={"up to about $" + num(feeUsd)} /> : null}
-          <Row C={C} k="Approvals in your wallet" v={String(pick === "usdt" || pick === "usdtp" ? 5 : pick === "pol" ? 3 : 4)} />
+          <Row C={C} k="Approvals in your wallet" v={String(pick === "usdt" || pick === "usdtp" || pick === "usdte" ? 5 : pick === "pol" ? 3 : 4)} />
         </div>
       ) : null}
       {stop || bad ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || bad}</div> : null}
@@ -689,11 +693,12 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
     const amount = back ? BigInt(job.polEst) + BigInt(job.sellEst) : BigInt(job.amount);
     Promise.all([
       getQuote(wallet, amount, back, src), back ? 1 : coinPrice(job.src || "usdt", polUsd), src.chain === 1 ? srcFee(src, ctx.read, 1n) : 0n,
+      src.chain === 1 ? coinPrice("eth") : 0,
     ])
-      .then(([q, usd, gasOne]) => {
+      .then(([q, usd, gasOne, ethUsd]) => {
         const ok = checkQuote(q, wallet, amount, polUsd, back, src, usd);
         const net = gasOne * (ok.gasLimit || 400000n);
-        if (alive.current) setQuote({ ...ok, usd, net, sent: amount, secs: Number((q.estimate || {}).executionDuration || 0) });
+        if (alive.current) setQuote({ ...ok, usd, net, ethUsd, sent: amount, secs: Number((q.estimate || {}).executionDuration || 0) });
       })
       .catch((e) => alive.current && setErr(e instanceof Stop ? e.message : "The bridge price did not load. Try again."));
   };
@@ -938,7 +943,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
               {!back ? <Row C={C} k="Smallest you can receive" v={quote ? fmt(quote.min, 1) + " POL" : "—"} /> : null}
               {quote ? <Row C={C} k="Bridge cost and price gap" v={"≈ $" + num(Math.max(0, Number(formatUnits(quote.sent, 18)) * (back ? polUsd : quote.usd) - Number(formatUnits(quote.out, 18)) * (back ? 1 : polUsd)))} /> : null}
               {quote && !back && quote.fee > 0n ? <Row C={C} k={"Bridge fee in " + src.gas} v={num(formatUnits(quote.fee, 18), 6) + " " + src.gas} /> : null}
-              {quote && quote.net > 0n ? <Row C={C} k="Ethereum network fee" v={"up to about $" + num(toNum(quote.net) * quote.usd)} /> : null}
+              {quote && quote.net > 0n ? <Row C={C} k="Ethereum network fee" v={"up to about $" + num(toNum(quote.net) * quote.ethUsd)} /> : null}
               {quote && quote.secs > 0 ? <Row C={C} k="Usual time" v={quote.secs < 90 ? "about " + quote.secs + " seconds" : "about " + Math.ceil(quote.secs / 60) + " minutes"} /> : null}
               {back ? <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.45, margin: "4px 0" }}>The bridge price is taken again at step 5, so the final amount can differ a little.</div> : null}
             </>
