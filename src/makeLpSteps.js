@@ -196,6 +196,14 @@ const rejected = (e) => {
   return c === 4001 || c === "ACTION_REJECTED" || /user (rejected|denied)/i.test(String((e && e.message) || ""));
 };
 
+// The guard below stands on this number, and one read can be old: ethers
+// repeats an answer for 250 ms, and a node can lag. Read twice, keep the higher.
+async function countNow(provider, wallet) {
+  const a = await provider.getTransactionCount(wallet, "pending");
+  await wait(400);
+  return Math.max(a, await provider.getTransactionCount(wallet, "pending"));
+}
+
 // Sends once. The account's transaction count is saved before the wallet
 // opens. If the wallet gives no answer, a later try goes ahead only when
 // that count has not moved, i.e. nothing went out.
@@ -203,7 +211,7 @@ export async function mayAsk(ctx, name, provider) {
   const old = (ctx.job().sent || {})[name];
   if (old && !old.hash && Date.now() - (old.at || 0) < 60000)
     throw new Stop("Your wallet may still have this request open. Look there first, then try again in a minute.");
-  const count = await provider.getTransactionCount(ctx.wallet, "pending");
+  const count = await countNow(provider, ctx.wallet);
   if (old && !old.hash && count > old.count)
     throw new Stop(
       "A transaction may already have gone out from your wallet, so this was not sent again. Open your wallet's activity and check the last transaction.",
@@ -245,6 +253,15 @@ export async function mined(provider, hash, chainName) {
     if (!r) await wait(2000);
   }
   if (!r) throw new Stop("Still waiting for " + chainName + " to confirm. Tap Continue in a minute; it will not be sent twice.");
+  // The receipt can be there before the balances and the count are. Let the
+  // node catch up, so the next step never starts from numbers before this one.
+  await wait(1200);
+  const tx = await provider.getTransaction(hash).catch(() => null);
+  for (let i = 0; tx && i < 6; i++) {
+    const n = await provider.getTransactionCount(r.from).catch(() => tx.nonce + 1);
+    if (n > tx.nonce) break;
+    await wait(1000);
+  }
   return r;
 }
 
@@ -618,12 +635,12 @@ export async function stepAdd(ctx) {
   ctx.save(Object.assign({}, ctx.job(), { lpGot: lp.toString(), step: 6 }));
 }
 
-// Smallest LP the 180/540-day miner accepts, to warn before anything is sent.
 // What an amount of LP is worth now, in dollars.
 export async function lpWorth(read, lp, polUsd) {
   const [rv, total] = await Promise.all([reserves(read), new Contract(ADDRESSES.lpPair, LP_TOKEN_ABI, read).totalSupply()]);
   return Number(formatUnits((lp * rv.pol * 2n) / total, 18)) * polUsd;
 }
+// Smallest LP the 180/540-day miner accepts.
 export async function minLp(read) {
   const t = new Contract(ADDRESSES.lpTiers, ["function minDeposit() view returns (uint256)"], read);
   return t.minDeposit();
