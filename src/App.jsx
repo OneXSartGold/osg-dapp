@@ -3815,7 +3815,6 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 key={wallet || "none"}
                 C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
                 onOpen={function (view) { setTab(view || "makelp"); }}
-                onHaveLp={function () { setTab("mining"); }}
               />
             ) : (
               <button
