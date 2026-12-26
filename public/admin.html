@@ -255,6 +255,20 @@
         <p class="help">Referral v6: is commission running, and today's referral budget.</p>
         <div class="grid" id="prog"></div>
       </div>
+      <div class="card" id="starCard">
+        <h2>Star bonus (S1 to S5)</h2>
+        <p class="help">Extra daily bonus on top of the ranks. It is paid from the Task share of the referral pot. Only the owner wallet can change it.</p>
+        <div class="grid" id="starNow"><div class="muted">Reading...</div></div>
+        <div id="starCtl"></div>
+        <div class="muted" id="starMsg"></div>
+      </div>
+      <div class="card" id="starListCard">
+        <h2>Who can take a Star</h2>
+        <p class="help">Checks every wallet with the Star contract's own rules. It only reads; nothing is sent. Each member takes the Star from their own wallet.</p>
+        <div class="bar"><button class="gold" id="starListBtn">Make the list</button><button class="ghost" id="starCopy" disabled>Copy</button></div>
+        <div class="muted" id="starListMsg"></div>
+        <div id="starList"></div>
+      </div>
       <div class="card">
         <h2>Referral v6 state</h2>
         <div class="grid" id="hState"><div class="muted">Reading...</div></div>
@@ -456,10 +470,11 @@ var A = {
   spot: "0x41F955dCF8E45e14406B7fbD846Ff2D56cE2bCe1",       // Spot v6
   pool: "0xDc4fE983ed301AD42F4E4C43951aa07A7a182855",  // RewardPool v2
   tiers: "0x333a6c51Baa2d19Af036f45f32eaCF10234F17C8", // LP 180 & 540 days
+  star: "0x8fC5cb9a395B354a17360F3170284Fb2e96DF520",  // Star bonus S1-S5
   flexi: "0x048E814C02e85ec1438Ab8C1d2e9150A5289A886"  // old Flexi staking (1%)
 };
 // Contract names for display (governance, DAO targets, Spot sources).
-var NAMES = { "0xba05176748347944cc26900c821abfebebc57415": "OSG token", "0xa0b2dcb18cf0bdf61bcb9d33f538167df501becb": "RewardStorage", "0xdc4fe983ed301ad42f4e4c43951aa07a7a182855": "RewardPool v2", "0xf8acaa5617dff6db3d0cb44ca8de0e50a449bb83": "OSG-MAIN", "0x58383a8171014a8008d28e7cbb509e21412ec52a": "Referral v5 (retired)", "0xb452a678539f18ca6492a72db9a69d9b7a340b74": "Referral v6", "0x41f955dcf8e45e14406b7fbd846ff2d56ce2bce1": "Spot v6", "0x2dde97a3ebd315144af4b78925c6f51e9be58faf": "Referral v6 rules", "0xdb57af6fd1184a5b55ec99d0b601b5f5290c799e": "Referral v6 lens", "0x4669b2d38098ae28d0332f03d1630b334adddf50": "Treasury", "0x1f04f1441208ee8ddd3a124defc4a493d768d0fc": "LP Mining", "0xb3de3956df62a069c9ac428ec58120b3d9cd7ccc": "Term staking", "0x333a6c51baa2d19af036f45f32eacf10234f17c8": "LP 180 & 540 days", "0x048e814c02e85ec1438ab8c1d2e9150a5289a886": "Old Flexi staking", "0x7ee98ae2beaef2251a8bbb3810006495f62b7c92": "Spot v1 (retired)", "0x7cbfd31fc4ea31d5390f20adbffd0cbfb839912e": "Spot adapter (Term)", "0xdd065840f5bd458dc4e9deeaed7f1946812870a6": "Spot adapter (LP)", "0xe2e82a8acdd3af7fa74eacb3331231a769d80d4c": "DAO timelock" };
+var NAMES = { "0xba05176748347944cc26900c821abfebebc57415": "OSG token", "0xa0b2dcb18cf0bdf61bcb9d33f538167df501becb": "RewardStorage", "0xdc4fe983ed301ad42f4e4c43951aa07a7a182855": "RewardPool v2", "0xf8acaa5617dff6db3d0cb44ca8de0e50a449bb83": "OSG-MAIN", "0x58383a8171014a8008d28e7cbb509e21412ec52a": "Referral v5 (retired)", "0xb452a678539f18ca6492a72db9a69d9b7a340b74": "Referral v6", "0x41f955dcf8e45e14406b7fbd846ff2d56ce2bce1": "Spot v6", "0x2dde97a3ebd315144af4b78925c6f51e9be58faf": "Referral v6 rules", "0xdb57af6fd1184a5b55ec99d0b601b5f5290c799e": "Referral v6 lens", "0x4669b2d38098ae28d0332f03d1630b334adddf50": "Treasury", "0x1f04f1441208ee8ddd3a124defc4a493d768d0fc": "LP Mining", "0xb3de3956df62a069c9ac428ec58120b3d9cd7ccc": "Term staking", "0x333a6c51baa2d19af036f45f32eacf10234f17c8": "LP 180 & 540 days", "0x8fc5cb9a395b354a17360f3170284fb2e96df520": "Star bonus", "0x048e814c02e85ec1438ab8c1d2e9150a5289a886": "Old Flexi staking", "0x7ee98ae2beaef2251a8bbb3810006495f62b7c92": "Spot v1 (retired)", "0x7cbfd31fc4ea31d5390f20adbffd0cbfb839912e": "Spot adapter (Term)", "0xdd065840f5bd458dc4e9deeaed7f1946812870a6": "Spot adapter (LP)", "0xe2e82a8acdd3af7fa74eacb3331231a769d80d4c": "DAO timelock" };
 function nameOf(a) { return NAMES[String(a).toLowerCase()] || short(a); }
 // Our own paid route first (/api/rpc, key on the server), public nodes after it.
 var RPCS = [location.origin + "/api/rpc", "https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org", "https://1rpc.io/matic"];
@@ -2104,7 +2119,7 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (b
 async function loadAll() {
   var btn = document.getElementById("refreshBtn");
   btn.disabled = true;
-  var jobs = [loadHome, loadPass, loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources];
+  var jobs = [loadHome, loadPass, loadProgramme, loadToken, loadTreasury, loadLpWeight, loadTerm, loadDao, loadEmission, loadShares, loadTiers, loadFlexi, V6.refresh, loadPayoutsNow, loadSpotSources, loadStar];
   if (canTasksTab()) jobs.push(loadTasks, loadBonusSrc);
   await Promise.allSettled(jobs.map(function (f) { return f(); }));
   document.getElementById("lastUpd").textContent = "Last updated " + new Date().toTimeString().slice(0, 8);
@@ -2696,7 +2711,7 @@ var V6 = (function () {
     if (IS_OWNER) jobs.push(loadSettings(), loadTbLink());
     await Promise.allSettled(jobs);
   }
-  return { init: init, refresh: refresh, detail: detail, slotOf: slotOf, tbOf: tbOf, loadTbLink: loadTbLink };
+  return { init: init, refresh: refresh, detail: detail, slotOf: slotOf, tbOf: tbOf, loadTbLink: loadTbLink, sendTx: sendTx };
 })();
 
 // ===== Stats: referral payouts (today / last 7 days / all-time) and event-pass count =====
@@ -3020,6 +3035,224 @@ async function loadPass(force) {
 document.getElementById("passAgain").onclick = function () { loadPass(true); };
 document.getElementById("passShow").onclick = passShowList;
 document.getElementById("passCsv").onclick = passCsv;
+// ===== Star bonus S1-S5 (OSGStarBonus): state, switches, budget, and who can take a Star =====
+// Rules, all from the contract: S1 needs your own R1 and an R1 in 3 different
+// legs, each with an active rank and the R1 stake; Sn needs a Star n-1 in 3
+// legs. A leg is one direct and everyone under them, at most 50 levels down.
+var STAR_ABI = [
+  "function paused() view returns (bool)", "function owner() view returns (address)", "function today() view returns (uint256)", "function poolStart() view returns (uint256)",
+  "function rankValidity() view returns (uint256)", "function dailyBudget() view returns (uint256)", "function nextBudget() view returns (uint256)", "function nextBudgetDay() view returns (uint256)",
+  "function MAX_DAILY_BUDGET() view returns (uint256)", "function activeWeight() view returns (uint256)", "function currentScale() view returns (uint256)", "function totalGranted() view returns (uint256)",
+  "function starOf(address m) view returns (uint8 star, uint256 fromDay, uint256 endDay, uint256 weight, bool active)",
+  "function pause()", "function unpause()", "function setDailyBudget(uint256 amount)",
+  "error NotGuardian()", "error BadSetting(uint8 code)", "error Behind()", "error EnforcedPause()", "error ExpectedPause()", "error OwnableUnauthorizedAccount(address account)"
+];
+var STAR_REF = [
+  "function usersLength() view returns (uint256)", "function allUsers(uint256) view returns (address)", "function referrerOf(address) view returns (address)",
+  "function rankOf(address) view returns (uint8)", "function rankProvedAt(address) view returns (uint256)", "function rankSince(address) view returns (uint256)", "function stakeOf(address) view returns (uint256)", "function minDirectStake() view returns (uint256)",
+  "function tiers(uint256) view returns (uint256 directsNeeded, uint256 selfStakeNeeded, uint256 teamStakeNeeded, uint256 monthlyPayout)",
+  "function currentRank(address user, address[] directs) view returns (uint8)",
+  "function setAdmin(address who, uint8 perms)", "function refreshRank(address user, address[] directs)", "function accrueRankBonus(address user, address[] directs)",
+  "error NoRank()", "error RankHoldNotMet()", "error RankNoLongerMet()", "error NothingAccrued()", "error ListMustAscend()", "error NotYourDirect()", "error TooMany()", "error SelfOrOwnerOnly()", "error EnforcedPause()", "error PartPaused()", "error BadSetting(uint8 code)"
+];
+var STAR_NOW = null, STAR_TEXT = "", STAR_BUSY = false;
+function starC() { return new E.Contract(A.star, STAR_ABI, pv()); }
+async function loadStar() {
+  try {
+    var c = starC();
+    var r = await Promise.all([c.paused(), c.dailyBudget(), c.nextBudget(), c.nextBudgetDay(), c.today(), c.poolStart(), c.MAX_DAILY_BUDGET(), c.activeWeight(), c.currentScale(), c.totalGranted(), permsOf(A.star)]);
+    var n = STAR_NOW = { paused: r[0], budget: r[1], next: r[2], nextDay: Number(r[3]), today: Number(r[4]), start: Number(r[5]), max: r[6], weight: r[7], scale: r[8], granted: r[9], perms: r[10].v6, allowed: r[10].grant };
+    // A change waits for the next pool day; the stored figure only moves when someone calls the contract.
+    var waits = n.nextDay > n.today;
+    if (n.nextDay && !waits) n.budget = n.next;
+    var live = !n.paused && n.allowed;
+    fill("starNow",
+      stat("Status", live ? "Open" : n.paused ? "Paused" : "Open, not allowed to pay", live ? "good" : "warn", !n.paused && !n.allowed ? "Members can take a Star but cannot collect. Allow it below." : "") +
+      stat("Daily budget", osg(n.budget) + " OSG") +
+      stat("Stars earn today", "up to " + osg(n.weight) + " OSG", n.scale < 10n ** 18n ? "warn" : "") +
+      stat("Rate paid today", (Number(n.scale / 10n ** 14n) / 100).toFixed(0) + "%", n.scale < 10n ** 18n ? "warn" : "good") +
+      stat("Handed out so far", osg(n.granted) + " OSG") +
+      (waits ? stat("New budget", osg(n.next) + " OSG from " + ist(n.start + n.nextDay * 86400), "warn") : ""));
+    starControls(n);
+  } catch (e) { fail("starNow", e); fill("starCtl", ""); }
+}
+function starControls(n) {
+  var row = function (id, title, status, cls, btn) {
+    return '<div class="step"><div class="t">' + esc(title) + '</div><div class="s ' + cls + '">' + esc(status) + "</div>" + (IS_OWNER ? '<button class="ghost" id="' + id + '">' + esc(btn) + "</button>" : "") + "</div>";
+  };
+  fill("starCtl", "<h3>Switches</h3>" +
+    row("starPerm", "1. Permission to pay the bonus (Referral v6)", n.allowed ? "Allowed" : "Off", n.allowed ? "good" : "warn", n.allowed ? "Remove" : "Allow") +
+    row("starSw", "2. Star contract", n.paused ? "Paused" : "Open", n.paused ? "warn" : "good", n.paused ? "Open" : "Pause") +
+    (IS_OWNER ? '<h3>Daily budget</h3><div class="bar"><input id="starBud" inputmode="decimal" placeholder="0 to ' + osg(n.max, 0) + '" aria-label="New daily budget in OSG" style="flex:1"><button class="gold" id="starBudBtn">Change</button></div><div class="muted">OSG a day for all Stars together. A change starts on the next pool day.</div>' : ""));
+  if (!IS_OWNER) return;
+  document.getElementById("starPerm").onclick = function () {
+    V6.sendTx({ owner: true, msg: "starMsg", to: A.referral, abi: STAR_REF, fn: "setAdmin", args: [A.star, n.allowed ? 0 : 1],
+      title: n.allowed ? "Stop the Star bonus from paying" : "Allow the Star bonus to pay",
+      what: n.allowed ? "Members keep what is already added up in Referral v6. What is still in the Star contract waits until you allow it again."
+        : "The Star contract (" + A.star + ") may add bonuses for members in Referral v6.\nAll Stars together earn at most the daily budget: now " + osg(n.budget) + " OSG a day." + (n.paused ? "\nThe Star contract is still paused, so nothing is paid until you open it." : "\nThe Star contract is open, so members can collect at once."),
+      done: loadStar });
+  };
+  document.getElementById("starSw").onclick = function () {
+    if (n.paused && !n.allowed) { note("starMsg", "First press Allow in step 1. Without it members could take a Star but not collect.", "warn"); return; }
+    V6.sendTx({ owner: true, msg: "starMsg", to: A.star, abi: STAR_ABI, fn: n.paused ? "unpause" : "pause", args: [],
+      title: n.paused ? "Open the Star bonus" : "Pause the Star bonus",
+      what: n.paused ? "Members can take Stars and collect the Star bonus. Daily budget: " + osg(n.budget) + " OSG.\n\nWas this announced 48 hours ago?" : "Nobody can take, renew or collect a Star until you open it again. Days that are already earned stay safe.",
+      done: loadStar });
+  };
+  document.getElementById("starBudBtn").onclick = function () {
+    var t = document.getElementById("starBud").value.trim().replace(/,/g, ""), v;
+    if (!/^\d+(\.\d{1,18})?$/.test(t)) { note("starMsg", "Enter the OSG a day, for example 150.", "bad"); return; }
+    v = E.parseUnits(t, 18);
+    if (v > n.max) { note("starMsg", "The contract allows at most " + osg(n.max, 0) + " OSG a day.", "bad"); return; }
+    if (v === (n.nextDay > n.today ? n.next : n.budget)) { note("starMsg", "That is already the budget.", "warn"); return; }
+    V6.sendTx({ owner: true, msg: "starMsg", to: A.star, abi: STAR_ABI, fn: "setDailyBudget", args: [v],
+      title: "Change the Star daily budget", what: "Star daily budget: " + osg(n.budget) + " -> " + osg(v) + " OSG for all Stars together.\nIt starts " + ist(n.start + (n.today + 1) * 86400) + "." + (v === 0n ? "\nWith 0, Stars earn nothing from that day." : ""),
+      done: loadStar });
+  };
+}
+// Reads everything the rules need. A failed reading stops the list: a list
+// that silently misses wallets is worse than none.
+async function starRead(say) {
+  var must = function (rows, what) { if (rows.some(function (x) { return x === null || x === undefined; })) throw new Error("Some readings failed (" + what + "). Press Make the list again"); return rows; };
+  var ref = function (calls, size, what) { say("Reading " + what + "..."); return passCalls(A.referral, STAR_REF, calls, size).then(function (r) { return must(r, what); }); };
+  var one = function (fn, list) { return list.map(function (w) { return [fn, [w]]; }); };
+  var c = starC(), Z = E.ZeroAddress;
+  var h = await Promise.all([c.poolStart(), c.today(), c.rankValidity(), new E.Contract(A.referral, STAR_REF, pv()).usersLength(), new E.Contract(A.referral, STAR_REF, pv()).tiers(1), new E.Contract(A.referral, STAR_REF, pv()).minDirectStake()]);
+  var S = { start: Number(h[0]), today: Number(h[1]), need: h[4][1] }, valid = Number(h[2]), minD = h[5], idx = [];
+  for (var i = 0; i < Number(h[3]); i++) idx.push(["allUsers", [i]]);
+  var users = Array.from(new Set(await ref(idx, 200, "wallets"))), up = {}, front = users.slice();
+  while (front.length) {
+    var g = await ref(one("referrerOf", front), 200, "uplines");
+    front.forEach(function (w, k) { up[w] = g[k]; });
+    front = Array.from(new Set(g)).filter(function (w) { return w !== Z && up[w] === undefined; });
+    users = users.concat(front);
+  }
+  var kids = {};
+  users.forEach(function (w) { kids[up[w]] = (kids[up[w]] || 0) + 1; });
+  var rank = await ref(one("rankOf", users), 200, "ranks"), proved = await ref(one("rankProvedAt", users), 200, "rank dates"), stake = await ref(one("stakeOf", users), 40, "stakes");
+  say("Reading Stars...");
+  var wide = users.filter(function (w) { return kids[w] >= 3; });
+  var so = must(await passCalls(A.star, STAR_ABI, one("starOf", wide), 150), "Stars"), star = {};
+  wide.forEach(function (w, k) { if (so[k].active) star[w] = { n: Number(so[k].star), end: Number(so[k].endDay) }; });
+  var now = Math.floor(Date.now() / 1000), info = {}, ask = [];
+  users.forEach(function (w, k) {
+    var r = Number(rank[k]), until = Number(proved[k]) + valid;
+    if (r > 0 && now <= until && stake[k] >= S.need) info[w] = { r: r, until: until, on: true };
+    else if (r > 0 && now > until && stake[k] >= S.need) ask.push({ w: w, r: r, until: until });
+  });
+  // Ran out: does the wallet still meet a rank today? The contract answers.
+  S.renew = [];
+  if (ask.length) {
+    say("Checking ranks that ran out...");
+    var dv = must(await passCalls(A.lens, PASS_ABIS.lens, ask.map(function (a) { return ["directsView", [a.w]]; }), 20), "directs");
+    ask.forEach(function (a, k) { a.list = starDirects(dv[k], a.w, minD); });
+    var cr = await ref(ask.map(function (a) { return ["currentRank", [a.w, a.list]]; }), 20, "rank conditions");
+    ask.forEach(function (a, k) { a.met = Number(cr[k]); if (a.met > 0) { info[a.w] = { r: a.met, until: a.until, on: false }; S.renew.push(a); } });
+  }
+  S.n = users.length; S.minD = minD;
+  S.ranked = Object.keys(info).filter(function (w) { return info[w].on; }).length;
+  // Walk up from every ranked or Star wallet: which leg of whom is it in?
+  var legs = {};
+  Array.from(new Set(Object.keys(info).concat(Object.keys(star)))).forEach(function (w) {
+    for (var cur = w, d = 1; d <= 50; d++) {
+      var p = up[cur];
+      if (!p || p === Z || p === w) break;
+      var L = legs[p] = legs[p] || {}, l = L[cur] = L[cur] || { on: null, late: null, stars: [] };
+      if (info[w] && info[w].on && (!l.on || info[w].until > l.on.until)) l.on = { w: w, until: info[w].until, r: info[w].r };
+      if (info[w] && !info[w].on && !l.late) l.late = { w: w, r: info[w].r };
+      if (star[w]) l.stars.push({ w: w, n: star[w].n, end: star[w].end });
+      cur = p;
+    }
+  });
+  var dayOf = function (t) { return Math.floor((t - S.start) / 86400); };
+  S.rows = [];
+  Object.keys(legs).concat(Object.keys(star).filter(function (w) { return !legs[w]; })).forEach(function (w) {
+    var L = Object.keys(legs[w] || {}).map(function (k) { return legs[w][k]; }), me = info[w], st = star[w];
+    var on = L.map(function (l) { return l.on; }).filter(Boolean).sort(function (a, b) { return b.until - a.until; });
+    var can = L.filter(function (l) { return l.on || l.late; }).length;
+    if (!st && can < 3) return;
+    var ready = 0, first = 0;
+    for (var n = 5; n > 1 && !ready; n--) {
+      var q = L.map(function (l) { return Math.max.apply(null, [0].concat(l.stars.filter(function (x) { return x.n >= n - 1; }).map(function (x) { return x.end; }))); }).sort(function (a, b) { return b - a; });
+      if (q.length >= 3 && q[2] > S.today + 1) { ready = n; first = S.start + q[2] * 86400; }
+    }
+    if (!ready && me && me.on && on.length >= 3) {
+      var t = Math.min(me.until, on[2].until);
+      first = t;
+      if (dayOf(t) > S.today + 1) ready = 1;
+    }
+    var why = ready ? "" : !me ? "No own R1" : !me.on ? "Own rank ran out" : on.length < 3 ? (3 - on.length) + " leg(s) must renew" : "A rank runs out within a day";
+    if (st && ready <= st.n) { ready = 0; why = ""; first = S.start + st.end * 86400; }
+    S.rows.push({ w: w, own: me ? "R" + me.r + (me.on ? "" : " (ran out)") : "-", star: st ? st.n : 0, legs: on.length, can: can, ready: ready, first: first, why: why });
+  });
+  S.rows.sort(function (a, b) { return b.ready - a.ready || b.star - a.star || (a.first || 9e12) - (b.first || 9e12); });
+  return S;
+}
+// The directs a rank is proved with: at least the minimum stake, the 50 largest, in rising order.
+function starDirects(list, who, minD) {
+  var ok = Array.prototype.filter.call(list, function (d) { return d.stake >= minD && d.referrer === who; });
+  ok = Array.from(new Map(ok.map(function (d) { return [d.wallet, d.stake]; })).entries()).sort(function (a, b) { return a[1] < b[1] ? 1 : -1; }).slice(0, 50);
+  return ok.map(function (x) { return x[0]; }).sort(function (a, b) { return BigInt(a) < BigInt(b) ? -1 : 1; });
+}
+function starLeft(t) {
+  var s = t - Math.floor(Date.now() / 1000);
+  if (!t) return "-";
+  return s <= 0 ? "ended" : s < 172800 ? Math.floor(s / 3600) + " hours" : Math.floor(s / 86400) + " days";
+}
+async function starMakeList() {
+  if (STAR_BUSY) return;
+  STAR_BUSY = true;
+  var btn = document.getElementById("starListBtn"), cp = document.getElementById("starCopy"), say = function (t, cls) { note("starListMsg", t, cls); };
+  btn.disabled = true; cp.disabled = true;
+  fill("starList", "");
+  try {
+    var S = await starRead(say);
+    var ready = S.rows.filter(function (r) { return r.ready; }), at = ist(Math.floor(Date.now() / 1000));
+    var link = function (w) { return '<a class="txl mono" href="https://polygonscan.com/address/' + w + '" target="_blank" rel="noopener">' + short(w) + "</a>"; };
+    var html = '<div class="grid" style="margin:10px 0">' + stat("Ready for a Star", String(ready.length), ready.length ? "good" : "") + stat("Have a Star", String(S.rows.filter(function (r) { return r.star; }).length)) +
+      stat("R1 or higher, active", String(S.ranked)) + stat("Ranks to renew", String(S.renew.length), S.renew.length ? "warn" : "good") + "</div>";
+    html += S.rows.length ? '<div class="scroll"><table><tr><th>Wallet</th><th>Own</th><th>Star</th><th class="num">Legs</th><th>Ready for</th><th>Ends in</th></tr>' + S.rows.map(function (r) {
+      return "<tr><td>" + link(r.w) + "</td><td>" + esc(r.own) + "</td><td>" + (r.star ? "S" + r.star : "-") + '</td><td class="num">' + r.legs + (r.can > r.legs ? " (+" + (r.can - r.legs) + ")" : "") + '</td><td class="' + (r.ready ? "good" : "") + '">' + (r.ready ? "S" + r.ready : esc(r.why || "-")) + '</td><td class="' + (r.first && r.first * 1000 - Date.now() < 172800000 ? "bad" : "") + '">' + starLeft(r.first) + "</td></tr>";
+    }).join("") + '</table></div><div class="muted" style="margin-top:6px">Legs = legs with an active R1. (+1) = one more leg whose rank only has to be renewed.</div>' : '<div class="muted">No wallet has an R1 in 3 legs yet.</div>';
+    if (S.renew.length) {
+      html += "<h3>Ranks to renew</h3><div class=\"muted\">These wallets still meet the rank, but its 8 days ran out. The member can press Renew in the app, or you can renew it here. Each one is a transaction from the owner wallet.</div>" + S.renew.map(function (a, k) {
+        return '<div class="step"><div class="t">' + link(a.w) + '</div><div class="s">R' + a.r + "</div>" + (IS_OWNER ? '<button class="ghost" id="starRn' + k + '">Renew</button>' : "") + '</div><div class="muted" id="starRnM' + k + '"></div>';
+      }).join("");
+    }
+    fill("starList", html);
+    if (IS_OWNER) S.renew.forEach(function (a, k) { document.getElementById("starRn" + k).onclick = function () { starRenew(a, k); }; });
+    STAR_TEXT = "OSG Star list " + at + "\nWallets " + S.n + " | R1+ active " + S.ranked + " | to renew " + S.renew.length + "\n\n" + S.rows.map(function (r) { return r.w + " | own " + r.own + " | star " + (r.star ? "S" + r.star : "-") + " | legs " + r.legs + "/" + r.can + " | " + (r.ready ? "ready S" + r.ready : r.why || "-") + " | " + starLeft(r.first); }).join("\n") +
+      (S.renew.length ? "\n\nRanks to renew\n" + S.renew.map(function (a) { return a.w + " R" + a.r; }).join("\n") : "");
+    cp.disabled = false;
+    say("Checked " + S.n + " wallets, " + at + ".", "good");
+  } catch (e) { say("No list: " + errText(e) + ".", "bad"); }
+  STAR_BUSY = false; btn.disabled = false;
+}
+// Renew one rank for a member. Read the directs again first. refreshRank is
+// used only when it keeps the same rank: on another rank it would restart the
+// member's 24 hours and drop what has built up. Otherwise accrueRankBonus,
+// which adds that up and renews without moving the rank up.
+async function starRenew(a, k) {
+  var id = "starRnM" + k;
+  try {
+    note(id, "Reading...");
+    var v = new E.Contract(A.referral, STAR_REF, pv());
+    var r = await Promise.all([new E.Contract(A.lens, PASS_ABIS.lens, pv()).directsView(a.w), v.minDirectStake(), v.rankOf(a.w)]);
+    var list = starDirects(r[0], a.w, r[1]), held = Number(r[2]);
+    var met = Number(await v.currentRank(a.w, list));
+    if (!held || !met) { note(id, "This wallet does not meet a rank now. Nothing sent.", "warn"); return; }
+    var same = met === held;
+    var ok = await V6.sendTx({ owner: true, msg: id, to: A.referral, abi: STAR_REF, fn: same ? "refreshRank" : "accrueRankBonus", args: [a.w, list],
+      title: "Renew Rank " + held + " for " + short(a.w),
+      what: a.w + "\n" + (met < held ? "The wallet now meets Rank " + met + " only, so its rank becomes " + met + "." : "Its rank stays " + held + " for 8 more days." + (met > held ? "\nIt also meets Rank " + met + "; the member takes that in the app." : "")) });
+    if (ok) document.getElementById("starRn" + k).disabled = true;
+  } catch (e) { note(id, "Not sent: " + errText(e), "bad"); }
+}
+document.getElementById("starListBtn").onclick = starMakeList;
+document.getElementById("starCopy").onclick = async function () {
+  try { await navigator.clipboard.writeText(STAR_TEXT); note("starListMsg", "Copied.", "good"); }
+  catch (e) { note("starListMsg", "Could not copy: " + errText(e), "bad"); }
+};
 // ===== Theme: light / dark, remembered on this device =====
 (function () {
   var btn = document.getElementById("themeBtn"), root = document.documentElement, meta = document.querySelector('meta[name="theme-color"]');
