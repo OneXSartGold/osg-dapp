@@ -74,6 +74,8 @@ export const ADDRESSES = {
   spotV6:         "0x41F955dCF8E45e14406B7fbD846Ff2D56cE2bCe1",
   referralLensV6: "0xDb57Af6Fd1184a5b55ec99d0b601b5F5290c799E",   // OSGReferralLensV6 (deployed 11 Oct 2026)
 
+  starBonus:      "0x8fC5cb9a395B354a17360F3170284Fb2e96DF520",   // OSGStarBonus v1.5 (deployed 26 Dec 2026)
+
   // -- Retired. Empty, unwired, kept only so old links resolve. --
   // termStakingV1: "0x9432B8C2B67C4c86c26EdB98893611013FAdF562",
   // lpMiningV6:    "0xb0510d6f707dF47fE7427732D5507290D847b736",
@@ -834,6 +836,24 @@ export const SPOT_V6_ABI = [
   "error SpotOff()", "error BadLength()", "error BadSource()", "error SourceOff()", "error NotYourDirect()",
   "error NotEligible()", "error BeforeStart()", "error AfterRank()", "error PositionClosed()", "error AlreadyPaid()",
   "error ZeroAmount()", "error UnderlyingChanged()", "error TooMuch()", "error NoBudget()", "error PartPaused()",
+];
+
+// Star bonus S1-S5, paid through Referral v6's bonus share (airdropOwed).
+export const STAR_ABI = [
+  "function paused() view returns (bool)",
+  "function today() view returns (uint256)",
+  "function poolStart() view returns (uint256)",
+  "function rankValidity() view returns (uint256)",
+  "function rates() view returns (uint256[6])",
+  "function currentScale() view returns (uint256)",
+  "function starOf(address m) view returns (uint8 star, uint256 fromDay, uint256 endDay, uint256 weight, bool active)",
+  "function pending(address m) view returns (uint256)",
+  "function granted(address) view returns (uint256)",
+  "function proveStar(uint8 star, address[3] legWallets)",
+  "function collect()",
+  "error BadStar()", "error RankNotActive(address who)", "error StakeTooLow(address who)", "error StarNotActive(address leg)",
+  "error SelfLeg()", "error NotInYourTeam(address leg)", "error TooDeep(address leg)", "error SameLeg(address legDirect)",
+  "error ExpiresTooSoon()", "error NothingOwed()", "error Behind()", "error NotPermitted()", "error EnforcedPause()",
 ];
 
 // Storage slots of v6 balances that have no public getter (from the

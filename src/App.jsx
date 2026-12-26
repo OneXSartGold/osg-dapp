@@ -3,6 +3,8 @@ import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
 import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
 import { STAKE_USD } from "./makeLpSteps.js";
+import { StarCard, useStar } from "./StarBonus.jsx";
+import { starContract } from "./starSteps.js";
 import {
   BrowserProvider,
   JsonRpcProvider,
@@ -1866,6 +1868,14 @@ var REVERT_TEXT = {
   NotEligible: "These stakes do not pay a spot bonus to this wallet.",
   AfterRank: "You have reached Rank 2, so these stakes no longer pay a spot bonus.",
   BeforeStart: "These stakes were made before the spot bonus started.",
+  RankNotActive: "A rank in this proof has run out. It must be renewed first.",
+  StakeTooLow: "A wallet in this proof no longer holds the R1 stake.",
+  StarNotActive: "A leg's Star is no longer active.",
+  NotInYourTeam: "One of these wallets is not in your team.",
+  TooDeep: "One of these wallets is more than 50 levels below you.",
+  SameLeg: "Two of these wallets are in the same leg.",
+  ExpiresTooSoon: "A rank or Star in this proof runs out within a day. Renew it first.",
+  NotPermitted: "The Star bonus is not open for collecting yet. What you have earned stays safe.",
 };
 
 var RPC_HELP = "If this keeps happening, set the Polygon RPC in your wallet to https://polygon-bor-rpc.publicnode.com";
@@ -5647,6 +5657,36 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   //   2. collect the spot bonus
   //   3. claimAll(): commission + rank bonus + task in one transaction
   //   4. mint everything secured to the wallet (RewardPool claim)
+  const star = useStar(REF_V6 ? wallet : "", getReadProvider || getProvider);
+  const [starBusy, setStarBusy] = useState(false);
+  // Star bonus: hand over what the finished days earned, then move it to
+  // the secured rewards from Referral v6's bonus share.
+  async function collectStar() {
+    const signer = await ensureReady();
+    if (!signer) return;
+    setStarBusy(true);
+    const stage = {};
+    let moved = false;
+    try {
+      if (star.info && star.info.pending > 0n && !star.info.paused) {
+        showToast("1/2 — Adding up your Star bonus…");
+        await sendChecked(starContract(signer), "collect", [], stage);
+        moved = true;
+      }
+      showToast("2/2 — Moving it to your secured rewards…");
+      await sendChecked(new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer), "claimAirdrop", [], stage);
+      showToast("⭐ Star bonus secured. Press Claim on Home to bring it to your wallet.");
+    } catch (e) {
+      if (/NoBudget/.test(String((e && ((e.revert && e.revert.name) || e.shortMessage || e.message)) || ""))) {
+        const at = await poolDayResetText();
+        showToast("⏳ " + (moved ? "Your Star bonus is added up. " : "") + "Today's bonus budget is used up. It stays safe; collect it " + (at ? "after " + at : "tomorrow") + ".");
+      } else {
+        showToast("❌ " + (await txFailText(e, "Star collect failed", stage.fn ? stage : null, wallet)));
+      }
+    }
+    setStarBusy(false);
+    star.reload();
+  }
   const [allBusy, setAllBusy] = useState(false);
   const [allStep, setAllStep] = useState("");
   async function claimEverything() {
@@ -5695,7 +5735,15 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           }
         }
       }
-      // 3. commission + rank bonus + task
+      // Star bonus: added up here, paid by claimAll below
+      if (star.info && star.info.pending > 0n && !star.info.paused) {
+        try {
+          await send(starContract(signer), "collect", [], "Adding up your Star bonus…");
+        } catch (e) {
+          if (isRejected(e)) throw e;
+        }
+      }
+      // 3. commission + rank bonus + task (and Star)
       try {
         await send(ref, "claimAll", [], "3/4 — Moving commission and bonuses to your secured rewards…");
         secured = true;
@@ -5735,6 +5783,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
     setAllStep("");
     setAllBusy(false);
     setSpotTick(function (n) { return n + 1; });
+    star.reload();
     await refreshCard();
     try { setBonus(await new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, new FallbackProvider()).bonusOwed(wallet)); } catch (e) {}
   }
@@ -5810,11 +5859,14 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var commNow = Number(f18(card.owed));
         var spotNow = spot && spot.v6 && spot.total ? Number(f18(spot.total)) : 0;
         var rankNow = bonus ? Number(f18(bonus)) : 0;
-        var owedNow = commNow + rankNow + spotNow;
+        // Star: earned and not yet added up, plus what waits in Referral v6.
+        var si = star.info;
+        var starNow = si ? Number(f18(si.pending + si.waiting)) : 0;
+        var owedNow = commNow + rankNow + spotNow + starNow;
         var hasRank = Number(card.rank) > 0;
         var rankWait = Number(card.rankHoldRemaining);
         var rankReady = hasRank && rankWait === 0;
-        var anyBusy = allBusy || claiming || spotBusy || collecting;
+        var anyBusy = allBusy || claiming || spotBusy || collecting || starBusy;
         var canSpot = spot && spot.v6 && !spot.error && !spot.paused && spot.items && spot.items.length > 0 && spot.selfStake >= spot.minSelf;
         var spotNote = !spot
           ? "Checking your directs' new stakes…"
@@ -5869,6 +5921,9 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
             {hasRank && row("rank", "Rank bonus", "Your monthly rank reward, built up day by day.", rankNow,
               rankWait > 0 ? "Opens in " + waitTxt(rankWait) : "Collected so far: " + fmt(f18(card.bonusPaidTotal), 2) + " OSG",
               collecting ? "Working…" : "Collect", rankWait === 0 && rankNow > 0, collectBonus)}
+            {si && (si.mine.star > 0 || starNow > 0 || si.granted > 0n) && row("star", "Star bonus", "Extra bonus for your Star, on top of your rank.", starNow,
+              si.paused ? "Paused for now. Nothing is lost." : "Added up so far: " + fmt(f18(si.granted), 2) + " OSG",
+              starBusy ? "Working…" : "Collect", starNow > 0 && (!si.paused || si.waiting > 0n), collectStar)}
             <div style={{ fontSize: 11.5, color: C.gold1, marginTop: 8, lineHeight: 1.6 }}>
               Collected rewards go to your Secured rewards. Press Claim on the Home tab to move them to your wallet (up to 500 OSG an hour for everyone). Collect at least once a week.
             </div>
@@ -6164,6 +6219,12 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           </div>
         );
       })()}
+      {REF_V6 && wallet && (
+        <StarCard
+          C={C} wallet={wallet} star={star} getReadProvider={getReadProvider || getProvider}
+          ensureReady={ensureReady} sendChecked={sendChecked} failText={txFailText} showToast={showToast}
+        />
+      )}
       {pass && pass.error && (
         <div className="card" style={{ marginTop: 14 }}>
           <div className="sec">Event pass</div>
