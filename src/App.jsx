@@ -3,8 +3,9 @@ import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
 import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
 import { STAKE_USD } from "./makeLpSteps.js";
-import { StarCard, useStar } from "./StarBonus.jsx";
-import { starContract } from "./starSteps.js";
+import { useStar, useLegs } from "./StarBonus.jsx";
+import ReferralPage from "./ReferralPage.jsx";
+import { starContract, readStar, readLegs, nextMove } from "./starSteps.js";
 import {
   BrowserProvider,
   JsonRpcProvider,
@@ -4781,7 +4782,13 @@ function loadCardImg(src) {
 // Draws the 1080 x 1350 card. photo: an Image or null (silhouette).
 // fit: { zoom 1-3, ox -1..1, oy -1..1 }.
 function drawAchieverCard(cv, o) {
-  var W = 1080, H = 1350, m = RANK_META[o.rank - 1];
+  var W = 1080, H = 1350, m = {};
+  // A canvas cannot read CSS variables: take the plain colour out of
+  // "var(--name, #colour)".
+  Object.keys(RANK_META[o.rank - 1]).forEach(function (k) {
+    var v = RANK_META[o.rank - 1][k];
+    m[k] = typeof v === "string" ? v.replace(/^var\([^,]+,\s*(.+)\)$/, "$1") : v;
+  });
   cv.width = W;
   cv.height = H;
   var x = cv.getContext("2d");
@@ -5201,7 +5208,7 @@ async function loadSpotState(p, wallet, directs) {
   return out;
 }
 
-function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensureReady, t }) {
+function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensureReady, onConnect, t }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const refLink = wallet ? `${origin}/?ref=${wallet}` : "—";
   const [copied, setCopied] = useState(false);
@@ -5220,6 +5227,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   const [levelStats, setLevelStats] = useState(null);
   const [levelsTruncated, setLevelsTruncated] = useState(false);
   const [pass, setPass] = useState(null);
+  const [passBusy, setPassBusy] = useState(false);
     const [passQr, setPassQr] = useState(null);
   const [passNow, setPassNow] = useState(Date.now());
   const [passTick, setPassTick] = useState(0);
@@ -5258,9 +5266,12 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   useEffect(() => {
     let live = true;
     setPass(null);
+    setPassBusy(Boolean(wallet));
     if (!wallet) return;
     eventPassCheck(getReadProvider(), wallet).then(function (r) {
-      if (live) setPass(r);
+      if (!live) return;
+      setPass(r);
+      setPassBusy(false);
     });
     return function () {
       live = false;
@@ -5658,34 +5669,127 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
   //   3. claimAll(): commission + rank bonus + task in one transaction
   //   4. mint everything secured to the wallet (RewardPool claim)
   const star = useStar(REF_V6 ? wallet : "", getReadProvider || getProvider);
-  const [starBusy, setStarBusy] = useState(false);
-  // Star bonus: hand over what the finished days earned, then move it to
-  // the secured rewards from Referral v6's bonus share.
-  async function collectStar() {
+  const legs = useLegs(star, wallet, getReadProvider || getProvider);
+  // The new Referral page's own actions: "", "renew", "collect", "rank", "star".
+  const [mineBusy, setMineBusy] = useState("");
+  const revertName = function (e) { return String((e && ((e.revert && e.revert.name) || e.shortMessage || e.message)) || ""); };
+  // After a rank write, wait until the read node shows it, so the Star is
+  // then planned on the renewed rank.
+  async function rankSeen(before) {
+    const core = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, new FallbackProvider());
+    for (let i = 0; i < 8; i++) {
+      try { if ((await core.rankProvedAt(wallet)) > before) return; } catch (e) {}
+      await new Promise(function (ok) { setTimeout(ok, 1000); });
+    }
+  }
+  // Add up the rank bonus. This also renews the rank for 8 days. Returns
+  // false when the contract has nothing to add; a cancel or a sent step throws.
+  async function addUpRank(ref, stage, text) {
+    if (!card || !(Number(card.rank) > 0) || Number(card.rankHoldRemaining) > 0) return false;
+    const list = rankDirects();
+    if (!list.length) return false;
+    try {
+      showToast(text);
+      await sendChecked(ref, "accrueRankBonus", [wallet, list], stage);
+      return true;
+    } catch (e) {
+      if (isRejected(e) || stage.sent) throw e;
+      return false;
+    }
+  }
+  async function runMine(name, failed, work) {
     const signer = await ensureReady();
     if (!signer) return;
-    setStarBusy(true);
+    setMineBusy(name);
     const stage = {};
-    let moved = false;
     try {
-      if (star.info && star.info.pending > 0n && !star.info.paused) {
-        showToast("1/2 — Adding up your Star bonus…");
-        await sendChecked(starContract(signer), "collect", [], stage);
-        moved = true;
-      }
-      showToast("2/2 — Moving it to your secured rewards…");
-      await sendChecked(new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer), "claimAirdrop", [], stage);
-      showToast("⭐ Star bonus secured. Press Claim on Home to bring it to your wallet.");
+      await work(signer, stage);
     } catch (e) {
-      if (/NoBudget/.test(String((e && ((e.revert && e.revert.name) || e.shortMessage || e.message)) || ""))) {
+      if (/NoBudget/.test(revertName(e))) {
         const at = await poolDayResetText();
-        showToast("⏳ " + (moved ? "Your Star bonus is added up. " : "") + "Today's bonus budget is used up. It stays safe; collect it " + (at ? "after " + at : "tomorrow") + ".");
+        showToast("⏳ Today's bonus budget is used up. What you are owed stays safe; collect it " + (at ? "after " + at : "tomorrow") + ".");
       } else {
-        showToast("❌ " + (await txFailText(e, "Star collect failed", stage.fn ? stage : null, wallet)));
+        showToast("❌ " + (await txFailText(e, failed, stage.fn ? stage : null, wallet)));
       }
     }
-    setStarBusy(false);
+    setMineBusy("");
     star.reload();
+    legs.again();
+    await refreshCard();
+  }
+  async function sendStar(signer, stage, choose) {
+    const p = new FallbackProvider();
+    const fi = await readStar(p, wallet);
+    if (fi.paused) return false;
+    const m = nextMove(fi, (await readLegs(p, wallet, fi)).legs);
+    const pick = choose(m, fi);
+    if (!pick) return false;
+    showToast("Star " + pick.n + ": confirm in your wallet…");
+    await sendChecked(starContract(signer), "proveStar", [pick.n, pick.use.map(function (x) { return x.addr; })], stage);
+    return pick.n;
+  }
+  // Renew: the rank first, then the Star that rests on it.
+  function renewMine(met) {
+    return runMine("renew", "Renewing failed", async function (signer, stage) {
+      const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
+      const had = card ? Number(card.rank) : 0;
+      const before = await ref.rankProvedAt(wallet);
+      let rankDone = false;
+      if (had > 0 && met > 0) {
+        rankDone = await addUpRank(ref, stage, "Renewing your rank…");
+        // Never move to another rank here: that would restart the 24 hours.
+        if (!rankDone && met === had) {
+          showToast("Renewing your rank…");
+          await sendChecked(ref, "refreshRank", [wallet, rankDirects()], stage);
+          rankDone = true;
+        }
+        if (rankDone) await rankSeen(before);
+      }
+      const n = await sendStar(signer, stage, function (m, fi) { return m.renew || (!m.now && fi.mine.star > 0 ? m.prove : null); });
+      showToast(rankDone && n ? "✅ Your rank and Star " + n + " are renewed." : rankDone ? "✅ Your rank is renewed for 8 days." : n ? "✅ Star " + n + " is renewed." : "ℹ️ Nothing can be renewed for longer right now. See Details.");
+    });
+  }
+  function getRank(met) {
+    return runMine("rank", "Rank update failed", async function (signer, stage) {
+      const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
+      // A new rank restarts the clock, so bank what the old one has built up.
+      const banked = await addUpRank(ref, stage, "1/2 — Adding up your rank bonus first…");
+      showToast((banked ? "2/2 — " : "") + "Getting Rank " + met + "…");
+      await sendChecked(ref, "refreshRank", [wallet, rankDirects()], stage);
+      showToast("🏅 Rank " + met + " is yours. Its bonus starts after 24 hours.");
+    });
+  }
+  function getStar(n) {
+    return runMine("star", "The Star could not be proved", async function (signer, stage) {
+      const got = await sendStar(signer, stage, function (m) { return m.prove && m.prove.n === n ? m.prove : null; });
+      showToast(got ? "⭐ Star " + got + " is yours. It earns from the next day." : "ℹ️ Something changed in your legs. Open Details. Nothing was sent.");
+    });
+  }
+  // Collect the rank and Star bonus together, to the secured rewards.
+  function collectMine() {
+    return runMine("collect", "Collect failed", async function (signer, stage) {
+      const ref = new Contract(ADDRESSES.referralV42, REFERRAL_V42_ABI, signer);
+      const added = await addUpRank(ref, stage, "Adding up your rank bonus…");
+      const s = star.info;
+      let starAdded = false;
+      if (s && s.pending > 0n && !s.paused) {
+        try {
+          showToast("Adding up your Star bonus…");
+          await sendChecked(starContract(signer), "collect", [], stage);
+          starAdded = true;
+        } catch (e) {
+          if (isRejected(e) || stage.sent) throw e;
+        }
+      }
+      const rankPart = added || (s && s.rankOwed > 0n), starPart = starAdded || (s && s.waiting > 0n);
+      if (!rankPart && !starPart) {
+        showToast("ℹ️ There is nothing to collect yet.");
+        return;
+      }
+      showToast("Moving it to your secured rewards…");
+      await sendChecked(ref, rankPart && starPart ? "claimAll" : rankPart ? "claimBonusOwed" : "claimAirdrop", [], stage);
+      showToast("💰 Secured" + (rankPart && starPart && card && card.owed > 0n ? ", with your team commission" : "") + ". Press Claim on Home to bring it to your wallet.");
+    });
   }
   const [allBusy, setAllBusy] = useState(false);
   const [allStep, setAllStep] = useState("");
@@ -5832,6 +5936,173 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
       setClaiming(false);
     }
   }
+  const passView = pass && pass.steps && (pass.qualified || pass.failed || pass.steps.some(function (x) { return !x.closed; })) && (function () {
+        // Fresh white / blue card. Steps marked "hidden" in event-pass.json
+        // are still checked (so a pass earned there still counts) but are not
+        // listed. When the pass is ready, only the step that earned it shows.
+        var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
+        var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+        var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
+        var liveNow = pass.steps.some(function (st) { return !st.hidden && st.started && !st.closed; });
+        var anyOpen = pass.steps.some(function (st) { return !st.hidden && !st.closed; });
+        // While a step is live, only live steps show (upcoming ones wait for their
+        // start). Closed steps drop off while another step is open or upcoming.
+        var shown = pass.steps.filter(function (st) {
+          if (pass.qualified) return st.qualified;
+          if (st.failed) return true;
+          if (st.hidden) return false;
+          if (st.closed && anyOpen) return false;
+          if (!st.started && liveNow) return false;
+          return true;
+        });
+        var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
+        var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
+        return (
+        <div style={{ marginTop: 14, borderRadius: 22, overflow: "hidden", background: "#fff", border: "1px solid #CFE0FF", boxShadow: "0 10px 30px rgba(0,0,0,.35)", fontFamily: font }}>
+          <div style={{ padding: "18px 18px 16px", background: pass.qualified ? "linear-gradient(135deg," + PF.green + "," + PF.greenD + ")" : "linear-gradient(135deg,#1E5BFF," + PF.blueD + ")", color: "#fff" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 14, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+                <svg viewBox="0 0 24 24" width="26" height="26"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill={pass.qualified ? PF.green : PF.red} /></svg>
+              </div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 19, lineHeight: 1.2 }}>{pass.title}</div>
+                {lastEnd > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: pass.qualified ? "#CFF5DC" : "#BBD2FF", marginTop: 3 }}>{new Date((lastEnd - 1) * 1000).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</div>}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
+              {pass.qualified
+                ? chip("rgba(255,255,255,.16)", "#fff", "✓ You qualified", { border: "1px solid rgba(255,255,255,.35)" })
+                : chip(PF.green, "#fff", "Any one step is enough")}
+              {!pass.qualified && lastEnd > Date.now() / 1000 && chip(PF.red, "#fff", "Closing " + day(lastEnd - 1))}
+            </div>
+          </div>
+          <div style={{ padding: "6px 14px 14px" }}>
+            {pass.image && <img src={pass.image} alt={pass.title} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
+            {shown.map(function (st, i) {
+              var isCount = st.kind === "directs";
+              var have = Number(f18(st.total));
+              var want = Number(f18(st.need));
+              var left = Math.max(0, Math.ceil((st.endsAt - Date.now() / 1000) / 86400));
+              var live = st.started && !st.closed;
+              var label = st.label ? st.label : st.kind === "self" ? (st.lpOnly ? "Your new LP" : "Your new stake") : st.kind === "directs" ? "Directs with a pass" : (st.lpOnly ? "Directs' new LP" : "New team stake");
+              var tag = st.qualified ? "✓ Done"
+                : st.skipped ? "Not needed"
+                : st.failed ? "Could not check"
+                : !st.started ? "Starts " + day(st.startsAt)
+                : st.closed ? "Closed"
+                : left <= 1 ? "Ends today" : left + " days left";
+              var tone = st.qualified ? "done" : st.failed ? "red" : st.closed || st.skipped ? "grey" : !st.started ? "blue" : left <= 2 ? "red" : (isCount ? "blue" : "green");
+              var box = { done: ["#17A34A", "linear-gradient(180deg,#E9FAEF,#D7F4E1)"], green: [PF.green, "linear-gradient(180deg,#F0FBF4,#E3F7EA)"], red: ["#F3B7B9", "#FFF6F6"], blue: [PF.line, PF.soft], grey: ["#E2E5EC", "#F4F5F8"] }[tone];
+              var accent = { done: PF.green, green: PF.green, red: PF.red, blue: PF.blue, grey: "#9AA3B5" }[tone];
+              var tagStyle = { done: [PF.green, "#fff"], green: [PF.green, "#fff"], red: ["#FDE2E3", "#C21C24"], blue: ["#E3ECFF", PF.blue], grey: ["#EEF0F4", "#6B7280"] }[tone];
+              var pct = Math.min(100, want ? (have / want) * 100 : 0);
+              var toGo = st.qualified || have >= want ? "target met" : st.closed ? "window over" : !st.started ? "opens " + day(st.startsAt) : (isCount ? String(Math.max(0, want - have)) : fmt(Math.max(0, want - have), 0)) + " to go";
+              return (
+                <div key={st.batch}>
+                  {i > 0 && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "#9AA8C8", fontSize: 11, fontWeight: 800, letterSpacing: ".2em" }}>
+                      <div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />OR<div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />
+                    </div>
+                  )}
+                  <div style={{ marginTop: 10, padding: 12, borderRadius: 16, border: "1.5px solid " + box[0], background: box[1], opacity: tone === "grey" ? 0.7 : 1 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                        <div style={{ width: 26, height: 26, borderRadius: "50%", background: accent, color: "#fff", fontWeight: 800, fontSize: 12.5, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{st.qualified ? "✓" : String(i + 1)}</div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 15, color: PF.ink, lineHeight: 1.2 }}>{label}</div>
+                          <div style={{ fontSize: 11.5, fontWeight: 600, color: PF.sub, marginTop: 2 }}>{day(st.startsAt) + " – " + day(st.endsAt - 1)}</div>
+                        </div>
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "5px 9px", borderRadius: 999, whiteSpace: "nowrap", background: tagStyle[0], color: tagStyle[1] }}>{tag}</span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 9, gap: 8 }}>
+                      <div style={{ fontWeight: 800, fontSize: 22, color: PF.ink }}>
+                        {isCount ? String(have) : fmt(have, 0)}{" "}
+                        <span style={{ fontSize: 13, fontWeight: 700, color: "#7A8BB5" }}>{"/ " + (isCount ? String(want) + " directs" : fmt(want, 0) + " OSG")}</span>
+                      </div>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: PF.sub, whiteSpace: "nowrap" }}>{toGo}</div>
+                    </div>
+                    <div style={{ height: 9, borderRadius: 6, background: "#E1E8F5", overflow: "hidden", marginTop: 7 }}>
+                      <div style={{ height: "100%", width: pct + "%", borderRadius: 6, background: tone === "done" || tone === "green" ? "linear-gradient(90deg,#12853F,#2CC46A)" : tone === "red" ? "linear-gradient(90deg,#E3262E,#FF6A70)" : tone === "grey" ? "#9AA3B5" : "linear-gradient(90deg,#1E5BFF,#4F86FF)" }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {!pass.qualified && liveNow && (function () {
+              // Preview of the next pass while the current one is still running.
+              var up = pass.steps.filter(function (st) { return !st.hidden && !st.started && !st.closed; });
+              if (!up.length) return null;
+              var from = up.reduce(function (m, st) { return Math.min(m, st.startsAt); }, Infinity);
+              return (
+                <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,#FFF6E0,#FFFBF0)", border: "1.5px dashed #E9B949" }}>
+                  {pass.nextImage && <img src={pass.nextImage} alt={pass.nextTitle} style={{ display: "block", width: "100%", height: "auto", marginBottom: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontWeight: 800, fontSize: 14.5, color: PF.ink }}>{"Coming next: " + (pass.nextTitle || "next pass")}</div>
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "#E9B949", color: "#3A2600", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
+                  </div>
+                  {up.map(function (st) {
+                    var isCount = st.kind === "directs";
+                    var want = Number(f18(st.need));
+                    var lab = st.label || (isCount ? "Directs with a pass" : "Directs' new LP");
+                    return (
+                      <div key={st.batch} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 13, color: "#5A4A20", fontWeight: 600 }}>
+                        <span>{lab + " · " + day(st.startsAt) + " – " + day(st.endsAt - 1)}</span>
+                        <b style={{ color: PF.ink, whiteSpace: "nowrap" }}>{isCount ? String(want) + " directs" : fmt(want, 0) + " OSG"}</b>
+                      </div>
+                    );
+                  })}
+                  <div style={{ fontSize: 11.5, color: "#7A6630", marginTop: 8 }}>Any one is enough. Passes already earned keep counting.</div>
+                </div>
+              );
+            })()}
+            {pass.qualified && (
+              <div style={{ marginTop: 12, textAlign: "center", padding: 16, borderRadius: 16, background: "linear-gradient(135deg," + PF.green + ",#0E7A36)", color: "#fff" }}>
+                <div style={{ fontWeight: 800, fontSize: 20 }}>🎉 Your pass is ready</div>
+                <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 4 }}>Show it at the training check-in.</div>
+              </div>
+            )}
+            {!pass.qualified && pass.failed && (
+              <button onClick={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }} style={{ width: "100%", marginTop: 12, padding: 12, borderRadius: 14, border: "1.5px solid " + PF.blue, background: "#fff", color: PF.blue, fontWeight: 800, fontSize: 14, fontFamily: font }}>Check again</button>
+            )}
+            {pass.qualified && (!passQr || passNow >= passQr.exp) && (
+              <button onClick={showPass} style={{ width: "100%", marginTop: 12, padding: 13, borderRadius: 14, border: 0, background: PF.blue, color: "#fff", fontWeight: 800, fontSize: 14.5, fontFamily: font, boxShadow: "0 6px 16px rgba(20,71,200,.3)" }}>
+                {passQr ? "Refresh pass" : "Show pass"}
+              </button>
+            )}
+            {pass.qualified && passQr && passNow < passQr.exp && (
+              <div style={{ textAlign: "center", marginTop: 12 }}>
+                <div style={{ background: "#fff", borderRadius: 14, padding: 6, display: "inline-block", width: "min(320px, 86vw)", border: "1px solid " + PF.line }}>
+                  <img src={passQr.src} alt="Event pass QR" style={{ width: "100%", height: "auto", display: "block" }} />
+                </div>
+                <div style={{ fontSize: 13, color: PF.sub, marginTop: 8 }}>Show this QR at entry. Turn screen brightness up.</div>
+                <div style={{ fontSize: 13, color: PF.blue, fontWeight: 700, marginTop: 4 }}>
+                  {"Valid for " + Math.floor((passQr.exp - passNow) / 60000) + ":" + String(Math.floor(((passQr.exp - passNow) % 60000) / 1000)).padStart(2, "0")}
+                </div>
+              </div>
+            )}
+            <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#F2F6FF", fontSize: 12.5, lineHeight: 1.5, color: "#3B4F7D", fontWeight: 500 }}>{pass.note || "New stake counts Term + LP, open positions only"}</div>
+          </div>
+        </div>
+        );
+      })();
+  if (REF_V6 && star.on)
+    return (
+      <>
+        <ReferralPage
+          title={t.referral} wallet={wallet} card={card} cardBusy={cardBusy} tiers={tiers} directs={directRows} minDirect={minDirect}
+          levels={levelStats} levelsCut={levelsTruncated} upline={chain[0] && chain[0] !== ZERO ? chain[0] : ""} spot={spot} star={star} legs={legs}
+          pass={pass} passBusy={passBusy} passView={passView} onPassAgain={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }}
+          refLink={refLink} onCopy={copy} copied={copied} showToast={showToast}
+          busy={mineBusy || (allBusy ? "all" : claiming ? "comm" : spotBusy ? "spot" : "")} step={allStep}
+          members={lvlRows} membersErr={lvlErr} openLevel={openLvl} onOpenLevel={function (i) { setLvlRows(null); setOpenLvl(i); }}
+          onConnect={onConnect} onRenew={renewMine} onCollect={collectMine} onCollectAll={claimEverything} onCommission={claimCommission}
+          onSpot={claimSpot} onSpotRetry={function () { setSpotTick(function (n) { return n + 1; }); }}
+          onGetRank={getRank} onGetStar={getStar} onAchiever={function () { setAchieverOpen(true); }} provedRank={provedRank}
+        />
+        {achieverOpen && provedRank >= 1 && <AchieverCard rank={Math.min(5, provedRank)} onClose={function () { setAchieverOpen(false); }} />}
+      </>
+    );
   return (
     <div className="page stag">
       <div className="page-head">
@@ -5859,14 +6130,11 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
         var commNow = Number(f18(card.owed));
         var spotNow = spot && spot.v6 && spot.total ? Number(f18(spot.total)) : 0;
         var rankNow = bonus ? Number(f18(bonus)) : 0;
-        // Star: earned and not yet added up, plus what waits in Referral v6.
-        var si = star.info;
-        var starNow = si ? Number(f18(si.pending + si.waiting)) : 0;
-        var owedNow = commNow + rankNow + spotNow + starNow;
+        var owedNow = commNow + rankNow + spotNow;
         var hasRank = Number(card.rank) > 0;
         var rankWait = Number(card.rankHoldRemaining);
         var rankReady = hasRank && rankWait === 0;
-        var anyBusy = allBusy || claiming || spotBusy || collecting || starBusy;
+        var anyBusy = allBusy || claiming || spotBusy || collecting;
         var canSpot = spot && spot.v6 && !spot.error && !spot.paused && spot.items && spot.items.length > 0 && spot.selfStake >= spot.minSelf;
         var spotNote = !spot
           ? "Checking your directs' new stakes…"
@@ -5921,9 +6189,6 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
             {hasRank && row("rank", "Rank bonus", "Your monthly rank reward, built up day by day.", rankNow,
               rankWait > 0 ? "Opens in " + waitTxt(rankWait) : "Collected so far: " + fmt(f18(card.bonusPaidTotal), 2) + " OSG",
               collecting ? "Working…" : "Collect", rankWait === 0 && rankNow > 0, collectBonus)}
-            {si && (si.mine.star > 0 || starNow > 0 || si.granted > 0n) && row("star", "Star bonus", "Extra bonus for your Star, on top of your rank.", starNow,
-              si.paused ? "Paused for now. Nothing is lost." : "Added up so far: " + fmt(f18(si.granted), 2) + " OSG",
-              starBusy ? "Working…" : "Collect", starNow > 0 && (!si.paused || si.waiting > 0n), collectStar)}
             <div style={{ fontSize: 11.5, color: C.gold1, marginTop: 8, lineHeight: 1.6 }}>
               Collected rewards go to your Secured rewards. Press Claim on the Home tab to move them to your wallet (up to 500 OSG an hour for everyone). Collect at least once a week.
             </div>
@@ -6219,12 +6484,6 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           </div>
         );
       })()}
-      {REF_V6 && wallet && (
-        <StarCard
-          C={C} wallet={wallet} star={star} getReadProvider={getReadProvider || getProvider}
-          ensureReady={ensureReady} sendChecked={sendChecked} failText={txFailText} showToast={showToast}
-        />
-      )}
       {pass && pass.error && (
         <div className="card" style={{ marginTop: 14 }}>
           <div className="sec">Event pass</div>
@@ -6232,156 +6491,7 @@ function Referral({ wallet, data, showToast, getProvider, getReadProvider, ensur
           <button className="btn-gold" onClick={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }} style={{ width: "100%", marginTop: 12 }}>Check again</button>
         </div>
       )}
-           {pass && pass.steps && (pass.qualified || pass.failed || pass.steps.some(function (x) { return !x.closed; })) && (function () {
-        // Fresh white / blue card. Steps marked "hidden" in event-pass.json
-        // are still checked (so a pass earned there still counts) but are not
-        // listed. When the pass is ready, only the step that earned it shows.
-        var PF = { blue: "#1447C8", blueD: "#0A2E8A", ink: "#0B2A6B", sub: "#5570A8", green: "#17A34A", greenD: "#0B6B30", red: "#E3262E", line: "#E3EBFA", soft: "#F7FAFF" };
-        var font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-        var day = function (t) { return new Date(t * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
-        var liveNow = pass.steps.some(function (st) { return !st.hidden && st.started && !st.closed; });
-        var anyOpen = pass.steps.some(function (st) { return !st.hidden && !st.closed; });
-        // While a step is live, only live steps show (upcoming ones wait for their
-        // start). Closed steps drop off while another step is open or upcoming.
-        var shown = pass.steps.filter(function (st) {
-          if (pass.qualified) return st.qualified;
-          if (st.failed) return true;
-          if (st.hidden) return false;
-          if (st.closed && anyOpen) return false;
-          if (!st.started && liveNow) return false;
-          return true;
-        });
-        var lastEnd = shown.reduce(function (m, st) { return Math.max(m, st.endsAt); }, 0);
-        var chip = function (bg, fg, txt, extra) { return <span style={Object.assign({ fontSize: 11.5, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: bg, color: fg }, extra || {})}>{txt}</span>; };
-        return (
-        <div style={{ marginTop: 14, borderRadius: 22, overflow: "hidden", background: "#fff", border: "1px solid #CFE0FF", boxShadow: "0 10px 30px rgba(0,0,0,.35)", fontFamily: font }}>
-          <div style={{ padding: "18px 18px 16px", background: pass.qualified ? "linear-gradient(135deg," + PF.green + "," + PF.greenD + ")" : "linear-gradient(135deg,#1E5BFF," + PF.blueD + ")", color: "#fff" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 14, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
-                <svg viewBox="0 0 24 24" width="26" height="26"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill={pass.qualified ? PF.green : PF.red} /></svg>
-              </div>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: 19, lineHeight: 1.2 }}>{pass.title}</div>
-                {lastEnd > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: pass.qualified ? "#CFF5DC" : "#BBD2FF", marginTop: 3 }}>{new Date((lastEnd - 1) * 1000).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</div>}
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
-              {pass.qualified
-                ? chip("rgba(255,255,255,.16)", "#fff", "✓ You qualified", { border: "1px solid rgba(255,255,255,.35)" })
-                : chip(PF.green, "#fff", "Any one step is enough")}
-              {!pass.qualified && lastEnd > Date.now() / 1000 && chip(PF.red, "#fff", "Closing " + day(lastEnd - 1))}
-            </div>
-          </div>
-          <div style={{ padding: "6px 14px 14px" }}>
-            {pass.image && <img src={pass.image} alt={pass.title} style={{ display: "block", width: "100%", height: "auto", marginTop: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
-            {shown.map(function (st, i) {
-              var isCount = st.kind === "directs";
-              var have = Number(f18(st.total));
-              var want = Number(f18(st.need));
-              var left = Math.max(0, Math.ceil((st.endsAt - Date.now() / 1000) / 86400));
-              var live = st.started && !st.closed;
-              var label = st.label ? st.label : st.kind === "self" ? (st.lpOnly ? "Your new LP" : "Your new stake") : st.kind === "directs" ? "Directs with a pass" : (st.lpOnly ? "Directs' new LP" : "New team stake");
-              var tag = st.qualified ? "✓ Done"
-                : st.skipped ? "Not needed"
-                : st.failed ? "Could not check"
-                : !st.started ? "Starts " + day(st.startsAt)
-                : st.closed ? "Closed"
-                : left <= 1 ? "Ends today" : left + " days left";
-              var tone = st.qualified ? "done" : st.failed ? "red" : st.closed || st.skipped ? "grey" : !st.started ? "blue" : left <= 2 ? "red" : (isCount ? "blue" : "green");
-              var box = { done: ["#17A34A", "linear-gradient(180deg,#E9FAEF,#D7F4E1)"], green: [PF.green, "linear-gradient(180deg,#F0FBF4,#E3F7EA)"], red: ["#F3B7B9", "#FFF6F6"], blue: [PF.line, PF.soft], grey: ["#E2E5EC", "#F4F5F8"] }[tone];
-              var accent = { done: PF.green, green: PF.green, red: PF.red, blue: PF.blue, grey: "#9AA3B5" }[tone];
-              var tagStyle = { done: [PF.green, "#fff"], green: [PF.green, "#fff"], red: ["#FDE2E3", "#C21C24"], blue: ["#E3ECFF", PF.blue], grey: ["#EEF0F4", "#6B7280"] }[tone];
-              var pct = Math.min(100, want ? (have / want) * 100 : 0);
-              var toGo = st.qualified || have >= want ? "target met" : st.closed ? "window over" : !st.started ? "opens " + day(st.startsAt) : (isCount ? String(Math.max(0, want - have)) : fmt(Math.max(0, want - have), 0)) + " to go";
-              return (
-                <div key={st.batch}>
-                  {i > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 4px 0", color: "#9AA8C8", fontSize: 11, fontWeight: 800, letterSpacing: ".2em" }}>
-                      <div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />OR<div style={{ flex: 1, height: 1, background: "#DDE5F3" }} />
-                    </div>
-                  )}
-                  <div style={{ marginTop: 10, padding: 12, borderRadius: 16, border: "1.5px solid " + box[0], background: box[1], opacity: tone === "grey" ? 0.7 : 1 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-                        <div style={{ width: 26, height: 26, borderRadius: "50%", background: accent, color: "#fff", fontWeight: 800, fontSize: 12.5, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{st.qualified ? "✓" : String(i + 1)}</div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 15, color: PF.ink, lineHeight: 1.2 }}>{label}</div>
-                          <div style={{ fontSize: 11.5, fontWeight: 600, color: PF.sub, marginTop: 2 }}>{day(st.startsAt) + " – " + day(st.endsAt - 1)}</div>
-                        </div>
-                      </div>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: "5px 9px", borderRadius: 999, whiteSpace: "nowrap", background: tagStyle[0], color: tagStyle[1] }}>{tag}</span>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 9, gap: 8 }}>
-                      <div style={{ fontWeight: 800, fontSize: 22, color: PF.ink }}>
-                        {isCount ? String(have) : fmt(have, 0)}{" "}
-                        <span style={{ fontSize: 13, fontWeight: 700, color: "#7A8BB5" }}>{"/ " + (isCount ? String(want) + " directs" : fmt(want, 0) + " OSG")}</span>
-                      </div>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: PF.sub, whiteSpace: "nowrap" }}>{toGo}</div>
-                    </div>
-                    <div style={{ height: 9, borderRadius: 6, background: "#E1E8F5", overflow: "hidden", marginTop: 7 }}>
-                      <div style={{ height: "100%", width: pct + "%", borderRadius: 6, background: tone === "done" || tone === "green" ? "linear-gradient(90deg,#12853F,#2CC46A)" : tone === "red" ? "linear-gradient(90deg,#E3262E,#FF6A70)" : tone === "grey" ? "#9AA3B5" : "linear-gradient(90deg,#1E5BFF,#4F86FF)" }} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            {!pass.qualified && liveNow && (function () {
-              // Preview of the next pass while the current one is still running.
-              var up = pass.steps.filter(function (st) { return !st.hidden && !st.started && !st.closed; });
-              if (!up.length) return null;
-              var from = up.reduce(function (m, st) { return Math.min(m, st.startsAt); }, Infinity);
-              return (
-                <div style={{ marginTop: 14, borderRadius: 16, padding: "12px 14px", background: "linear-gradient(135deg,#FFF6E0,#FFFBF0)", border: "1.5px dashed #E9B949" }}>
-                  {pass.nextImage && <img src={pass.nextImage} alt={pass.nextTitle} style={{ display: "block", width: "100%", height: "auto", marginBottom: 10, filter: "drop-shadow(0 6px 10px rgba(11,42,107,.22))" }} />}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <div style={{ fontWeight: 800, fontSize: 14.5, color: PF.ink }}>{"Coming next: " + (pass.nextTitle || "next pass")}</div>
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: "4px 9px", borderRadius: 999, background: "#E9B949", color: "#3A2600", whiteSpace: "nowrap" }}>{"Starts " + day(from)}</span>
-                  </div>
-                  {up.map(function (st) {
-                    var isCount = st.kind === "directs";
-                    var want = Number(f18(st.need));
-                    var lab = st.label || (isCount ? "Directs with a pass" : "Directs' new LP");
-                    return (
-                      <div key={st.batch} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, fontSize: 13, color: "#5A4A20", fontWeight: 600 }}>
-                        <span>{lab + " · " + day(st.startsAt) + " – " + day(st.endsAt - 1)}</span>
-                        <b style={{ color: PF.ink, whiteSpace: "nowrap" }}>{isCount ? String(want) + " directs" : fmt(want, 0) + " OSG"}</b>
-                      </div>
-                    );
-                  })}
-                  <div style={{ fontSize: 11.5, color: "#7A6630", marginTop: 8 }}>Any one is enough. Passes already earned keep counting.</div>
-                </div>
-              );
-            })()}
-            {pass.qualified && (
-              <div style={{ marginTop: 12, textAlign: "center", padding: 16, borderRadius: 16, background: "linear-gradient(135deg," + PF.green + ",#0E7A36)", color: "#fff" }}>
-                <div style={{ fontWeight: 800, fontSize: 20 }}>🎉 Your pass is ready</div>
-                <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 4 }}>Show it at the training check-in.</div>
-              </div>
-            )}
-            {!pass.qualified && pass.failed && (
-              <button onClick={function () { setPass(null); setPassTick(function (x) { return x + 1; }); }} style={{ width: "100%", marginTop: 12, padding: 12, borderRadius: 14, border: "1.5px solid " + PF.blue, background: "#fff", color: PF.blue, fontWeight: 800, fontSize: 14, fontFamily: font }}>Check again</button>
-            )}
-            {pass.qualified && (!passQr || passNow >= passQr.exp) && (
-              <button onClick={showPass} style={{ width: "100%", marginTop: 12, padding: 13, borderRadius: 14, border: 0, background: PF.blue, color: "#fff", fontWeight: 800, fontSize: 14.5, fontFamily: font, boxShadow: "0 6px 16px rgba(20,71,200,.3)" }}>
-                {passQr ? "Refresh pass" : "Show pass"}
-              </button>
-            )}
-            {pass.qualified && passQr && passNow < passQr.exp && (
-              <div style={{ textAlign: "center", marginTop: 12 }}>
-                <div style={{ background: "#fff", borderRadius: 14, padding: 6, display: "inline-block", width: "min(320px, 86vw)", border: "1px solid " + PF.line }}>
-                  <img src={passQr.src} alt="Event pass QR" style={{ width: "100%", height: "auto", display: "block" }} />
-                </div>
-                <div style={{ fontSize: 13, color: PF.sub, marginTop: 8 }}>Show this QR at entry. Turn screen brightness up.</div>
-                <div style={{ fontSize: 13, color: PF.blue, fontWeight: 700, marginTop: 4 }}>
-                  {"Valid for " + Math.floor((passQr.exp - passNow) / 60000) + ":" + String(Math.floor(((passQr.exp - passNow) % 60000) / 1000)).padStart(2, "0")}
-                </div>
-              </div>
-            )}
-            <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "#F2F6FF", fontSize: 12.5, lineHeight: 1.5, color: "#3B4F7D", fontWeight: 500 }}>{pass.note || "New stake counts Term + LP, open positions only"}</div>
-          </div>
-        </div>
-        );
-      })()}
+      {passView}
 
             {card && (
         <div className="card" style={{ marginTop: 14 }}>
@@ -12209,6 +12319,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
   return (
     <>
       <div
+        className="ai-fab"
         onPointerDown={onBtnDown}
         onPointerMove={onBtnMove}
         onPointerUp={onBtnUp}
@@ -13981,6 +14092,7 @@ export default function App() {
               getProvider={getProvider}
               getReadProvider={getReadProvider}
               ensureReady={ensureReady}
+              onConnect={connect}
               t={t}
             />
           )}

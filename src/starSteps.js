@@ -17,6 +17,10 @@ const V6_ABI = [
   "function rankProvedAt(address) view returns (uint256)",
   "function stakeOf(address) view returns (uint256)",
   "function airdropOwed(address) view returns (uint256)",
+  "function rankSince(address) view returns (uint256)",
+  "function lastBonusAt(address) view returns (uint256)",
+  "function bonusOwed(address) view returns (uint256)",
+  "function rankScale() view returns (uint256)",
   "function tiers(uint256) view returns (uint256 directsNeeded, uint256 selfStakeNeeded, uint256 teamStakeNeeded, uint256 monthlyPayout)",
 ];
 export const DAY = 86400;
@@ -32,18 +36,35 @@ const starRow = (x) => ({ star: Number(x.star), fromDay: Number(x.fromDay), endD
 /** This wallet's own Star figures and the programme's settings. */
 export async function readStar(p, wallet) {
   const s = starContract(p), r = v6(p);
-  const [paused, today, poolStart, validity, rates, scale, mine, pending, granted, rank, provedAt, stake, waiting, tier] = await Promise.all([
+  const [paused, today, poolStart, validity, rates, scale, mine, pending, granted, rank, provedAt, stake, waiting, tier, since, lastBonus, rankOwed, rankScale, t2, t3, t4, t5] = await Promise.all([
     s.paused(), s.today(), s.poolStart(), s.rankValidity(), s.rates(), s.currentScale(),
     s.starOf(wallet), s.pending(wallet), s.granted(wallet),
     r.rankOf(wallet), r.rankProvedAt(wallet), r.stakeOf(wallet), r.airdropOwed(wallet), r.tiers(1),
+    r.rankSince(wallet), r.lastBonusAt(wallet), r.bonusOwed(wallet), r.rankScale(), r.tiers(2), r.tiers(3), r.tiers(4), r.tiers(5),
   ]);
   const info = {
     paused, today: Number(today), poolStart: Number(poolStart), validity: Number(validity),
     rates: Array.from(rates), scale, mine: starRow(mine), pending, granted, waiting,
     needStake: tier.selfStakeNeeded,
+    since: Number(since), lastBonus: Number(lastBonus), rankOwed, rankScale,
+    monthly: [0n, tier, t2, t3, t4, t5].map((t) => (t ? t.monthlyPayout : 0n)),
   };
   info.own = rankRow(info, Number(rank), Number(provedAt), stake);
   return info;
+}
+
+/**
+ * Rank bonus built up since it was last added up, in the contract's way:
+ * the monthly rate for the time that passed, 7 days at most, times this
+ * week's scale. `met` is the rank whose conditions are met now. An estimate:
+ * the contract may still price it a little lower.
+ */
+export function rankBuilding(info, met) {
+  const pay = Math.min(info.own.rank, met);
+  if (!pay) return 0n;
+  const from = info.lastBonus || info.since + DAY;
+  const secs = Math.min(7 * DAY, Math.floor(Date.now() / 1000) - from);
+  return secs > 0 ? (((info.monthly[pay] * BigInt(secs)) / BigInt(30 * DAY)) * info.rankScale) / 10n ** 18n : 0n;
 }
 
 /** A wallet's rank as the Star contract sees it. endDay is the first day it no longer covers. */
