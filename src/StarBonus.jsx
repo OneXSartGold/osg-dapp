@@ -7,11 +7,11 @@ import { readStar, readLegs, legsFor } from "./starSteps.js";
    useLegs  -- the three legs found in this wallet's team.
    Chain reads and rules are in starSteps.js.
 
-   OPEN is off until the launch. While it is off members keep the old
-   Referral page; only a device that opened the app once with ?star=test
-   sees the new page with the Star bonus (?star=off goes back).
+   OPEN shows the new Referral page with the Star bonus to everyone. Set it
+   to false to bring the old page back; ?star=test then still shows the new
+   one on a single device (?star=off goes back).
    ══════════════════════════════════════════════════════════ */
-const OPEN = false;
+const OPEN = true;
 export function starOn() {
   try {
     const v = new URLSearchParams(window.location.search).get("star");
