@@ -69,6 +69,6 @@ export const REFERRAL_CSS = `
 .rp-link{display:flex;gap:10px;align-items:center}.rp-link code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--txt2)}
 /* the assistant button waits half behind the edge, clear of the buttons here */
 @media (max-width:559px){body:has(.rfp) .ai-fab:is([style*="right: 18px"],[style*="auto 18px 96px"]){transform:translateX(32px)}}
-@media (max-width:359px){.rp-art img,.rp-art svg{width:120px;height:120px}.rp-rb{right:74px;top:74px;width:58px;height:58px}.rp-sub{padding-right:126px}.rp-day{padding-right:90px}.rp-keep{flex-wrap:wrap}.rp-dots{grid-template-columns:repeat(10,9px);gap:3px}.rp-dots i{height:9px}.rp-lad img{width:48px;height:48px}.rp-pass img{width:92px}}
+@media (max-width:359px){.rp-art img,.rp-art svg{width:120px;height:120px}.rp-rb{right:74px;top:74px;width:58px;height:58px}.rp-sub{padding-right:126px}.rp-day{padding-right:116px}.rp-keep{flex-wrap:wrap}.rp-dots{grid-template-columns:repeat(10,9px);gap:3px}.rp-dots i{height:9px}.rp-lad img{width:48px;height:48px}.rp-pass img{width:92px}}
 @media (prefers-reduced-motion:reduce){.rp-sheen,.rp-sheet>div{animation:none}}
 `;

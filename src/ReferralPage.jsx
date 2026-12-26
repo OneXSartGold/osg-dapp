@@ -190,13 +190,13 @@ export default function ReferralPage(props) {
       {S || rank ? (
         <>
           <div className="rp-day">
-            {S ? <span>Up to </span> : null}<b>{num(rankDay + starDay)}</b> <span>OSG/day</span>
-            <small>{S && rank ? "Rank " + num(rankDay) + " + Star up to " + num(starDay, 0) : S ? "Star bonus" : tier(rank) ? num(tier(rank).pay, 0) + " OSG a month" : ""}</small>
+            <b>{num(rankDay + starDay)}</b> <span>OSG/day</span>
+            <small>{S && rank ? "Rank " + num(rankDay) + " + Star up to " + num(starDay, 0) : S ? "Star bonus, at the full rate" : tier(rank) ? num(tier(rank).pay, 0) + " OSG a month" : ""}</small>
           </div>
           <div className="rp-keep">
             <div><Ticks ms={left} /><p style={soon ? { color: "var(--rp-on)" } : null}>{info ? which + leftText(left) : "Could not read"}</p></div>
             <div className="rp-bt"><button className="rp-gl" onClick={() => setSheet("rank")}>Details</button>
-              <button className={soon ? "rp-gold" : "rp-gl"} disabled={!canRenew} onClick={() => onRenew(met)}>{busy === "renew" ? "Working…" : "Renew"}</button></div>
+              <button className={soon ? "rp-gold" : "rp-gl"} disabled={!canRenew} onClick={() => onRenew(met)}>{busy === "renew" ? "Wait…" : "Renew"}</button></div>
           </div>
         </>
       ) : (
