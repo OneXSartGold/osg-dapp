@@ -11695,7 +11695,9 @@ function FireworksCanvas({ trigger }) {
     />
   );
 }
-function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider }) {
+function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider, tuck }) {
+  // On a phone's Home the button sits half behind the edge, clear of the buttons in the cards.
+  const edge = tuck && window.innerWidth < 560 ? -14 : 18;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([
     {
@@ -11725,7 +11727,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
   });
   var getBtnPos = function () {
     if (pos) return pos;
-    return { x: window.innerWidth - 18 - 54, y: window.innerHeight - 96 - 54 };
+    return { x: window.innerWidth - edge - 54, y: window.innerHeight - 96 - 54 };
   };
   var onBtnDown = function (e) {
     if (e.target.setPointerCapture) {
@@ -12155,7 +12157,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           position: "fixed",
           left: pos ? pos.x : "auto",
           top: pos ? pos.y : "auto",
-          right: pos ? "auto" : 18,
+          right: pos ? "auto" : edge,
           bottom: pos ? "auto" : 96,
           width: 54,
           height: 54,
@@ -14019,6 +14021,7 @@ export default function App() {
             liveData={data}
             holders={holders}
             polUsd={polUsd}
+            tuck={tab === "dashboard"}
           />
         </div>
       </div>

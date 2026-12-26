@@ -14,15 +14,14 @@ import { readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, st
                   reload; TakeOut and Stake are the screens before them.
    All chain work and safety checks are in makeLpSteps.js and lpOutSteps.js.
 
-   Both switches are off until the launch planned for Sunday 27 Dec 2026,
-   7 pm IST. OPEN shows the box to everyone, OPEN_COINS the "Use my coins"
-   choice in it. While they are off:
+   Open to everyone since the launch on 27 Dec 2026. OPEN shows the box to everyone, OPEN_COINS the "Use my coins"
+   choice in it. If they are ever turned off:
    - a device that opened the app once with ?makelp=test sees everything
      (?makelp=off hides it again)
    - a wallet with an LP job half done still sees its Continue button
    ══════════════════════════════════════════════════════════ */
-const OPEN = false;
-const OPEN_COINS = false;
+const OPEN = true;
+const OPEN_COINS = true;
 // Every coin is in the list. Members can use the ones named here; the others
 // say "Soon". Add a coin's key once it has been tried live: "bnb", "usdte",
 // "eth", "usdtp", "pol". ?makelp=any opens all of these on one device.
@@ -106,7 +105,8 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
       {job && job.step < 6 ? (
         <>
           <div style={{ fontSize: 13, color: C.txt2, margin: "8px 0 0", lineHeight: 1.45 }}>
-            {job.kind === "out" ? "You are taking out LP: " + num(formatUnits(BigInt(job.lp), 18), 4) + " LP."
+            {job.kind === "out" && job.step === 5 ? "Your USDT is on the way to your wallet on BNB Chain."
+              : job.kind === "out" ? "You are taking out LP: " + num(formatUnits(BigInt(job.lp), 18), 4) + " LP."
               : job.kind === "stake" ? "You are staking " + num(formatUnits(BigInt(job.lp), 18), 4) + " LP for " + job.days + " days."
               : job.kind === "mine" ? "You have an LP in progress: " + fmt(job.osgWant) + " of your own OSG."
               : "You have an LP in progress: " + payTxt(job) + " from " + srcOf(job).on + "."}
@@ -652,6 +652,7 @@ function Stake({ C, wallet, polUsd, getReadProvider, onStart }) {
 }
 
 const MIN_OUT = 5;   // dollars; less than this is not worth a bridge
+const LATE = 15 * 60000;   // after this a transfer counts as slow
 // How often to look for the arrival: every 8 seconds for 5 minutes, then every 30.
 const LOOK_FAST = 8000, LOOK_SLOW = 30000, FAST_LOOKS = 38;
 
@@ -882,6 +883,9 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
   }
   if (done) at = steps.length;
   const waiting = step === waitStep;
+  // The bridge cannot be stopped. Forgetting the job is only offered again if it takes very long.
+  const onWay = back && waiting && !ended;
+  const late = onWay && bridgeSent && Date.now() - (job.sent.bridge.at || 0) > LATE;
   const canRun = !waiting && !busy && (!needsQuote || quote);
 
   return (
@@ -951,7 +955,7 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
           {ended ? <div role="alert" style={{ fontSize: 13, color: C.red, lineHeight: 1.45 }}>{ended}</div> : null}
           {err ? <div role="alert" style={{ fontSize: 13, color: C.red, lineHeight: 1.45, margin: "6px 0" }}>{err}</div> : null}
           {waiting ? (
-            !ended ? <div style={{ fontSize: 13.5, color: C.txt, lineHeight: 1.45 }}>{back ? "Waiting for your USDT to arrive on BNB Chain." : "Waiting for your POL to arrive on Polygon."}{" It usually takes less than 2 minutes. This page checks by itself."}</div> : null
+            !ended ? <div style={{ fontSize: 13.5, color: C.txt, lineHeight: 1.45 }}>{back ? "Your USDT is on the way. You can close the app. It will still arrive in your wallet on BNB Chain." : "Waiting for your POL to arrive on Polygon."}{" It usually takes less than 2 minutes. This page checks by itself."}</div> : null
           ) : needsQuote && !quote && err ? (
             <button className="btn-gold" style={{ marginTop: 8 }} onClick={askQuote}>Try again</button>
           ) : (
@@ -962,15 +966,17 @@ export function LpPage({ C, wallet, polUsd, getReadProvider, errText, view, onBa
           {bridgeSent && job.sent.bridge.hash ? (
             <a href={link || "https://scan.li.fi/tx/" + job.sent.bridge.hash} target="_blank" rel="noopener noreferrer" style={{ display: "block", textAlign: "center", fontSize: 13, fontWeight: 700, color: C.gold1, padding: "14px 0 6px" }}>See the transfer ↗</a>
           ) : null}
-          <div style={{ borderTop: "1px solid " + C.line, marginTop: 10, paddingTop: 10, fontSize: 12.5, color: C.txt2, lineHeight: 1.45 }}>
+          {onWay ? null : <div style={{ borderTop: "1px solid " + C.line, marginTop: 10, paddingTop: 10, fontSize: 12.5, color: C.txt2, lineHeight: 1.45 }}>
             {kind === "stake" ? "Until you confirm step 2, the LP stays in your own wallet."
               : "After each step the coins are in your own wallet" + (waiting ? ", except while the bridge is moving them" : "") + ". You can stop and continue later on this device."}
-          </div>
-          {!busy ? (
+          </div>}
+          {onWay ? <button className="btn-ghost" style={{ marginTop: 10 }} onClick={() => leave(onBack)}>Go to Home</button> : null}
+          {!busy && (!onWay || late) ? (
             asking ? (
               <div style={{ marginTop: 10 }}>
                 <div style={{ fontSize: 13, color: C.txt, lineHeight: 1.45 }}>
                   {(kind === "make" && !local) || top ? (bridgeSent ? "The app will forget this progress. Coins that arrived stay in your wallet, and you can finish by hand under Add liquidity in the Miner." : "Cancel this LP? Nothing has been sent to the bridge.")
+                    : onWay ? "This takes longer than usual. The app will forget this progress, but the transfer goes on. Open the transfer page first and keep its link."
                     : sentAny ? "The app will forget this progress. What you have at this point stays in your wallet." : "Cancel? Nothing has been sent."}
                 </div>
                 <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => finish(onBack)}>Yes, stop here</button>
