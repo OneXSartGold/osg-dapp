@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { formatUnits, parseUnits } from "ethers";
 import {
   STAKE_USD, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
@@ -118,7 +117,7 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
   const gb = "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))";
 
   return (
-    <div id="makelp" style={{ marginTop: 12, marginBottom: fresh ? 14 : 0, border: gb, background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))", borderRadius: 16, padding: "14px 12px 12px" }}>
+    <div id="makelp" style={{ position: "relative", zIndex: fresh ? 3 : undefined, marginTop: 12, marginBottom: fresh ? 14 : 0, border: gb, background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))", borderRadius: 16, padding: "14px 12px 12px" }}>
       {fresh && !(job && job.step < 6) ? (
         <div className="nh-seg" role="tablist" aria-label="LP">
           {[["Make LP", false], ["My LP", true]].map(([t, on]) => <button key={t} role="tab" aria-selected={turned === on} onClick={() => setTurned(on)}>{t}</button>)}
@@ -215,12 +214,13 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
   };
   const dot = (key, z) => <span style={{ width: z || 10, height: z || 10, borderRadius: "50%", background: DOT[key], flex: "none" }} />;
   const nameOf = (key) => ((SRC[key] || TRON[key] || { name: key === "osg" ? "OSG" : "OSG + POL" }).name);
-  const placeOf = (key) => { const c = SRC[key] || TRON[key]; return c ? "On " + c.on : key === "osg" ? "Only OSG in your wallet" : "Already in your wallet"; };
-  const shell = { background: C.bg, border: "1px solid " + C.line2, borderRadius: 16, padding: "11px 13px" };
+  const placeOf = (key) => { const c = SRC[key] || TRON[key]; return c ? "On " + c.on : key === "osg" ? (fresh ? "Only OSG" : "Only OSG in your wallet") : fresh ? "Both together" : "Already in your wallet"; };
+  const shell = { position: "relative", background: C.bg, border: "1px solid " + C.line2, borderRadius: 16, padding: "11px 13px" };
   const small2 = { fontSize: 12.5, fontWeight: 600, color: C.txt2 };
   const lpPill = (
     <span style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid " + C.line2, borderRadius: 30, padding: "8px 13px", flex: "none" }}>
-      <span style={{ display: "flex" }}>{dot("mine", 14)}<span style={{ marginLeft: -5, display: "flex" }}>{dot("pol", 14)}</span></span>
+      {fresh ? <span className="nh-pair" aria-hidden="true"><img src={MARK.osg} alt="" className="own" /><img src={MARK.pol} alt="" /></span>
+        : <span style={{ display: "flex" }}>{dot("mine", 14)}<span style={{ marginLeft: -5, display: "flex" }}>{dot("pol", 14)}</span></span>}
       <span style={{ fontWeight: 800, fontSize: 15, color: C.txt }}>LP</span>
     </span>
   );
@@ -279,7 +279,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
       aria-label="Change coin" aria-expanded={open} onClick={() => setOpen(!open)}
       style={{ display: "flex", alignItems: "center", gap: 8, border: "1px solid " + (open ? C.gold2 : C.line2), background: "transparent", borderRadius: 30, padding: "6px 12px", minHeight: 44, cursor: "pointer", fontFamily: "inherit", flex: "none" }}
     >
-      {dot(pick, 14)}
+      {fresh ? <CoinMark k={pick} size={26} /> : dot(pick, 14)}
       <span style={{ textAlign: "left" }}>
         <span style={{ display: "block", fontWeight: 800, fontSize: 15, lineHeight: 1.15, color: C.txt, whiteSpace: "nowrap" }}>{nameOf(pick)}</span>
         {src ? <span style={{ display: "block", fontSize: 10.5, lineHeight: 1.2, color: C.txt2, whiteSpace: "nowrap" }}>{src.on}</span> : null}
@@ -298,7 +298,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
     if (!b || b === "bad") return { t: b ? "Did not load" : "…", usd: 0, wait: !b };
     return { t: have(key), usd: toNum(b.bal * 10n ** BigInt(18 - SRC[key].dec)) * (key === "pol" ? polUsd : b.price) };
   };
-  const list = fresh ? (open ? <CoinSheet keys={LIST.filter(isReady)} pick={pick} wallet={wallet} nameOf={nameOf} placeOf={placeOf} holding={holding} onPick={choose} onClose={() => setOpen(false)} /> : null) : open ? (
+  const list = fresh ? (open ? <CoinList keys={LIST.filter(isReady)} pick={pick} wallet={wallet} nameOf={nameOf} placeOf={placeOf} holding={holding} onPick={choose} onClose={() => setOpen(false)} /> : null) : open ? (
     <div style={{ margin: "10px -13px -11px", borderTop: "1px solid " + C.line2 }}>
       {LIST.filter((k) => k !== "osg" || osgOn()).map((key, i) => (
         <button
@@ -420,35 +420,54 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
   );
 }
 
-// The coins to pay with, in a sheet over the page. What the wallet holds comes first.
-const ICON = { usdt: "₮", usdte: "₮", usdtp: "₮", bnb: "B", eth: "Ξ", pol: "P", osg: "O", mine: "+" };
-const CHAIN = { usdt: "#E0A800", bnb: "#E0A800", usdte: "#6F8BE8", eth: "#6F8BE8", usdtp: "#7B3FE4", pol: "#7B3FE4", osg: "#7B3FE4", mine: "#7B3FE4" };
-function CoinSheet({ keys, pick, wallet, nameOf, placeOf, holding, onPick, onClose }) {
+// A coin's own mark, with a small one for its chain.
+const MARK = { usdt: "/coins/usdt.svg", usdte: "/coins/usdt.svg", usdtp: "/coins/usdt.svg", bnb: "/coins/bnb.svg", eth: "/coins/eth.svg", pol: "/coins/pol.svg", osg: "/favicon.png", mine: "/favicon.png" };
+const CHAIN = { usdt: "/coins/bnb.svg", bnb: "/coins/bnb.svg", usdte: "/coins/eth.svg", eth: "/coins/eth.svg", usdtp: "/coins/pol.svg", pol: "/coins/pol.svg", osg: "/coins/pol.svg", mine: "/coins/pol.svg" };
+function CoinMark({ k, size }) {
+  return (
+    <span className="nh-ic" style={{ width: size, height: size }} aria-hidden="true">
+      <img src={MARK[k]} alt="" width={size} height={size} className={k === "osg" || k === "mine" ? "own" : ""} />
+      <img src={CHAIN[k]} alt="" className="ch" />
+    </span>
+  );
+}
+
+// The coins to pay with: a short list under the button. What the wallet holds
+// comes first; the others wait behind one row.
+function CoinList({ keys, pick, wallet, nameOf, placeOf, holding, onPick, onClose }) {
   const box = useRef(null);
+  const [more, setMore] = useState(false);
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") onClose(); };
+    const off = (e) => { if (box.current && !box.current.contains(e.target) && !e.target.closest('[aria-label="Change coin"]')) onClose(); };
     document.addEventListener("keydown", key);
-    if (box.current) box.current.focus({ preventScroll: true });
-    return () => document.removeEventListener("keydown", key);
+    document.addEventListener("pointerdown", off);
+    if (box.current) {
+      box.current.focus({ preventScroll: true });
+      // Only as much scroll as brings the whole list into view.
+      const b = box.current.getBoundingClientRect().bottom - window.innerHeight + 14;
+      if (b > 0) window.scrollBy({ top: b, behavior: "smooth" });
+    }
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", off); };
   }, []);
   const all = keys.map((key) => ({ key, h: wallet ? holding(key) : { t: "", usd: 0 } }));
   const have = all.filter((x) => x.h.usd >= 0.01).sort((a, b) => b.h.usd - a.h.usd), rest = all.filter((x) => !(x.h.usd >= 0.01));
+  const open = more || !have.length;
   const row = ({ key, h }) => (
     <button key={key} className="nh-coin" aria-pressed={key === pick} onClick={() => onPick(key)}>
-      <span className="nh-ic" style={{ background: DOT[key] }} aria-hidden="true">{ICON[key]}<i style={{ background: CHAIN[key] }} /></span>
+      <CoinMark k={key} size={30} />
       <span><b>{nameOf(key)}</b><small>{placeOf(key)}</small></span>
       <span className="mono"><b>{h.t}</b>{h.usd >= 0.01 ? <small>{"≈ $" + num(h.usd)}</small> : null}</span>
     </button>
   );
-  return createPortal(
-    <div className="nh-back" data-back-closes="" onClick={onClose}>
-      <div className="nh-sheet" role="dialog" aria-modal="true" aria-label="Pay with" tabIndex={-1} ref={box} onClick={(e) => e.stopPropagation()}>
-        <div className="nh-hd"><h2>Pay with</h2><button aria-label="Close" onClick={onClose}>✕</button></div>
-        {have.length ? <><h3>In your wallet</h3>{have.map(row)}</> : null}
-        {rest.length ? <><h3>{have.length ? "Other coins you can use" : "Coins you can use"}</h3>{rest.map(row)}</> : null}
+  return (
+    <>
+      <i hidden data-back-closes="" onClick={onClose} />
+      <div className="nh-list" role="dialog" aria-label="Pay with" tabIndex={-1} ref={box}>
+        {have.map(row)}
+        {open ? rest.map(row) : <button className="nh-more" onClick={() => setMore(true)}>{"Other coins (" + rest.length + ")"}</button>}
       </div>
-    </div>,
-    document.body,
+    </>
   );
 }
 
