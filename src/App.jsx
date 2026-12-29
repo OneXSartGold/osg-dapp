@@ -6,7 +6,7 @@ import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
 import { STAKE_USD } from "./makeLpSteps.js";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
-import { NEW_HOME_CSS, ChainHero, CollectBar, RoundMenu, Welcome, YourOsg, newHomeOn, useStakes, useWalletName } from "./NewHome.jsx";
+import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, newHomeOn, useStakes, useWalletName } from "./NewHome.jsx";
 import { starContract, readStar, readLegs, nextMove } from "./starSteps.js";
 import {
   BrowserProvider,
@@ -2319,7 +2319,7 @@ function EmissionHero() {
   );
 }
 
-function TeamJoin({ wallet, refParam, ensureReady, showToast }) {
+function TeamJoin({ wallet, refParam, ensureReady, showToast, openTeam }) {
   /* register() binds a new member. Term v2's deposit() takes no referrer, so
      a wallet that goes straight there can never gain an upline afterwards --
      this has to happen BEFORE they stake anywhere. The sponsor comes from the
@@ -2432,6 +2432,15 @@ function TeamJoin({ wallet, refParam, ensureReady, showToast }) {
   const joined = upline.exists;
   // Why the button is shut, shown on the button itself.
   const shutText = reg.ok ? "" : upline.failed ? "Checking…" : reg.reason ? "Can't join yet" : "Checking…";
+
+  if (joined && !flash && newHomeOn())
+    return (
+      <div className="nh-team">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" /></svg>
+        <span><b>You are on the team</b><small>Your sponsor {upline.referrer.slice(0, 6) + "…" + upline.referrer.slice(-4)}</small></span>
+        <button onClick={openTeam}>Open Referral</button>
+      </div>
+    );
 
   async function joinAndFlash() {
     const before = upline.exists;
@@ -3292,7 +3301,7 @@ const homeTileK = { fontSize: 11, fontWeight: 600, color: C.txt3, whiteSpace: "n
 // Tile numbers shrink a little on narrow phones so they are never cut off.
 const homeTileV = { fontSize: "clamp(11.5px,3.7vw,14px)", fontWeight: 600, color: C.txt, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
-function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam, stakes, welcome, walletName, setWalletName }) {
+function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam, stakes, welcome, walletName, setWalletName, onCollect, collecting }) {
 
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
@@ -3474,7 +3483,25 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       {newHomeOn() ? (
         <>
           <ChainHero stakes={stakes} getReadProvider={getReadProvider} paused={welcome} plain={<EmissionHero />} />
-          <CollectBar stakes={stakes} onOpen={setTab} />
+          <section className="nh-price" aria-label="OSG price">
+            <div ref={eqRef}>
+              <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
+            </div>
+            <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
+          </section>
+          {wallet ? (
+            <YourOsg
+              wallet={wallet} stakes={stakes} polUsd={polNow} name={walletName} onName={setWalletName} onOpen={setTab}
+              osg={isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
+              pol={isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
+              secured={Number(data.storageReward) || 0} onCollect={onCollect} collecting={collecting}
+            />
+          ) : null}
+          <MakeLpCard
+            key={wallet || "none"} fresh own={{ osg: Number(data.balance) || 0, pol: Number(data.polBalance) || 0 }}
+            C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
+            onOpen={function (view) { setTab(view || "makelp"); }}
+          />
         </>
       ) : (
         <EmissionHero />
@@ -3508,6 +3535,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
+            {newHomeOn() ? <div className="nh-hd"><h2>OSG market</h2><small>QuickSwap V2</small></div> : (
             <div
               style={{
                 margin: "-18px -16px 0",
@@ -3635,6 +3663,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 </span>
               </div>
             </div>
+            )}
             {halv && halv.nextIn > 0 && !halv.stopped
               ? (function () {
                   var s = Math.max(0, Math.floor((halv.nextAt - nowMs) / 1000));
@@ -3768,13 +3797,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 </div>
               </div>
             </div>
-            {wallet && newHomeOn() ? (
-              <YourOsg
-                wallet={wallet} stakes={stakes} polUsd={pol} name={walletName} onName={setWalletName} onOpen={setTab}
-                osg={isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
-                pol={isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
-              />
-            ) : wallet ? (
+            {newHomeOn() ? null : wallet ? (
               <div style={Object.assign({}, homeTile, { marginTop: 6, padding: "9px 10px" })}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: C.txt2 }}>Your wallet</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 6 }}>
@@ -3836,7 +3859,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 ) : null}
               </div>
             )}
-            {makeLpOn(wallet) ? (
+            {newHomeOn() ? null : makeLpOn(wallet) ? (
               <MakeLpCard
                 key={wallet || "none"}
                 C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
@@ -3857,6 +3880,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
         );
       })()}
 
+      {newHomeOn() ? <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} openTeam={function () { setTab("referral"); window.scrollTo(0, 0); }} /> : null}
       {/* OneX Wallet for Android: one link to the official download page (the APK and its SHA-256 live only there). */}
       <div className="card" style={{ marginTop: 14, padding: "14px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -3877,7 +3901,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       </div>
 
       {/* compact Reward Secured */}
-      {wallet && Number(data.storageReward) > 1 && (
+      {!newHomeOn() && wallet && Number(data.storageReward) > 1 && (
         <div
           style={{
             marginTop: 10,
@@ -3953,7 +3977,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       )}
 
       
-      <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} />
+      {newHomeOn() ? null : <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} />}
       <PoolCards wallet={wallet} oldStaked={data.staked} setTab={setTab} />
     </div>
   );
@@ -8619,6 +8643,90 @@ function Earn({ wallet, ensureReady, showToast }) {
 }
 
 
+// Collects the LP rewards of one wallet: the 365-day lock, the 180 / 540-day
+// locks, then the mint. Used by Claim all on the Miner page and by Home.
+async function collectLpRewards({ wallet, ensureReady, showToast, reload, pending365, pendingTiers, onBusy }) {
+  const signer = await ensureReady();
+  if (!signer) return;
+  onBusy(true);
+  // The step that is running, so a failure can be checked on our own nodes.
+  let stage = null;
+  try {
+    const extra = pending365 + pendingTiers;
+    // Check the mint limits before anything is sent: if the claim cannot
+    // mint now, say until when, and spend no gas.
+    const pf0 = await mintPreflight(signer, wallet, extra > 0 ? parseUnits(extra.toFixed(6), 18) : 0n);
+    if (pf0.ok && !(pf0.owed > 0)) {
+      showToast("ℹ️ Nothing to claim yet.");
+      return;
+    }
+    if (pf0.ok && !pf0.fits) {
+      showToast(capMsg(pf0));
+      return;
+    }
+    const mining = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, signer);
+    // LPMining claimAll reverts "no positions" for a wallet that only holds
+    // 180 / 540-day locks, so it runs only when the 365-day lock has reward.
+    if (pending365 > 0) {
+      stage = { addr: ADDRESSES.lpMining, abi: LP_MINING_ABI, fn: "claimAll", args: [], sent: false };
+      try {
+        await mining.claimAll.staticCall();
+        var mined = await mining.claimAll({ gasLimit: (await mining.claimAll.estimateGas()) + 900000n });
+        stage.sent = true;
+        await mined.wait();
+      } catch (e1) {
+        var m1 = (e1 && (e1.shortMessage || e1.reason || e1.message)) || "";
+        var ok1 =
+          m1.toLowerCase().indexOf("no reward") !== -1 ||
+          m1.toLowerCase().indexOf("nothing") !== -1 ||
+          m1.toLowerCase().indexOf("no mining budget") !== -1;
+        if (!ok1) throw e1;
+      }
+    }
+    // 180 / 540-day locks: collect their reward too, before the mint below.
+    if (pendingTiers > 0) {
+      const tc = new Contract(ADDRESSES.lpTiers, LP_TIERS_ABI, signer);
+      stage = { addr: ADDRESSES.lpTiers, abi: LP_TIERS_ABI, fn: "claimAll", args: [], sent: false };
+      try {
+        await tc.claimAll.staticCall();
+        var minedT = await tc.claimAll({ gasLimit: (await tc.claimAll.estimateGas()) + 900000n });
+        stage.sent = true;
+        await minedT.wait();
+      } catch (e3) {
+        var m3 = (e3 && (e3.shortMessage || e3.reason || e3.message)) || "";
+        var ok3 =
+          m3.toLowerCase().indexOf("no reward") !== -1 ||
+          m3.toLowerCase().indexOf("nothing") !== -1 ||
+          m3.toLowerCase().indexOf("no mining budget") !== -1;
+        if (!ok3) throw e3;
+      }
+    }
+    const pf = await mintPreflight(signer, wallet);
+    if (pf.ok && !pf.fits) {
+      showToast(pf.owed > 0 ? capMsg(pf) : "ℹ️ Moved to your secured rewards. Nothing to mint right now.");
+      await reload();
+      return;
+    }
+    showToast("2/2 — Minting OSG to wallet…");
+    const poolC = new Contract(ADDRESSES.pool, POOL_ABI, signer);
+    stage = null;
+    try {
+      await poolC.claim.staticCall();
+      await (await poolC.claim({ gasLimit: (await poolC.claim.estimateGas()) + 900000n, type: 0 })).wait();
+    } catch (e2) {
+      showToast(await mintFailText(signer, wallet, e2));
+      await reload();
+      return;
+    }
+    showToast("💰 Reward claimed!");
+    await reload();
+  } catch (e) {
+    showToast("❌ " + (await txFailText(e, "Claim failed", stage, wallet)));
+  } finally {
+    onBusy(false);
+  }
+}
+
 function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   const TIER = 0; // T1
   const [info, setInfo] = useState({
@@ -9088,86 +9196,11 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
   }
 
   async function doClaim() {
-    const signer = await ensureReady();
-    if (!signer) return;
-    setBusy((b) => ({ ...b, cl: true }));
-    // The step that is running, so a failure can be checked on our own nodes.
-    let stage = null;
-    try {
-      const tierPend = (tierPositions || []).reduce((t, tp) => t + (Number(tp.pending) || 0), 0);
-      const extra = myPending + tierPend;
-      // Check the mint limits before anything is sent: if the claim cannot
-      // mint now, say until when, and spend no gas.
-      const pf0 = await mintPreflight(signer, wallet, extra > 0 ? parseUnits(extra.toFixed(6), 18) : 0n);
-      if (pf0.ok && !(pf0.owed > 0)) {
-        showToast("ℹ️ Nothing to claim yet.");
-        return;
-      }
-      if (pf0.ok && !pf0.fits) {
-        showToast(capMsg(pf0));
-        return;
-      }
-      const mining = new Contract(ADDRESSES.lpMining, LP_MINING_ABI, signer);
-      // LPMining claimAll reverts "no positions" for a wallet that only holds
-      // 180 / 540-day locks, so it runs only when the 365-day lock has reward.
-      if (myPending > 0) {
-        stage = { addr: ADDRESSES.lpMining, abi: LP_MINING_ABI, fn: "claimAll", args: [], sent: false };
-        try {
-          await mining.claimAll.staticCall();
-          var mined = await mining.claimAll({ gasLimit: (await mining.claimAll.estimateGas()) + 900000n });
-          stage.sent = true;
-          await mined.wait();
-        } catch (e1) {
-          var m1 = (e1 && (e1.shortMessage || e1.reason || e1.message)) || "";
-          var ok1 =
-            m1.toLowerCase().indexOf("no reward") !== -1 ||
-            m1.toLowerCase().indexOf("nothing") !== -1 ||
-            m1.toLowerCase().indexOf("no mining budget") !== -1;
-          if (!ok1) throw e1;
-        }
-      }
-      // 180 / 540-day locks: collect their reward too, before the mint below.
-      if ((tierPositions || []).some((tp) => Number(tp.pending) > 0)) {
-        const tc = new Contract(ADDRESSES.lpTiers, LP_TIERS_ABI, signer);
-        stage = { addr: ADDRESSES.lpTiers, abi: LP_TIERS_ABI, fn: "claimAll", args: [], sent: false };
-        try {
-          await tc.claimAll.staticCall();
-          var minedT = await tc.claimAll({ gasLimit: (await tc.claimAll.estimateGas()) + 900000n });
-          stage.sent = true;
-          await minedT.wait();
-        } catch (e3) {
-          var m3 = (e3 && (e3.shortMessage || e3.reason || e3.message)) || "";
-          var ok3 =
-            m3.toLowerCase().indexOf("no reward") !== -1 ||
-            m3.toLowerCase().indexOf("nothing") !== -1 ||
-            m3.toLowerCase().indexOf("no mining budget") !== -1;
-          if (!ok3) throw e3;
-        }
-      }
-      const pf = await mintPreflight(signer, wallet);
-      if (pf.ok && !pf.fits) {
-        showToast(pf.owed > 0 ? capMsg(pf) : "ℹ️ Moved to your secured rewards. Nothing to mint right now.");
-        await loadRead();
-        return;
-      }
-      showToast("2/2 — Minting OSG to wallet…");
-      const poolC = new Contract(ADDRESSES.pool, POOL_ABI, signer);
-      stage = null;
-      try {
-        await poolC.claim.staticCall();
-        await (await poolC.claim({ gasLimit: (await poolC.claim.estimateGas()) + 900000n, type: 0 })).wait();
-      } catch (e2) {
-        showToast(await mintFailText(signer, wallet, e2));
-        await loadRead();
-        return;
-      }
-      showToast("💰 Reward claimed!");
-      await loadRead();
-    } catch (e) {
-      showToast("❌ " + (await txFailText(e, "Claim failed", stage, wallet)));
-    } finally {
-      setBusy((b) => ({ ...b, cl: false }));
-    }
+    await collectLpRewards({
+      wallet, ensureReady, showToast, reload: loadRead, pending365: myPending,
+      pendingTiers: (tierPositions || []).reduce((t, tp) => t + (Number(tp.pending) || 0), 0),
+      onBusy: (on) => setBusy((b) => ({ ...b, cl: on })),
+    });
   }
 
   const rateBps = Number(info.rateBps) || 0;
@@ -11956,10 +11989,12 @@ function FireworksCanvas({ trigger }) {
     />
   );
 }
-function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider }) {
+function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider, askTick }) {
   // On a phone the button sits half behind the edge, clear of the buttons in the cards.
   const edge = window.innerWidth < 560 ? -14 : 18;
   const [open, setOpen] = useState(false);
+  // On the new Home it opens from the Menu, not from a button of its own.
+  useEffect(function () { if (askTick) setOpen(true); }, [askTick]);
   const [msgs, setMsgs] = useState([
     {
       role: "assistant",
@@ -12396,7 +12431,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
 
   return (
     <>
-      <div
+      {newHomeOn() ? null : <div
         className="ai-fab"
         onPointerDown={onBtnDown}
         onPointerMove={onBtnMove}
@@ -12423,7 +12458,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
         }}
       >
         🤖
-      </div>
+      </div>}
 
       {open && (
         <div
@@ -13313,7 +13348,10 @@ export default function App() {
   // change. No wallet, rank 0, or a failed read shows nothing.
   const [myRank, setMyRank] = useState(0);
   // The new Home (see NewHome.jsx). Off for every link but the trial one.
-  const stakes = useStakes(wallet, () => getReadProvider());
+  const [stakeTick, setStakeTick] = useState(0);
+  const stakes = useStakes(wallet, () => getReadProvider(), stakeTick);
+  const [collecting, setCollecting] = useState(false);
+  const [askTick, setAskTick] = useState(0);
   const [walletName, setWalletName] = useWalletName(wallet);
   const [welcome, setWelcome] = useState(newHomeOn);
   const [menuHint, setMenuHint] = useState(false);
@@ -13375,6 +13413,12 @@ export default function App() {
       if (leaving) return;
       if (noWalletRef.current) {
         setNoWallet(false);
+        guard();
+        return;
+      }
+      var sheet = document.querySelector("[data-back-closes]");
+      if (sheet) {
+        sheet.click();
         guard();
         return;
       }
@@ -14127,6 +14171,15 @@ export default function App() {
     welcome={welcome}
     walletName={walletName}
     setWalletName={setWalletName}
+    collecting={collecting}
+    onCollect={function () {
+      var sum = function (keys) { return (stakes ? stakes.rows : []).filter(function (x) { return keys.indexOf(x.key) !== -1; }).reduce(function (n, x) { return n + x.pending; }, 0); };
+      return collectLpRewards({
+        wallet: wallet, ensureReady: ensureReady, showToast: showToast, onBusy: setCollecting,
+        pending365: sum(["lp365"]), pendingTiers: sum(["lp180", "lp540"]),
+        reload: async function () { setStakeTick(function (n) { return n + 1; }); await loadData(wallet); },
+      });
+    }}
     data={data}
     wallet={wallet}
     polUsd={polUsd}
@@ -14235,7 +14288,10 @@ export default function App() {
         </main>
         {/* BOTTOM NAV */}
         {!chatFullscreen && newHomeOn() && (
-          <RoundMenu items={navItems} tab={tab} hint={menuHint} onTab={setTab} />
+          <RoundMenu
+            items={navItems.concat([["ask", <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500l1.700 5.300 5.300 1.700-5.300 1.700L12 18.500l-1.700-5.300L5 11.500l5.300-1.700z" /></svg>, "Ask"]])}
+            tab={tab} hint={menuHint} onTab={function (id) { if (id === "ask") setAskTick(function (n) { return n + 1; }); else setTab(id); }}
+          />
         )}
         {!chatFullscreen && !newHomeOn() && (
           <nav className="nav">
@@ -14274,8 +14330,9 @@ export default function App() {
           </nav>
         )}{" "}
         {/* Hidden, not removed, on the LP screens and in Chat: the button covered their figures and buttons. */}
-        <div style={{ display: tab === "messenger" || tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
+        <div style={{ display: newHomeOn() ? "contents" : tab === "messenger" || tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
           <AIAssistant
+            askTick={askTick}
             wallet={wallet}
             staked={data.staked}
             getReadProvider={getReadProvider}
