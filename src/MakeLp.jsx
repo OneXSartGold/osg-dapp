@@ -5,7 +5,7 @@ import {
   stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT, readMine, stepReady,
   SRC, srcOf, readSource, coinPrice, srcFee, stepAllowFirst, stepFirst,
 } from "./makeLpSteps.js";
-import { newHomeOn } from "./NewHome.jsx";
+import { trialLink } from "./NewHome.jsx";
 import {
   readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, stepSell, stepSendBack, stepStake,
   MAX_SELL_IMPACT, sellPlan, mostOsg, readOsg, stepAllowOsg, stepSellHalf, stepPair,
@@ -26,8 +26,7 @@ import {
    ══════════════════════════════════════════════════════════ */
 const OPEN = true;
 const OPEN_COINS = true;
-// Every coin is in the list. Members can use the ones named here; the others
-// say "Soon". Add a coin's key once it has been tried live: "bnb", "usdte",
+// The other coins are not shown to members. Add a coin's key once it has been tried live: "bnb", "usdte",
 // "eth", "usdtp", "pol". ?makelp=any opens all of these on one device.
 const OPEN_ANY = [];
 // LP from OSG alone: about half is sold for POL first. Tried live by the owner
@@ -46,8 +45,8 @@ function testDevice() {
   }
 }
 function anyOn() {
-  // The new Home shows every coin that works, so the owner can try each one live.
-  if (newHomeOn()) return true;
+  // The trial link shows every coin that works, so the owner can try each one live.
+  if (trialLink()) return true;
   try {
     return testDevice() && localStorage.getItem("osg:makelp:any") === "1";
   } catch (e) {
@@ -452,7 +451,7 @@ function CoinList({ keys, pick, wallet, nameOf, placeOf, holding, onPick, onClos
   }, []);
   const all = keys.map((key) => ({ key, h: wallet ? holding(key) : { t: "", usd: 0 } }));
   const have = all.filter((x) => x.h.usd >= 0.01).sort((a, b) => b.h.usd - a.h.usd), rest = all.filter((x) => !(x.h.usd >= 0.01));
-  const open = more || !have.length;
+  const open = more || !have.length || all.length < 5;
   const row = ({ key, h }) => (
     <button key={key} className="nh-coin" aria-pressed={key === pick} onClick={() => onPick(key)}>
       <CoinMark k={key} size={30} />
