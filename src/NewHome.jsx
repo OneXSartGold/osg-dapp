@@ -1,0 +1,488 @@
+// The new Home for 2027: a full-screen welcome, the gold block chain with the
+// member's own blocks, everything the wallet has staked, a name for the wallet
+// and one round Menu button. For now it shows only on a link with ?home=2027;
+// every other link keeps the Home of today.
+import { Component, useCallback, useEffect, useRef, useState } from "react";
+import { Contract } from "ethers";
+import { ADDRESSES, POOL_ABI, STORAGE_ABI } from "./contracts.js";
+import { readStakes, readyToCollect } from "./homeStakes.js";
+
+const TRIAL = (() => {
+  try { return new URLSearchParams(window.location.search).get("home") === "2027"; } catch (e) { return false; }
+})();
+export const newHomeOn = () => TRIAL;
+
+const keep = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} },
+};
+const num = (v, d = 2) => Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const day = (s) => new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const TONE = { lp540: "var(--purple)", lp365: "var(--green)", lp180: "var(--blue)", old: "var(--txt2)", term: "var(--gold2)", flexi: "var(--txt2)" };
+const TAG = { 540: "#B48BFF", 365: "#46E29A", 180: "#45B8FF" };
+// Locks that have a block of their own in the chain.
+const blocksOf = (stakes) => (stakes ? stakes.rows : []).filter((r) => /^lp\d/.test(r.key)).map((r) => r.days);
+
+/* ---------- reads ---------- */
+
+// undefined = still reading, null = no wallet.
+export function useStakes(wallet, getReadProvider) {
+  const [got, setGot] = useState(undefined);
+  useEffect(() => {
+    if (!TRIAL || !wallet) return;
+    let off = false, timer = 0;
+    const load = async () => {
+      if (!document.hidden) {
+        try {
+          const s = await readStakes(getReadProvider(), wallet);
+          if (off) return;
+          setGot(s);
+          timer = setTimeout(load, 60000);
+          return;
+        } catch (e) {}
+      }
+      if (!off) timer = setTimeout(load, 5000);
+    };
+    load();
+    return () => { off = true; clearTimeout(timer); };
+  }, [wallet]);
+  if (!wallet) return null;
+  return got && got.wallet === wallet ? got : undefined;
+}
+
+// A name for this wallet, kept on this phone only.
+export function useWalletName(wallet) {
+  const key = wallet ? "osg:wname:" + wallet.toLowerCase() : "";
+  const [, again] = useState(0);
+  const save = useCallback((v) => { keep.set(key, String(v).replace(/\s+/g, " ").trim().slice(0, 20)); again((n) => n + 1); }, [key]);
+  return [TRIAL && key ? keep.get(key) || "" : "", save];
+}
+
+function useChain(getReadProvider) {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    let off = false;
+    const load = async () => {
+      if (document.hidden) return;
+      try {
+        const p = getReadProvider();
+        const [st, base, block] = await Promise.all([
+          new Contract(ADDRESSES.rewardStorage, STORAGE_ABI, p).getStats(),
+          new Contract(ADDRESSES.pool, POOL_ABI, p).getDailyBase(),
+          p.getBlockNumber(),
+        ]);
+        if (!off) setS({ rewarded: Number(st.rewarded) / 1e18, daily: Number(base) / 1e18, block: Number(block), at: Date.now() });
+      } catch (e) {}
+    };
+    load();
+    const a = setInterval(load, 30000);
+    // A Polygon block about every two seconds, between two reads.
+    const b = setInterval(() => setS((v) => v && Object.assign({}, v, { block: v.block + 1 })), 2000);
+    return () => { off = true; clearInterval(a); clearInterval(b); };
+  }, []);
+  return s;
+}
+
+/* ---------- 3D ---------- */
+
+// Draws one scene into a box. onReady after the first picture, onFail when
+// this phone cannot draw it or draws it far too slowly.
+function Scene({ kind, mine, label, onReady, onFail, onTag, onPick }) {
+  const box = useRef(null);
+  const live = useRef({});
+  live.current = { mine, onReady, onFail, onTag, onPick };
+  const api = useRef(null);
+  useEffect(() => { if (api.current) api.current.setMine(mine || []); }, [String(mine)]);
+  useEffect(() => {
+    const el = box.current;
+    let X = null, raf = 0, dead = false, seen = true, io = null;
+    const fail = () => {
+      if (dead) return;
+      stop();
+      if (live.current.onFail) live.current.onFail();
+    };
+    const stop = () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      if (io) io.disconnect();
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      api.current = null;
+      try { if (X) X.dispose(); } catch (e) {}
+      X = null;
+      el.replaceChildren();
+    };
+    // A finger turns the scene; a short tap picks a block.
+    const aim = { x: 0, y: 0 }, view = { x: 0, y: 0 };
+    let down = null;
+    const press = (e) => { down = { x: e.clientX, y: e.clientY, a: aim.x, b: aim.y, far: 0 }; };
+    const move = (e) => {
+      if (!down) return;
+      down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+      aim.x = Math.max(-2.2, Math.min(2.2, down.a - (e.clientX - down.x) / 110));
+      aim.y = Math.max(-1, Math.min(1.6, down.b - (e.clientY - down.y) / 160));
+    };
+    const up = (e) => {
+      if (down && down.far < 8 && X && live.current.onPick) {
+        const r = el.getBoundingClientRect();
+        const d = X.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        if (d) live.current.onPick(d);
+      }
+      down = null;
+    };
+    const cancel = () => { down = null; };
+
+    import("./home3d.js").then((m) => {
+      if (dead) return;
+      const w = el.clientWidth, h = el.clientHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cv = document.createElement("canvas");
+      cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+      cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); fail(); });
+      el.replaceChildren(cv);
+      X = m.create(kind, cv, w, h, dpr, live.current.mine || []);
+      api.current = X;
+      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let t0 = 0, mark = 0, n = 0, slow = 0, first = true;
+      const frame = (ts) => {
+        if (dead) return;
+        raf = requestAnimationFrame(frame);
+        if (!seen || document.hidden) { mark = 0; return; }
+        if (!t0) t0 = ts;
+        if (!mark) { mark = ts; n = 0; }
+        view.x += (aim.x - view.x) * 0.1;
+        view.y += (aim.y - view.y) * 0.1;
+        const t = still ? 6.95 : 4 + (ts - t0) / 1000;
+        try {
+          X.render(t, view);
+          if (live.current.onTag) live.current.onTag(X, t);
+        } catch (e) { fail(); return; }
+        if (first) { first = false; mark = 0; if (live.current.onReady) live.current.onReady(); return; }
+        n++;
+        if (ts - mark > 1500) {
+          const fps = (n * 1000) / (ts - mark);
+          mark = 0;
+          if (fps >= 26) { slow = 0; return; }
+          if (++slow < 2) return;
+          if (dpr > 1) { slow = 0; dpr = Math.max(1, dpr - 0.5); X.setDpr(dpr); }
+          else if (kind === "forge" && fps < 9 && slow > 3) fail(); // the welcome is over in seconds, so it is never swapped
+        }
+      };
+      raf = requestAnimationFrame(frame);
+      if (typeof IntersectionObserver !== "undefined") {
+        io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
+        io.observe(el);
+      }
+      if (kind === "forge") el.addEventListener("pointerdown", press);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+    }).catch(fail);
+    return () => { el.removeEventListener("pointerdown", press); if (!dead) stop(); };
+  }, [kind]);
+  return <div ref={box} role="img" aria-label={label} style={{ position: "absolute", inset: 0, touchAction: "pan-y" }} />;
+}
+
+/* ---------- the chain at the top of Home ---------- */
+
+// plain: today's hero, shown when this phone cannot draw the 3D one.
+export function ChainHero({ stakes, getReadProvider, paused, plain }) {
+  const chain = useChain(getReadProvider);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const tag = useRef(null);
+  const mine = blocksOf(stakes);
+  const onTag = (X, t) => {
+    const el = tag.current;
+    if (!el) return;
+    const d = mine.length ? mine[Math.floor(t / 4) % mine.length] : 0;
+    const at = d ? X.tag(d) : null;
+    if (!at || at.x < 0.14 || at.x > 0.86) { el.style.opacity = 0; return; }
+    if (el.dataset.d !== String(d)) { el.dataset.d = d; el.textContent = "Your " + d + " days"; el.style.background = TAG[d]; el.style.setProperty("--k", TAG[d]); }
+    const box = el.parentElement;
+    el.style.opacity = 1;
+    el.style.transform = "translate(" + at.x * box.clientWidth + "px," + Math.max(94, at.y * box.clientHeight - 6) + "px) translate(-50%,-100%)";
+  };
+  const onPick = (d) => {
+    const row = document.getElementById("stake-lp" + d);
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    row.classList.remove("nh-hot");
+    void row.offsetWidth;
+    row.classList.add("nh-hot");
+  };
+  if (failed) return plain;
+  return (
+    <section className="nh-hero" aria-label="OSG earned by the community">
+      {paused ? null : <Scene kind="forge" mine={mine} label="Gold blocks joining a chain, with your own locks on their blocks" onReady={() => setReady(true)} onFail={() => setFailed(true)} onTag={onTag} onPick={onPick} />}
+      {ready || paused ? null : <span className="nh-wait"><span className="spin" /></span>}
+      <span className="nh-tag" ref={tag} aria-hidden="true" />
+      <div className="nh-htop">
+        <div>Earned by the community</div>
+        <b>{chain ? num(chain.rewarded) : "—"}<i>OSG</i></b>
+      </div>
+      <div className="nh-hbot mono">
+        <span>{chain ? num(chain.daily, 0) + " OSG a day" : ""}</span>
+        <span>{chain ? "Polygon block " + num(chain.block, 0) : ""}</span>
+      </div>
+    </section>
+  );
+}
+
+// Opens the page whose own Collect button takes these rewards.
+export function CollectBar({ stakes, onOpen }) {
+  const r = readyToCollect(stakes);
+  if (!r) return null;
+  return (
+    <div className="nh-get">
+      <span><small>{r.label}</small><b>{num(r.amount)} OSG</b></span>
+      <button onClick={() => { onOpen(r.tab); window.scrollTo(0, 0); }}>Collect</button>
+    </div>
+  );
+}
+
+/* ---------- Your OSG ---------- */
+
+function Ring({ tone, part, text }) {
+  const len = 2 * Math.PI * 19;
+  return (
+    <span className="nh-ring mono">
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">
+        <circle cx="23" cy="23" r="19" fill="none" stroke="var(--line2)" strokeWidth="4" />
+        <circle cx="23" cy="23" r="19" fill="none" stroke={tone} strokeWidth="4" strokeLinecap="round" strokeDasharray={Math.max(0.02, Math.min(1, part)) * len + " " + len} />
+      </svg>
+      {text}
+    </span>
+  );
+}
+
+function rowNote(r, now) {
+  if (r.key === "flexi") return "No lock";
+  if (r.key === "old") return r.count > 1 ? r.count + " stakes" : "Since " + day(r.start);
+  if (r.unlock <= now) return r.key === "term" ? "180 days done" : "Lock over";
+  // A Term stake opens after 180 days and once its reward limit is reached.
+  if (r.key === "term") return "180 days end " + day(r.unlock);
+  return (r.count > 1 ? r.count + " stakes, next " : "Unlocks ") + day(r.unlock);
+}
+
+export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen }) {
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState("");
+  const now = Date.now() / 1000;
+  const px = polUsd > 0 && stakes ? polUsd : 0;
+  const usd = (r) => r.amount * (r.unit === "LP" ? stakes.lpPol : stakes.osgPol) * px;
+  const rows = stakes ? stakes.rows : [];
+  const total = rows.reduce((t, r) => t + usd(r), 0);
+  const save = (e) => { e.preventDefault(); onName(text); setEdit(false); };
+  return (
+    <section className="nh-mine" id="your-osg">
+      <div className="nh-hd">
+        <h2>{name || "Your OSG"}</h2>
+        {total > 0 ? <span className="mono">{"Staked ≈ $" + num(total)}</span> : null}
+      </div>
+      {edit ? (
+        <form className="nh-name" onSubmit={save}>
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={20} placeholder="My main wallet" aria-label="Wallet name" autoFocus autoComplete="off" />
+          <button type="submit">Save</button>
+          <small>Only you see this name. It stays on this phone.</small>
+        </form>
+      ) : (
+        <button className="nh-link" onClick={() => { setText(name); setEdit(true); }}>
+          <span className="mono">{wallet.slice(0, 6) + "…" + wallet.slice(-4)}</span>{name ? "Change name" : "Name this wallet"}
+        </button>
+      )}
+      <div className="nh-two">
+        <div><small>OSG in wallet</small><b className="mono">{osg}</b></div>
+        <div><small>POL in wallet</small><b className="mono">{pol}</b></div>
+      </div>
+      {!stakes ? <p className="nh-note">Reading your stakes…</p> : null}
+      {rows.length > 1 && total > 0 ? (
+        <div className="nh-bar" aria-hidden="true">{rows.map((r) => <i key={r.key} style={{ flex: Math.max(usd(r) / total, 0.03), background: TONE[r.key] }} />)}</div>
+      ) : null}
+      {rows.map((r) => (
+        <button key={r.key} id={"stake-" + r.key} className="nh-row" style={{ "--k": TONE[r.key] }} onClick={() => { onOpen(r.tab); window.scrollTo(0, 0); }}>
+          <Ring tone={TONE[r.key]} text={r.days || "OSG"} part={r.unlock > r.start ? (now - r.start) / (r.unlock - r.start) : 1} />
+          <span className="nh-mid"><b>{num(r.amount) + " " + r.unit}</b><small>{r.name}</small><small>{rowNote(r, now)}</small></span>
+          <span className="nh-end">
+            {r.pending >= 0.01 ? <b className="mono">{"+" + num(r.pending) + " OSG"}</b> : null}
+            <small className="mono">{px > 0 ? "≈ $" + num(usd(r)) : "≈ $ —"}</small>
+          </span>
+        </button>
+      ))}
+      {stakes && !rows.length ? (
+        <>
+          <p className="nh-note">Nothing staked yet. Your first LP stake adds your own block to the chain above.</p>
+          <button className="nh-ghost" onClick={() => { onOpen("mining"); window.scrollTo(0, 0); }}>See the locks</button>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/* ---------- the welcome ---------- */
+
+const SEEN = "osg:wel27:trial";
+const HOLD = 5000;
+
+// Nothing here may ever stop the app from opening.
+class Quiet extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onDone(0); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+// The account this browser already shared with the app, asked without any
+// wallet window. null = none; undefined = not known yet.
+function useQuietAccount(wallet) {
+  const [who, setWho] = useState(wallet || undefined);
+  useEffect(() => {
+    if (wallet) { setWho(wallet); return; }
+    let off = false;
+    const set = (a) => { if (!off) setWho((v) => v || a || null); };
+    const id = setTimeout(() => set(null), 2500);
+    try {
+      const e = window.ethereum;
+      if (e && e.request) Promise.resolve(e.request({ method: "eth_accounts" })).then((a) => set(a && a[0]), () => set(null));
+      else set(null);
+    } catch (e) { set(null); }
+    return () => { off = true; clearTimeout(id); };
+  }, [wallet]);
+  return who;
+}
+
+function WelcomePage({ wallet, getReadProvider, onDone }) {
+  const who = useQuietAccount(wallet);
+  const stakes = useStakes(who, getReadProvider);
+  // The trial link goes 1, 2, 3 and starts again, one page each opening.
+  const [step] = useState(() => (Number(keep.get(SEEN)) % 3) + 1);
+  useEffect(() => { keep.set(SEEN, String(step)); }, []);
+  const [drawn, setDrawn] = useState("");
+  const [late, setLate] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [bye, setBye] = useState(false);
+  const left = useRef(HOLD);
+  const fill = useRef(null);
+  useEffect(() => { const id = setTimeout(() => setLate(true), 4500); return () => clearTimeout(id); }, []);
+
+  const own = step > 1 && stakes && stakes.rows.length ? stakes : null;
+  // Pages 2 and 3 wait for the member's own figures, but never long.
+  const go = late || (drawn && (step === 1 || own || who === null || (stakes && !stakes.rows.length)));
+  const end = () => { if (bye) return; setBye(true); setTimeout(() => onDone(step), 450); };
+  useEffect(() => {
+    if (!go || held || bye) return;
+    let raf = 0, last = 0;
+    const tick = (ts) => {
+      // A slow frame counts for no more than a tenth of a second.
+      if (last) left.current -= Math.min(100, ts - last);
+      last = ts;
+      if (fill.current) fill.current.style.width = Math.min(100, 100 - (left.current / HOLD) * 100) + "%";
+      if (left.current <= 0) end(); else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [go, held, bye]);
+
+  const sum = (unit) => own.rows.filter((r) => r.unit === unit).reduce((t, r) => t + r.amount, 0);
+  const locks = own ? own.rows.filter((r) => r.unlock > Date.now() / 1000 && r.key !== "term") : [];
+  let head = "Happy New Year", body = <p>Welcome to 2027 from the OSG team.</p>;
+  if (own && step === 2) {
+    head = "Your 2026";
+    const f = [["First stake", day(own.first)], sum("LP") > 0 ? ["LP staked now", num(sum("LP"))] : null, sum("OSG") > 0 ? ["OSG staked now", num(sum("OSG"))] : null, own.paid >= 0.01 ? ["Stake rewards collected", num(own.paid) + " OSG"] : null];
+    body = <dl>{f.filter(Boolean).map((x) => <div key={x[0]}><dt>{x[0]}</dt><dd>{x[1]}</dd></div>)}</dl>;
+  } else if (own && step === 3) {
+    head = "On into 2027";
+    const first = locks.length ? Math.min(...locks.map((r) => r.unlock)) : 0;
+    body = <p>{locks.length ? (locks.length > 1 ? locks.length + " kinds of lock go" : "Your lock goes") + " with you into 2027. " + (locks.length > 1 || locks[0].count > 1 ? "The first stake" : "It") + " opens on " + day(first) + "." : "Your stake goes with you into 2027."}</p>;
+  }
+  return (
+    <div
+      className={"nh-wel" + (bye ? " bye" : "")} role="dialog" aria-modal="true" aria-label="Welcome to 2027"
+      onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerCancel={() => setHeld(false)} onPointerLeave={() => setHeld(false)} onContextMenu={(e) => e.preventDefault()}
+    >
+      {drawn === "no" ? null : <Scene kind="year" label="Gold blocks forming 2027" onReady={() => setDrawn("yes")} onFail={() => setDrawn("no")} />}
+      {drawn === "no" || (late && !drawn) ? <div className="nh-2027" aria-hidden="true">20<br />27</div> : null}
+      <div className="nh-prog">
+        {[1, 2, 3].map((n) => <i key={n}><b ref={n === step ? fill : null} style={n < step ? { width: "100%" } : null} /></i>)}
+        <button onPointerDown={(e) => e.stopPropagation()} onClick={end}>Skip</button>
+      </div>
+      <div className="nh-wtx"><h2>{head}</h2>{body}</div>
+    </div>
+  );
+}
+
+export function Welcome(props) {
+  return <Quiet onDone={props.onDone}><WelcomePage {...props} /></Quiet>;
+}
+
+/* ---------- one round Menu button ---------- */
+
+// hint: opens by itself once for three seconds, so members see where it is.
+export function RoundMenu({ items, tab, onTab, hint }) {
+  const [open, setOpen] = useState(false);
+  const line = useRef(null);
+  useEffect(() => {
+    if (!hint) return;
+    setOpen(true);
+    const id = setTimeout(() => setOpen(false), 3200);
+    return () => clearTimeout(id);
+  }, [hint]);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e) => { if (line.current && !line.current.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <nav className={"nh-menu" + (open ? " open" : "")} ref={line} aria-label="App menu">
+      <button className="nh-mb" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>Menu
+      </button>
+      <div className="nh-mi" aria-hidden={!open}>
+        {items.map(([id, icon, label]) => (
+          <button key={id} tabIndex={open ? 0 : -1} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => { setOpen(false); onTab(id); }}>
+            {icon}<span>{label}</span>
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export const NEW_HOME_CSS = `
+.nh-hero{position:relative;aspect-ratio:358/318;border-radius:24px;overflow:hidden;background:#0a1526;color:#F6FAFF;margin-bottom:12px;-webkit-user-select:none;user-select:none}
+.nh-hero:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(rgba(4,6,12,.82),transparent 33%,transparent 82%,rgba(4,6,12,.9))}
+.nh-wait{position:absolute;inset:0;display:grid;place-items:center}
+.nh-htop{position:absolute;z-index:2;left:18px;top:15px;pointer-events:none;font-size:13px;font-weight:600;color:#B9D9F0}
+.nh-htop b{display:block;font:800 clamp(27px,8.4vw,33px)/1.15 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#F6FAFF}
+.nh-htop i{font:700 14px 'Hanken Grotesk',sans-serif;color:#F7D27A;margin-left:7px}
+.nh-hbot{position:absolute;z-index:2;left:18px;right:18px;bottom:13px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(10.5px,3.05vw,12px);font-weight:600;color:#D5E3F2;pointer-events:none;white-space:nowrap}
+.nh-tag{position:absolute;z-index:2;left:0;top:0;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#07101c;white-space:nowrap;opacity:0;pointer-events:none}
+.nh-tag:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:var(--k);border-bottom:0}
+.nh-get{display:flex;align-items:center;gap:12px;border-radius:20px;padding:13px 14px;margin-bottom:12px;background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
+.nh-get span{flex:1;min-width:0}.nh-get small{display:block;font-size:13px;font-weight:600}.nh-get b{font:800 25px/1.15 'Bricolage Grotesque',sans-serif}
+.nh-get button{min-height:48px!important;padding:0 20px;border:0;border-radius:14px;background:#1A1207;color:#F8D679;font:700 15px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.nh-mine{margin-top:12px;border:1px solid var(--line2);border-radius:18px;background:var(--bg);padding:13px 12px 8px}
+.nh-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nh-hd h2{margin:0;font:800 19px 'Bricolage Grotesque',sans-serif;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nh-hd span{font-size:13px;font-weight:700;color:var(--gold1);white-space:nowrap}
+.nh-link{display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:700 13px 'Hanken Grotesk',sans-serif;color:var(--gold1);cursor:pointer}.nh-link .mono{font-size:12px;font-weight:500;color:var(--txt2)}
+.nh-name{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.nh-name input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--txt);padding:0 12px;font:600 16px 'Hanken Grotesk',sans-serif}.nh-name button{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--grad);color:#1A1205;font:700 14px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-name small{width:100%;font-size:12.5px;color:var(--txt2)}
+.nh-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:3px}.nh-two div{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:9px 11px}.nh-two small{display:block;font-size:12px;color:var(--txt2)}.nh-two b{font-size:16px;color:var(--txt);overflow-wrap:anywhere}
+.nh-bar{display:flex;gap:4px;height:7px;margin:13px 0 3px}.nh-bar i{border-radius:4px}
+.nh-row{display:flex;align-items:center;gap:11px;width:100%;padding:10px 4px;border:0;border-top:1px solid var(--line);border-radius:12px;background:none;color:var(--txt);text-align:left;font-family:'Hanken Grotesk',sans-serif;cursor:pointer}.nh-bar+.nh-row,.nh-two+.nh-row{border-top:0}
+.nh-row small{display:block;font-size:12px;line-height:1.35;color:var(--txt2)}.nh-row b{display:block;font-size:14.5px}.nh-mid{flex:1;min-width:0}.nh-end{text-align:right;white-space:nowrap;flex:none}.nh-end b{font-size:13px;color:var(--green)}
+.nh-hot{animation:nhhot 2.6s ease-out}@keyframes nhhot{0%,55%{background:color-mix(in srgb,var(--k) 26%,transparent)}100%{background:transparent}}
+.nh-ring{position:relative;flex:none;width:46px;height:46px;display:grid;place-items:center;font-size:12px;font-weight:600}.nh-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.nh-note{font-size:13px;line-height:1.45;color:var(--txt2);margin:11px 2px}.nh-ghost{width:100%;min-height:46px;margin-bottom:6px;border-radius:14px;border:1px solid var(--gold2);background:transparent;color:var(--gold1);font:700 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.nh-wel{position:fixed;z-index:99990;inset:0;margin:0 auto;max-width:460px;overflow:hidden;background:linear-gradient(#04060c,#0a1a33 48%,#05070d 90%);color:#F6FAFF;transition:opacity .45s,transform .45s;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.nh-wel.bye{opacity:0;transform:scale(1.05)}
+.nh-2027{position:absolute;inset:9% 0 auto;text-align:center;font:800 min(52vw,240px)/.84 'Bricolage Grotesque',sans-serif;background:linear-gradient(#FFE9A8,#D49428);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nh-prog{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:center;gap:8px}.nh-prog i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.nh-prog i b{display:block;height:100%;width:0;background:#F7D27A}.nh-prog button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(4,6,12,.72);color:#D5E3F2;font:600 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.nh-wtx{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:70px 22px calc(26px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(5,7,13,.93) 42%);pointer-events:none}.nh-wtx h2{margin:0 0 7px;font:800 clamp(32px,10.6vw,46px)/1.02 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#FFD982}.nh-wtx p{margin:0 auto;max-width:32ch;font-size:16.5px;line-height:1.45;color:#D3E0EE}.nh-wtx dl{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 14px;margin:0}.nh-wtx dl div{flex:1 1 42%}.nh-wtx dt{font-size:13px;color:#B9CADC}.nh-wtx dd{margin:0;font-size:18px;font-weight:700}
+.nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1)}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
+.nh-mb{position:absolute;right:0;top:0;width:60px;height:60px;display:grid;justify-items:center;align-content:center;border:0;padding:0;background:none;color:#1A1207;font:700 12px/1.1 'Hanken Grotesk',sans-serif;cursor:pointer;transition:opacity .15s}.nh-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nh-mi{position:absolute;right:0;top:0;bottom:0;width:min(432px,calc(100vw - 28px));display:flex;padding:0 6px;box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s .08s}.open .nh-mi{opacity:1;visibility:visible}.open .nh-mb{opacity:0;visibility:hidden}
+.nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}
+@media (prefers-reduced-motion:reduce){.nh-menu,.nh-wel,.nh-hot{transition:none;animation:none}}
+`;
