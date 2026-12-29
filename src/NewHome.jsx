@@ -58,8 +58,10 @@ export function useWalletName(wallet) {
   return [TRIAL && key ? keep.get(key) || "" : "", save];
 }
 
+let lastChain = null;   // so the figures are there at once on coming back to Home
 function useChain(getReadProvider) {
-  const [s, setS] = useState(null);
+  const [s, setS] = useState(lastChain);
+  if (s) lastChain = s;
   useEffect(() => {
     let off = false;
     const load = async () => {
@@ -71,7 +73,7 @@ function useChain(getReadProvider) {
           new Contract(ADDRESSES.pool, POOL_ABI, p).getDailyBase(),
           p.getBlockNumber(),
         ]);
-        if (!off) setS({ rewarded: Number(st.rewarded) / 1e18, daily: Number(base) / 1e18, block: Number(block), at: Date.now() });
+        if (!off) setS({ rewarded: Number(st.rewarded) / 1e18, claimed: Number(st.claimed) / 1e18, pending: Number(st.pendingTotal) / 1e18, daily: Number(base) / 1e18, block: Number(block), at: Date.now() });
       } catch (e) {}
     };
     load();
@@ -232,6 +234,8 @@ function Scene({ kind, mine, label, onReady, onFail, onTag, onPick, onTap, onBoo
 
 /* ---------- the chain at the top of Home ---------- */
 
+const EMISSION = 22540000;   // OSG set aside for rewards, as in EmissionHero
+
 // plain: today's hero, shown when this phone cannot draw the 3D one.
 export function ChainHero({ stakes, getReadProvider, paused, plain }) {
   const chain = useChain(getReadProvider);
@@ -248,7 +252,7 @@ export function ChainHero({ stakes, getReadProvider, paused, plain }) {
     if (el.dataset.d !== String(d)) { el.dataset.d = d; el.textContent = "Your " + d + " days"; el.style.background = TAG[d]; el.style.setProperty("--k", TAG[d]); }
     const box = el.parentElement;
     el.style.opacity = 1;
-    el.style.transform = "translate(" + at.x * box.clientWidth + "px," + Math.max(94, at.y * box.clientHeight - 6) + "px) translate(-50%,-100%)";
+    el.style.transform = "translate(" + at.x * box.clientWidth + "px," + Math.max(122, at.y * box.clientHeight - 6) + "px) translate(-50%,-100%)";
   };
   const onPick = (d) => {
     const row = document.getElementById("stake-lp" + d);
@@ -265,12 +269,12 @@ export function ChainHero({ stakes, getReadProvider, paused, plain }) {
       {ready || paused ? null : <span className="nh-wait"><span className="spin" /></span>}
       <span className="nh-tag" ref={tag} aria-hidden="true" />
       <div className="nh-htop">
-        <div>Earned by the community</div>
+        <div><span>Earned by the community</span><span className="mono">{chain ? "Block " + num(chain.block, 0) : ""}</span></div>
         <b>{chain ? num(chain.rewarded) : "—"}<i>OSG</i></b>
+        {chain ? <div><span><u>{num(chain.claimed, 0)}</u> claimed</span><span><u>{num(chain.pending, 0)}</u> still unclaimed</span></div> : null}
       </div>
       <div className="nh-hbot mono">
-        <span>{chain ? num(chain.daily, 0) + " OSG a day" : ""}</span>
-        <span>{chain ? "Polygon block " + num(chain.block, 0) : ""}</span>
+        {chain ? <><span>{num((chain.rewarded / EMISSION) * 100) + "% of " + num(EMISSION, 0)}</span><span>{num(chain.daily, 0) + " OSG a day"}</span><i><b style={{ width: Math.max(1, (chain.rewarded / EMISSION) * 100) + "%" }} /></i></> : null}
       </div>
     </section>
   );
@@ -296,7 +300,7 @@ function rowNote(r, now) {
   if (r.key === "old") return r.count > 1 ? r.count + " stakes" : "Since " + day(r.start);
   if (r.unlock <= now) return r.key === "term" ? "180 days done" : "Lock over";
   // A Term stake opens after 180 days and once its reward limit is reached.
-  if (r.key === "term") return "180 days end " + day(r.unlock);
+  if (r.key === "term") return "Earliest " + day(r.unlock);
   return (r.count > 1 ? r.count + " stakes, next " : "Unlocks ") + day(r.unlock);
 }
 
@@ -308,9 +312,14 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
   const usd = (r) => r.amount * (r.unit === "LP" ? stakes.lpPol : stakes.osgPol) * px;
   const rows = stakes ? stakes.rows : [];
   const total = rows.reduce((t, r) => t + usd(r), 0);
-  // Exactly what the Collect button takes: LP rewards and what is already secured.
-  const lpDue = rows.filter((r) => /^lp\d/.test(r.key)).reduce((t, r) => t + r.pending, 0);
-  const due = stakes ? lpDue + secured : 0;
+  // Exactly what the Collect button takes: LP and Term rewards, and what is already secured.
+  const d = stakes ? stakes.due : { lp365: 0, tiers: 0, term: 0 };
+  const due = stakes ? d.lp365 + d.tiers + d.term + secured : 0;
+  const parts = [["LP", d.lp365 + d.tiers], ["Term", d.term], ["Secured earlier", secured]].filter((x) => x[1] >= 0.01);
+  const asks = (d.lp365 > 0) + (d.tiers > 0) + (d.term > 0) + 1;
+  const dollars = (v) => <small className="mono">{v > 0 ? "≈ $" + num(v) : "≈ $ —"}</small>;
+  const plain = (v) => Number(String(v).replace(/,/g, "")) || 0;
+  const worth = { osg: dollars(px ? plain(osg) * stakes.osgPol * px : 0), pol: dollars(plain(pol) * polUsd) };
   const save = (e) => { e.preventDefault(); onName(text); setEdit(false); };
   return (
     <section className="nh-mine" id="your-osg">
@@ -330,8 +339,8 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
         </button>
       )}
       <div className="nh-two">
-        <div><small>OSG in wallet</small><b className="mono">{osg}</b></div>
-        <div><small>POL in wallet</small><b className="mono">{pol}</b></div>
+        <div><small>OSG in wallet</small><b className="mono">{osg}</b>{worth.osg}</div>
+        <div><small>POL in wallet</small><b className="mono">{pol}</b>{worth.pol}</div>
       </div>
       {!stakes ? <p className="nh-note">Reading your stakes…</p> : null}
       {rows.length > 1 && total > 0 ? (
@@ -340,8 +349,9 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
       {due >= 0.01 ? (
         <div className="nh-get">
           <span>
-            <small>Ready to collect</small><b>{num(due)} OSG</b>
-            {secured >= 0.01 && lpDue >= 0.01 ? <small>{num(lpDue) + " from LP, " + num(secured) + " secured earlier"}</small> : null}
+            <small>Total ready to collect</small><b>{num(due)} OSG</b>
+            {parts.length > 1 ? <small>{parts.map((x) => x[0] + " " + num(x[1])).join(" + ")}</small> : null}
+            <small>{asks + (asks > 1 ? " approvals" : " approval") + (due > 500 ? ", up to 500 OSG at a time" : "")}</small>
           </span>
           <button onClick={onCollect} disabled={collecting}>{collecting ? <span className="spin" /> : "Collect"}</button>
         </div>
@@ -473,20 +483,15 @@ export function Welcome(props) {
 export function RoundMenu({ items, tab, onTab, hint }) {
   const [open, setOpen] = useState(false);
   const line = useRef(null);
-  // Out of the way while reading down; back with the first move up.
-  const [away, setAway] = useState(false);
+  // Whole for a moment on each page, then half behind the edge, clear of the
+  // buttons in the cards. One tap opens it either way.
+  const [tucked, setTucked] = useState(false);
   useEffect(() => {
-    let y = window.scrollY;
-    const on = () => {
-      const n = window.scrollY;
-      if (Math.abs(n - y) < 8) return;
-      setAway(n > y && n > 60);
-      y = n;
-    };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
-  useEffect(() => setAway(false), [tab]);
+    setTucked(false);
+    if (open) return;
+    const id = setTimeout(() => setTucked(true), 2500);
+    return () => clearTimeout(id);
+  }, [tab, open]);
   useEffect(() => {
     if (!hint) return;
     setOpen(true);
@@ -502,9 +507,9 @@ export function RoundMenu({ items, tab, onTab, hint }) {
     return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", key); };
   }, [open]);
   return (
-    <nav className={"nh-menu" + (open ? " open" : away ? " away" : "")} ref={line} aria-label="App menu">
+    <nav className={"nh-menu" + (open ? " open" : tucked ? " tuck" : "")} ref={line} aria-label="App menu">
       <button className="nh-mb" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>Menu
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg><span>Menu</span>
       </button>
       <div className="nh-mi" aria-hidden={!open}>
         {items.map(([id, icon, label]) => (
@@ -518,14 +523,16 @@ export function RoundMenu({ items, tab, onTab, hint }) {
 }
 
 export const NEW_HOME_CSS = `
-.topbar{padding-top:9px!important;padding-bottom:9px!important}.topbar .brand{flex-direction:row!important;align-items:center!important;gap:10px!important}.topbar .brand>div:last-child{display:none}
-.nh-hero{position:relative;aspect-ratio:358/284;border-radius:24px;overflow:hidden;background:#0a1526;color:#F6FAFF;margin-bottom:12px;-webkit-user-select:none;user-select:none}
-.nh-hero:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(rgba(4,6,12,.82),transparent 33%,transparent 82%,rgba(4,6,12,.9))}
+.topbar{padding-top:9px!important;padding-bottom:9px!important}.topbar .brand{flex-direction:row!important;align-items:center!important;gap:10px!important}.topbar .brand{display:grid!important;grid-template-columns:auto 1fr;column-gap:10px!important;row-gap:0!important}.topbar .brand>img{grid-row:1/3}.topbar .brand>.name{align-self:end;line-height:1.1}.topbar .brand>div:last-child{align-self:start;font-size:7px!important;letter-spacing:1.1px!important;margin-top:3px!important}
+.nh-hero{position:relative;aspect-ratio:358/292;border-radius:24px;overflow:hidden;background:#0a1526;color:#F6FAFF;margin-bottom:12px;-webkit-user-select:none;user-select:none}
+.nh-hero:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(rgba(4,6,12,.88),rgba(4,6,12,.62) 24%,transparent 44%,transparent 82%,rgba(4,6,12,.9))}
 .nh-wait{position:absolute;inset:0;display:grid;place-items:center}
-.nh-htop{position:absolute;z-index:2;left:18px;top:15px;pointer-events:none;font-size:13px;font-weight:600;color:#B9D9F0}
+.nh-htop>div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}.nh-htop>div+b+div{justify-content:flex-start;gap:14px;font-size:12.5px;color:#C9D9EA}.nh-htop u{text-decoration:none;color:#F7D27A;font-weight:700}.nh-htop .mono{font-size:11.5px;font-weight:500;color:#B9CADC}
+.nh-hbot>i{position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:2px;background:rgba(255,255,255,.18)}.nh-hbot>i b{display:block;height:100%;border-radius:2px;background:#F7D27A}
+.nh-htop{position:absolute;z-index:2;left:18px;right:18px;top:14px;pointer-events:none;font-size:13px;font-weight:600;color:#B9D9F0}
 .nh-htop b{display:block;font:800 clamp(27px,8.4vw,33px)/1.15 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#F6FAFF}
 .nh-htop i{font:700 14px 'Hanken Grotesk',sans-serif;color:#F7D27A;margin-left:7px}
-.nh-hbot{position:absolute;z-index:2;left:18px;right:18px;bottom:13px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(10.5px,3.05vw,12px);font-weight:600;color:#D5E3F2;pointer-events:none;white-space:nowrap}
+.nh-hbot{position:absolute;z-index:2;left:18px;right:18px;bottom:15px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(10.5px,3.05vw,12px);font-weight:600;color:#D5E3F2;pointer-events:none;white-space:nowrap}
 .nh-tag{position:absolute;z-index:2;left:0;top:0;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#07101c;white-space:nowrap;opacity:0;pointer-events:none}
 .nh-tag:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:var(--k);border-bottom:0}
 .nh-get{display:flex;align-items:center;gap:12px;border-radius:16px;padding:11px 12px;margin:12px 0 4px;background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
@@ -536,7 +543,7 @@ export const NEW_HOME_CSS = `
 .nh-price{display:flex;align-items:center;gap:8px;padding:2px 4px}.nh-price div{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;overflow:hidden;white-space:nowrap;font-family:'Bricolage Grotesque',sans-serif}.nh-price b{font-weight:800;color:var(--txt)}.nh-price i{font-style:normal;color:var(--txt3);font-size:.8em}.nh-price>span{flex:none;font-size:12.5px;font-weight:700;border-radius:9px;padding:4px 8px}
 .nh-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.nh-seg button{min-height:42px;border:0;border-radius:11px;background:none;color:var(--txt2);font:700 14.5px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-seg [aria-selected=true]{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
 .nh-hd small{font-size:12px;color:var(--txt2)}
-.nh-team{display:flex;align-items:center;gap:11px;margin-top:14px;border:1px solid var(--line2);border-radius:18px;background:var(--card);padding:12px 13px}.nh-team svg{flex:none;width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:color-mix(in srgb,var(--green) 18%,transparent);fill:none;stroke:var(--green);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.nh-team span{flex:1;min-width:0}.nh-team b{display:block;font-size:14.5px;color:var(--txt)}.nh-team small{font-size:12.5px;color:var(--txt2)}.nh-team button{border:0;background:none;color:var(--gold1);font:700 13px 'Hanken Grotesk',sans-serif;cursor:pointer;padding:0 2px}
+.nh-team{display:flex;align-items:center;gap:11px;margin-top:14px;border:1px solid var(--line2);border-radius:18px;background:var(--card);padding:12px 13px}.nh-team svg{flex:none;width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:color-mix(in srgb,var(--green) 18%,transparent);fill:none;stroke:var(--green);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.nh-team span{flex:1;min-width:0}.nh-team small{white-space:nowrap}.nh-team b{display:block;font-size:14.5px;color:var(--txt)}.nh-team small{font-size:12.5px;color:var(--txt2)}.nh-team button{border:0;background:none;color:var(--gold1);font:700 13px 'Hanken Grotesk',sans-serif;cursor:pointer;padding:0 2px}
 .nh-back{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;animation:nhfade .18s}.nh-sheet{width:100%;max-width:460px;max-height:82vh;max-height:82dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--card);border:1px solid var(--line2);border-bottom:0;border-radius:24px 24px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));outline:0;animation:nhup .24s cubic-bezier(.2,.9,.3,1)}@keyframes nhfade{from{opacity:0}}@keyframes nhup{from{transform:translateY(60px)}}
 .nh-sheet .nh-hd{align-items:center;padding:0 4px}.nh-sheet .nh-hd button{width:44px;height:44px;border:0;background:none;color:var(--txt2);font-size:17px;cursor:pointer}.nh-sheet h3{margin:8px 6px 3px;font:600 12.5px 'Hanken Grotesk',sans-serif;color:var(--txt2)}
 .nh-coin{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:7px 8px;border:1px solid transparent;border-radius:15px;background:none;color:var(--txt);text-align:left;font-family:'Hanken Grotesk',sans-serif;cursor:pointer}.nh-coin[aria-pressed=true]{border-color:var(--gold2);background:color-mix(in srgb,var(--gold2) 12%,transparent)}.nh-coin>span:nth-child(2){flex:1;min-width:0}.nh-coin>span:last-child{text-align:right}.nh-coin b{display:block;font-size:15px}.nh-coin .mono b{font-size:13.5px;font-weight:600}.nh-coin small{display:block;font-size:12.5px;color:var(--txt2)}
@@ -556,9 +563,10 @@ export const NEW_HOME_CSS = `
 .nh-prog{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:center;gap:8px}.nh-prog i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.nh-prog i b{display:block;height:100%;width:0;background:#F7D27A}.nh-prog button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(4,6,12,.72);color:#D5E3F2;font:600 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
 .nh-wtx{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:70px 22px calc(26px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(5,7,13,.93) 42%);pointer-events:none}.nh-wtx h2{margin:0 0 7px;font:800 clamp(32px,10.6vw,46px)/1.02 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#FFD982}.nh-wtx p{margin:0 auto;max-width:32ch;font-size:16.5px;line-height:1.45;color:#D3E0EE}.nh-wtx dl{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 14px;margin:0}.nh-wtx dl div{flex:1 1 42%}.nh-wtx dt{font-size:13px;color:#B9CADC}.nh-wtx dd{margin:0;font-size:18px;font-weight:700}
 .nh-wtx small{display:block;margin-top:11px;font-size:13px;font-weight:600;color:#B9CADC}
-.nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1),transform .25s}.nh-menu.away{transform:translateY(120px)}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
+.nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1),transform .25s}.nh-menu.tuck{transform:translateX(44px)}.nh-menu .nh-mb{transition:opacity .15s,transform .25s}.nh-menu.tuck .nh-mb{transform:translateX(-14px)}.nh-menu.tuck .nh-mb span{display:none}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
 .nh-mb{position:absolute;right:0;top:0;width:60px;height:60px;display:grid;justify-items:center;align-content:center;border:0;padding:0;background:none;color:#1A1207;font:700 12px/1.1 'Hanken Grotesk',sans-serif;cursor:pointer;transition:opacity .15s}.nh-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nh-mi{position:absolute;right:0;top:0;bottom:0;width:min(432px,calc(100vw - 28px));display:flex;padding:0 6px;box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s .08s}.open .nh-mi{opacity:1;visibility:visible}.open .nh-mb{opacity:0;visibility:hidden}
 .nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}
+@media(max-width:350px){.topbar .rk-chip{display:none!important}}
 @media (prefers-reduced-motion:reduce){.nh-menu,.nh-wel,.nh-hot{transition:none;animation:none}}
 `;

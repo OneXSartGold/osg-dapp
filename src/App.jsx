@@ -2437,7 +2437,7 @@ function TeamJoin({ wallet, refParam, ensureReady, showToast, openTeam }) {
     return (
       <div className="nh-team">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" /></svg>
-        <span><b>You are on the team</b><small>Your sponsor {upline.referrer.slice(0, 6) + "…" + upline.referrer.slice(-4)}</small></span>
+        <span><b>You are on the team</b><small>Sponsor {upline.referrer.slice(0, 6) + "…" + upline.referrer.slice(-4)}</small></span>
         <button onClick={openTeam}>Open Referral</button>
       </div>
     );
@@ -3535,7 +3535,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
-            {newHomeOn() ? <div className="nh-hd"><h2>OSG market</h2><small>QuickSwap V2</small></div> : (
+            {newHomeOn() ? <div className="nh-hd"><h2>OSG market</h2><small className="mono">{pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : ""}</small></div> : (
             <div
               style={{
                 margin: "-18px -16px 0",
@@ -8644,15 +8644,17 @@ function Earn({ wallet, ensureReady, showToast }) {
 
 
 // Collects the LP rewards of one wallet: the 365-day lock, the 180 / 540-day
-// locks, then the mint. Used by Claim all on the Miner page and by Home.
-async function collectLpRewards({ wallet, ensureReady, showToast, reload, pending365, pendingTiers, onBusy }) {
+// locks, then the mint. Used by Claim all on the Miner page and by Home, which
+// also passes the Term reward.
+async function collectLpRewards({ wallet, ensureReady, showToast, reload, pending365, pendingTiers, pendingTerm = 0, onBusy }) {
   const signer = await ensureReady();
   if (!signer) return;
   onBusy(true);
   // The step that is running, so a failure can be checked on our own nodes.
   let stage = null;
+  let moved = false;   // a step already went through
   try {
-    const extra = pending365 + pendingTiers;
+    const extra = pending365 + pendingTiers + pendingTerm;
     // Check the mint limits before anything is sent: if the claim cannot
     // mint now, say until when, and spend no gas.
     const pf0 = await mintPreflight(signer, wallet, extra > 0 ? parseUnits(extra.toFixed(6), 18) : 0n);
@@ -8674,6 +8676,7 @@ async function collectLpRewards({ wallet, ensureReady, showToast, reload, pendin
         var mined = await mining.claimAll({ gasLimit: (await mining.claimAll.estimateGas()) + 900000n });
         stage.sent = true;
         await mined.wait();
+        moved = true;
       } catch (e1) {
         var m1 = (e1 && (e1.shortMessage || e1.reason || e1.message)) || "";
         var ok1 =
@@ -8692,6 +8695,7 @@ async function collectLpRewards({ wallet, ensureReady, showToast, reload, pendin
         var minedT = await tc.claimAll({ gasLimit: (await tc.claimAll.estimateGas()) + 900000n });
         stage.sent = true;
         await minedT.wait();
+        moved = true;
       } catch (e3) {
         var m3 = (e3 && (e3.shortMessage || e3.reason || e3.message)) || "";
         var ok3 =
@@ -8699,6 +8703,17 @@ async function collectLpRewards({ wallet, ensureReady, showToast, reload, pendin
           m3.toLowerCase().indexOf("nothing") !== -1 ||
           m3.toLowerCase().indexOf("no mining budget") !== -1;
         if (!ok3) throw e3;
+      }
+    }
+    // Term stakes: claimAll takes every position of the wallet, closed ones too.
+    if (pendingTerm > 0) {
+      stage = {};
+      try {
+        await sendChecked(new Contract(ADDRESSES.termStaking, TERM_STAKING_ABI, signer), "claimAll", [], stage);
+        moved = true;
+      } catch (e4) {
+        var m4 = ((e4 && (e4.shortMessage || e4.reason || e4.message)) || "").toLowerCase();
+        if (!/nothing|no mining budget/.test(m4)) throw e4;
       }
     }
     const pf = await mintPreflight(signer, wallet);
@@ -8721,6 +8736,11 @@ async function collectLpRewards({ wallet, ensureReady, showToast, reload, pendin
     showToast("💰 Reward claimed!");
     await reload();
   } catch (e) {
+    if (moved) {
+      showToast("⚠️ Not finished. The part you confirmed is safe in your secured rewards. Press the button again for the rest.");
+      await reload();
+      return;
+    }
     showToast("❌ " + (await txFailText(e, "Claim failed", stage, wallet)));
   } finally {
     onBusy(false);
@@ -14173,10 +14193,10 @@ export default function App() {
     setWalletName={setWalletName}
     collecting={collecting}
     onCollect={function () {
-      var sum = function (keys) { return (stakes ? stakes.rows : []).filter(function (x) { return keys.indexOf(x.key) !== -1; }).reduce(function (n, x) { return n + x.pending; }, 0); };
+      var due = (stakes && stakes.due) || { lp365: 0, tiers: 0, term: 0 };
       return collectLpRewards({
         wallet: wallet, ensureReady: ensureReady, showToast: showToast, onBusy: setCollecting,
-        pending365: sum(["lp365"]), pendingTiers: sum(["lp180", "lp540"]),
+        pending365: due.lp365, pendingTiers: due.tiers, pendingTerm: due.term,
         reload: async function () { setStakeTick(function (n) { return n + 1; }); await loadData(wallet); },
       });
     }}
