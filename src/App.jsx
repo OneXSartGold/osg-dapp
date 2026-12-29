@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, Component } from "react";
+import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
 import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
@@ -10041,6 +10042,7 @@ function Messenger({
   showToast,
   t,
   onScreenChange,
+  onConnect,
 }) {
   const CHAT_THEMES = {
     midnight: {
@@ -10543,6 +10545,10 @@ function Messenger({
     setActiveAddr(null);
   };
   const openNewChat = function () {
+    if (!wallet) {
+      onConnect();
+      return;
+    }
     setNewChatOpen(true);
     setNewAddrInput("");
   };
@@ -10800,7 +10806,8 @@ function Messenger({
         </div>
       )}
 
-      {viewer && (
+      {/* In document.body: .page keeps its animation's transform, which would trap a fixed layer inside it. */}
+      {viewer && createPortal(
         <div
           onClick={() => setViewer(null)}
           style={{
@@ -10869,7 +10876,8 @@ function Messenger({
               objectFit: "contain",
             }}
           />
-        </div>
+        </div>,
+        document.body,
       )}
 
       {screen === "list" ? (
@@ -10952,7 +10960,10 @@ function Messenger({
                   marginTop: 30,
                 }}
               >
-                👆 {t.connectSee}
+                Connect your wallet to read and send messages.
+                <button className="btn-gold" style={{ display: "block", width: "auto", margin: "16px auto 0", padding: "12px 22px" }} onClick={onConnect}>
+                  Connect Wallet
+                </button>
               </div>
             ) : conversations.length === 0 ? (
               <div
@@ -10990,7 +11001,7 @@ function Messenger({
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        color: C.gold1,
+                        color: "#F7D27A",
                         fontWeight: 800,
                         fontSize: 14,
                         fontFamily: "monospace",
@@ -11086,9 +11097,11 @@ function Messenger({
               display: "flex",
               alignItems: "center",
               gap: 10,
-              padding: "6px 2px",
-              marginBottom: 8,
-              position: "relative",
+              padding: "6px 12px",
+              position: "sticky",
+              top: 0,
+              zIndex: 5,
+              background: C.bg,
             }}
           >
             <button
@@ -11113,7 +11126,7 @@ function Messenger({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: C.gold1,
+                color: "#F7D27A",
                 fontWeight: 800,
                 fontSize: 12,
                 fontFamily: "monospace",
@@ -11624,7 +11637,7 @@ function Messenger({
         </div>
       )}
 
-      {newChatOpen && (
+      {newChatOpen && createPortal(
         <div
           onClick={closeNewChat}
           style={{
@@ -11644,7 +11657,7 @@ function Messenger({
               margin: "0 auto",
               background: C.card2,
               borderRadius: "20px 20px 0 0",
-              padding: "20px 18px 26px",
+              padding: "20px 18px calc(26px + env(safe-area-inset-bottom))",
             }}
           >
             <div
@@ -11680,12 +11693,36 @@ function Messenger({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
 }
 
+// Shows an assistant reply: paragraphs, "- " and "1. " lists and **bold**.
+// Everything is plain text in React elements, never HTML.
+function ReplyText({ text }) {
+  const bold = function (line) {
+    return line.split(/\*\*(.+?)\*\*/g).map(function (part, i) {
+      return i % 2 ? <b key={i}>{part}</b> : part.replace(/\*\*/g, "");
+    });
+  };
+  return String(text || "").split("\n").map(function (raw, i) {
+    const line = raw.trim();
+    if (!line) return <div key={i} style={{ height: 6 }} />;
+    const item = /^([-*•]|\d+[.)])\s+(.*)$/.exec(line);
+    if (item)
+      return (
+        <div key={i} style={{ display: "flex", gap: 7, marginTop: 3 }}>
+          <span style={{ flex: "none", color: C.txt2 }}>{/\d/.test(item[1]) ? item[1] : "•"}</span>
+          <span style={{ minWidth: 0 }}>{bold(item[2])}</span>
+        </div>
+      );
+    const head = /^#{1,6}\s+(.*)$/.exec(line);
+    return <div key={i} style={head ? { fontWeight: 700, marginTop: 4 } : null}>{bold(head ? head[1] : line)}</div>;
+  });
+}
 // ══════════════ AI ASSISTANT (floating) ══════════════
 function FireworksCanvas({ trigger }) {
   const canvasRef = useRef(null);
@@ -12223,7 +12260,9 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
     setInput("");
     setSending(true);
     try {
-      var history = msgs.slice(-6).map(function (m) {
+      var history = msgs.filter(function (m) {
+        return !/^(The assistant is very busy|Sorry, I couldn't get|Network issue)/.test(m.content);
+      }).slice(-6).map(function (m) {
         return { role: m.role, content: m.content };
       });
       var liveContext = liveData
@@ -12518,17 +12557,13 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                           m.role === "user" ? "flex-end" : "flex-start",
                         background:
                           m.role === "user"
-                            ? "linear-gradient(135deg," +
-                              C.gold2 +
-                              "," +
-                              C.gold3 +
-                              ")"
+                            ? "linear-gradient(135deg,#F7D27A,#E9B949)" // same in both themes: dark text needs a light ground
                             : C.card2,
-                        color: m.role === "user" ? "var(--k-1a1206, #1a1206)" : C.txt,
+                        color: m.role === "user" ? "#1a1206" : C.txt,
                         fontWeight: m.role === "user" ? 600 : 400,
                       }}
                     >
-                      {m.content}{m.image ? <img src={m.image} alt="Picture" style={{ display: "block", width: "100%", borderRadius: 12, marginTop: 8 }} /> : null}{m.image ? (
+                      {m.role === "assistant" ? <ReplyText text={m.content} /> : m.content}{m.image ? <img src={m.image} alt="Picture" style={{ display: "block", width: "100%", borderRadius: 12, marginTop: 8 }} /> : null}{m.image ? (
                         <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                           <a href={m.image} download="osg-picture.jpg" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44, padding: "0 10px", color: C.gold1, fontSize: 13 }}>Download</a>
                           {canShareFiles ? <button type="button" onClick={function () { shareImage(m.image); }} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, minWidth: 44, padding: "0 10px", background: "none", border: "none", color: C.gold1, fontSize: 13, cursor: "pointer" }}>Share</button> : null}
@@ -12595,11 +12630,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                   flex: "none",
                   background:
                     unlocked && !sending
-                      ? "linear-gradient(135deg," +
-                        C.gold1 +
-                        "," +
-                        C.gold2 +
-                        ")"
+                      ? "linear-gradient(135deg,#F7D27A,#E9B949)"
                       : C.card2,
                   display: "flex",
                   alignItems: "center",
@@ -14144,6 +14175,7 @@ export default function App() {
               showToast={showToast}
               t={t}
               onScreenChange={setChatFullscreen}
+              onConnect={connect}
             />
           )}
           {tab === "osgscan" && <SafetyCheck wallet={wallet} ensureReady={ensureReady} showToast={showToast} />}
