@@ -480,7 +480,7 @@ export function Welcome(props) {
 /* ---------- one round Menu button ---------- */
 
 // hint: opens by itself once for three seconds, so members see where it is.
-export function RoundMenu({ items, tab, onTab, hint }) {
+export function RoundMenu({ items, tab, onTab, hint, unread }) {
   const [open, setOpen] = useState(false);
   const line = useRef(null);
   // Whole for a moment on each page, then half behind the edge, clear of the
@@ -509,12 +509,12 @@ export function RoundMenu({ items, tab, onTab, hint }) {
   return (
     <nav className={"nh-menu" + (open ? " open" : tucked ? " tuck" : "")} ref={line} aria-label="App menu">
       <button className="nh-mb" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg><span>Menu</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg><span>Menu</span>{unread ? <em aria-label={unread + " new"}>{unread}</em> : null}
       </button>
       <div className="nh-mi" aria-hidden={!open}>
         {items.map(([id, icon, label]) => (
           <button key={id} tabIndex={open ? 0 : -1} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => { setOpen(false); onTab(id); }}>
-            {icon}<span>{label}</span>
+            {icon}<span>{label}</span>{id === "messenger" && unread ? <em>{unread}</em> : null}
           </button>
         ))}
       </div>
@@ -568,7 +568,8 @@ export const NEW_HOME_CSS = `
 .nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1),transform .25s}.nh-menu.tuck{transform:translateX(44px)}.nh-menu .nh-mb{transition:opacity .15s,transform .25s}.nh-menu.tuck .nh-mb{transform:translateX(-14px)}.nh-menu.tuck .nh-mb span{display:none}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
 .nh-mb{position:absolute;right:0;top:0;width:60px;height:60px;display:grid;justify-items:center;align-content:center;border:0;padding:0;background:none;color:#1A1207;font:700 12px/1.1 'Hanken Grotesk',sans-serif;cursor:pointer;transition:opacity .15s}.nh-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nh-mi{position:absolute;right:0;top:0;bottom:0;width:min(432px,calc(100vw - 28px));display:flex;padding:0 6px;box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s .08s}.open .nh-mi{opacity:1;visibility:visible}.open .nh-mb{opacity:0;visibility:hidden}
-.nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}
+.nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-menu em{position:absolute;top:5px;right:7px;min-width:17px;height:17px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:#D8433A;color:#fff;font:700 11px/17px 'Hanken Grotesk',sans-serif;text-align:center}.nh-mi button{position:relative}.nh-mi em{top:1px;right:auto;left:55%}.nh-menu.tuck .nh-mb em{right:26px}
+.nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}
 @media(max-width:375px){.topbar{padding-left:12px!important;padding-right:12px!important}.topbar .logo-img{width:36px;height:36px}.topbar .brand{column-gap:7px!important}.topbar .top-right{gap:5px}.topbar .theme-btn{width:32px;flex-basis:32px}.topbar .wallet-pill{padding:0 7px!important;gap:5px!important}.topbar .wallet-pill .addr{font-size:10.5px}.topbar .brand>div:last-child{font-size:6.3px!important;letter-spacing:.7px!important}}
 @media(max-width:338px){.topbar .rk-chip{display:none!important}}
 @media (prefers-reduced-motion:reduce){.nh-menu,.nh-wel,.nh-hot{transition:none;animation:none}}

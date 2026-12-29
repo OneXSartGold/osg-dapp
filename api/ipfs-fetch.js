@@ -6,6 +6,8 @@
 //  No secret needed (IPFS content is public; it's encrypted).
 // ══════════════════════════════════════════════════════════
 
+import chat from "./_chat.js";
+
 const GATEWAYS = [
   "https://gateway.pinata.cloud/ipfs/",
   "https://ipfs.io/ipfs/",
@@ -23,6 +25,7 @@ async function getWithTimeout(url, ms) {
 }
 
 export default async function handler(req, res) {
+  if (req.query.chat) return chat(req, res);
   const cid = req.query.cid;
   // CIDs are alphanumeric (base58/base32). Reject anything else.
   if (!cid || !/^[a-zA-Z0-9]+$/.test(cid) || cid.length > 80) {

@@ -11,6 +11,7 @@
 // ══════════════════════════════════════════════════════════
 
 import { verifyMessage, JsonRpcProvider, Contract } from "ethers";
+import { readPass } from "./_chat.js";
 
 const RPCS = ["https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org"];
 const TOKEN = "0xba05176748347944CC26900c821AbFeBeBC57415";
@@ -55,34 +56,41 @@ export default async function handler(req, res) {
       return res.status(413).json({ error: "Too large" });
     }
 
-    // Upload pass
-    const a = body.auth || {};
-    const w = String(a.w || "").toLowerCase();
-    const exp = Number(a.exp);
-    const now = Math.floor(Date.now() / 1000);
-    if (!/^0x[0-9a-f]{40}$/.test(w) || !Number.isInteger(exp) || typeof a.sig !== "string") {
-      return res.status(401).json({ error: "Upload pass missing" });
-    }
-    if (exp < now || exp > now + MAX_LIFE) {
-      return res.status(401).json({ error: "Upload pass expired" });
-    }
-    let signer = "";
-    try {
-      signer = verifyMessage("OSG-UPLOAD|137|" + w + "|" + exp, a.sig).toLowerCase();
-    } catch (e) {
-      signer = "";
-    }
-    if (signer !== w) {
-      return res.status(401).json({ error: "Upload pass signature invalid" });
-    }
-    let ok = false;
-    try {
-      ok = await isMember(w);
-    } catch (e) {
-      return res.status(503).json({ error: "Could not check membership, try again" });
-    }
-    if (!ok) {
-      return res.status(403).json({ error: "Only OSG holders or stakers can upload" });
+    // A member signed in to the free chat needs no second signature.
+    const pass = body.chat ? readPass(body.chat) : null;
+    if (body.chat && !pass) return res.status(401).json({ error: "Sign in to chat again" });
+    if (pass && !pass.m) return res.status(403).json({ error: "Only OSG holders or stakers can upload" });
+    let w = pass ? pass.w : "";
+    if (!pass) {
+      // Upload pass
+      const a = body.auth || {};
+      w = String(a.w || "").toLowerCase();
+      const exp = Number(a.exp);
+      const now = Math.floor(Date.now() / 1000);
+      if (!/^0x[0-9a-f]{40}$/.test(w) || !Number.isInteger(exp) || typeof a.sig !== "string") {
+        return res.status(401).json({ error: "Upload pass missing" });
+      }
+      if (exp < now || exp > now + MAX_LIFE) {
+        return res.status(401).json({ error: "Upload pass expired" });
+      }
+      let signer = "";
+      try {
+        signer = verifyMessage("OSG-UPLOAD|137|" + w + "|" + exp, a.sig).toLowerCase();
+      } catch (e) {
+        signer = "";
+      }
+      if (signer !== w) {
+        return res.status(401).json({ error: "Upload pass signature invalid" });
+      }
+      let ok = false;
+      try {
+        ok = await isMember(w);
+      } catch (e) {
+        return res.status(503).json({ error: "Could not check membership, try again" });
+      }
+      if (!ok) {
+        return res.status(403).json({ error: "Only OSG holders or stakers can upload" });
+      }
     }
 
     const r = await fetch("https://api.pinata.cloud/pinning/pinJSONToIPFS", {
