@@ -11866,15 +11866,15 @@ function FireworksCanvas({ trigger }) {
     />
   );
 }
-function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider, tuck }) {
-  // On a phone's Home the button sits half behind the edge, clear of the buttons in the cards.
-  const edge = tuck && window.innerWidth < 560 ? -14 : 18;
+function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider }) {
+  // On a phone the button sits half behind the edge, clear of the buttons in the cards.
+  const edge = window.innerWidth < 560 ? -14 : 18;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([
     {
       role: "assistant",
       content:
-        "Hello! I'm OSG Assistant. Ask me anything about Staking, Referral, Swap, or Chat. You can also ask me for a picture — greetings, festivals, nature and more (10 per day).",
+        "Hello! I'm OSG Assistant. Ask me anything about Make LP, LP Mining, Referral, ranks and Stars. You can also ask me for a picture — greetings, festivals, nature and more (10 per day).",
     },
   ]);
   const [input, setInput] = useState("");
@@ -12035,7 +12035,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
         );
       }
       out.push(
-        "Their Term Staking (Earn tab) open positions: " +
+        "Their Term Staking (the Stake tab) open positions: " +
           (tLines.length ? tLines.join(" || ") : "none"),
       );
     } catch (e) {
@@ -12120,11 +12120,20 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
       out.push("Their LP 6 & 18 month positions could not be read just now");
     }
 
-    // ---- Referral v4.2, read through the lens ----
+    // ---- Referral, read through the lens ----
     try {
       var lens = new Contract(ADDRESSES.referralLens, REFERRAL_LENS_ABI, p);
       var c = await walletCardOf(lens, wallet);
       var rankName = ["none", "R1", "R2", "R3", "R4", "R5"][Number(c.rank)] || "none";
+      // A v6 rank lasts 8 days (RANK_VALIDITY) from the day it was proved or renewed.
+      var rankEnds = 0;
+      if (Number(c.rank) > 0) {
+        try {
+          var v6 = new Contract(ADDRESSES.referralV6, ["function rankProvedAt(address) view returns (uint256)", "function RANK_VALIDITY() view returns (uint256)"], p);
+          var rv = await Promise.all([v6.rankProvedAt(wallet), v6.RANK_VALIDITY()]);
+          rankEnds = Number(rv[0]) + Number(rv[1]);
+        } catch (e) {}
+      }
       out.push(
         "Their referral standing: referrer " +
           (c.hasUpline ? String(c.referrer) : "none set") +
@@ -12148,12 +12157,15 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           Number(f18(c.bonusPaidTotal)).toFixed(2) +
           " OSG. " +
           (Number(c.rank) === 0
-            ? "No rank is proved yet, so nothing is accruing and Prove rank is the first step"
-            : Number(c.rankHoldRemaining) > 0
-              ? "The rank IS already proved, so do NOT tell them to prove it again. The 24-hour hold still has " +
-                Math.ceil(Number(c.rankHoldRemaining) / 3600) +
-                " hours left, so collecting is NOT open yet. The Collect button is visible but disabled and shows this countdown"
-              : "The rank IS already proved and the 24-hour hold is finished, so collecting is open right now"),
+            ? "No rank yet, so no rank bonus is adding up"
+            : (rankEnds === 0
+                ? "When this rank ends could not be read; the Referral tab shows it"
+                : rankEnds > nowSec
+                  ? "The rank is active for another " + Math.max(1, Math.ceil((rankEnds - nowSec) / 3600)) + " hours; Renew or Collect before then"
+                  : "The rank has ENDED, so levels 6 and above are closed until they press Renew on the Referral tab") +
+              (Number(c.rankHoldRemaining) > 0
+                ? ". The first 24 hours of the rank earn nothing; " + Math.ceil(Number(c.rankHoldRemaining) / 3600) + " hours of that are left"
+                : "")),
       );
     } catch (e) {
       out.push("Their referral standing could not be read just now");
@@ -12205,36 +12217,8 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           (holders ? String(holders) : "not available right now") +
           ". " +
           (wallet
-            ? "This user's own wallet data. The next eight figures come ONLY from the RETIRED Active Staking contract, which most users have migrated away from, so they are usually zero and are NOT this user's real position. Their REAL figures appear later in this block under 'Their Term Staking (the Stake tab)', 'Their LP Mining (the Miner tab)' and 'Their referral standing' — always answer from those. Mention the retired-contract numbers only if the user asks about the old Active Staking contract specifically. Retired-contract figures (this is the 'Old Stake' page in the app, which no longer accepts deposits): " +
-              "OSG Balance: " +
+            ? "This user's OSG balance: " +
               fmt(liveData.balance, 2) +
-              " OSG, " +
-              "Retired-contract staked amount: " +
-              fmt(liveData.staked, 2) +
-              " OSG, " +
-              "Retired-contract pending rewards: " +
-              fmt(liveData.pending, 2) +
-              " OSG, " +
-              "Retired-contract total earned: " +
-              fmt(liveData.totalEarned, 2) +
-              " OSG, " +
-              "Retired-contract share of that old pool: " +
-              fmt(liveData.sharePercent, 2) +
-              "%, " +
-              "Retired-contract legacy referral count: " +
-              (liveData.referralInfo
-                ? liveData.referralInfo.totalReferrals
-                : "0") +
-              ", " +
-              "Retired-contract legacy referral earned: " +
-              (liveData.referralInfo
-                ? fmt(liveData.referralInfo.totalReferralEarned, 2)
-                : "0") +
-              " OSG, " +
-              "Retired-contract legacy referral pending: " +
-              (liveData.referralInfo
-                ? fmt(liveData.referralInfo.pendingReferral, 2)
-                : "0") +
               " OSG."
             : "")
         : "";
@@ -14185,8 +14169,8 @@ export default function App() {
             ))}
           </nav>
         )}{" "}
-        {/* Hidden, not removed, on the LP screens: the button covered their figures. */}
-        <div style={{ display: tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
+        {/* Hidden, not removed, on the LP screens and in Chat: the button covered their figures and buttons. */}
+        <div style={{ display: tab === "messenger" || tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
           <AIAssistant
             wallet={wallet}
             staked={data.staked}
@@ -14194,7 +14178,6 @@ export default function App() {
             liveData={data}
             holders={holders}
             polUsd={polUsd}
-            tuck={tab === "dashboard"}
           />
         </div>
       </div>
