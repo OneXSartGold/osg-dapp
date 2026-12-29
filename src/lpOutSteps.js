@@ -1,11 +1,13 @@
 // ======================================================================
-//  lpOutSteps.js -- take LP out of the pool, or stake it
+//  lpOutSteps.js -- take LP out of the pool, stake it, or make it from OSG only
 //
 //  Take out: 1 approve LP (exact)  2 remove liquidity -> OSG + POL
 //            3 approve OSG (exact) 4 swap that OSG to POL
 //            5 send that POL to BNB Chain as USDT through LI.FI
 //            ("OSG + POL" stops after 2)
 //  Stake:    1 approve LP (exact)  2 deposit into the chosen Miner lock
+//  OSG only: 1 approve OSG (exact)  2 sell about half of it for POL
+//            3 add both to the pool; the LP lands in the member's own wallet
 //
 //  Same rules as makeLpSteps.js: only what came out of this LP is used,
 //  every write is simulated first, nothing is sent a second time.
@@ -14,7 +16,7 @@ import { Contract, Interface, formatUnits } from "ethers";
 import { ADDRESSES, LP_TOKEN_ABI, ROUTER_ABI, TOKEN_ABI } from "./contracts.js";
 import {
   ADD_SLIP_BPS, ERC20, MAX_IMPACT, POLYGON_ID, SWAP_SLIP_BPS, Stop, checkQuote, covers, deadline, feeFor, gasKeep, getQuote, mayAsk, mined,
-  outFor, reserves, same, sendOnce, signerOn, unwrapped, lpWorth, STAKE_USD,
+  outFor, plan, readMine, reserves, same, sendOnce, signerOn, unwrapped, lpWorth, STAKE_USD,
 } from "./makeLpSteps.js";
 
 const hashOf = (ctx, name) => ((ctx.job().sent || {})[name] || {}).hash;
@@ -96,8 +98,9 @@ export async function stepRemove(ctx) {
   put(ctx, { osgGot: osg.toString(), polGot: pol.toString(), step: ctx.job().want === "usdt" ? 2 : 6 });
 }
 
-// OSG that reached the wallet in this transaction.
-function received(r, wallet) {
+// OSG that reached the wallet, or left it, in this transaction.
+const received = (r, wallet) => movedOsg(r, "to", wallet);
+function movedOsg(r, side, wallet) {
   const itf = new Interface(ERC20);
   let sum = 0n;
   for (const l of r.logs) {
@@ -106,7 +109,7 @@ function received(r, wallet) {
     try {
       d = itf.parseLog(l);
     } catch (e) {}
-    if (d && d.name === "Transfer" && same(d.args.to, wallet)) sum += d.args.value;
+    if (d && d.name === "Transfer" && same(d.args[side], wallet)) sum += d.args.value;
   }
   return sum;
 }
@@ -161,6 +164,85 @@ export async function stepSendBack(ctx) {
   const r = await mined(read, hashOf(ctx, "bridge"), "Polygon");
   if (r.status !== 1) throw failed(ctx, "bridge", "The bridge transaction failed on Polygon. Your POL did not leave your wallet. You can try again.");
   put(ctx, { step: 5 });
+}
+
+// ---- LP from OSG only --------------------------------------------------
+// Owner's rule: selling the half may lower the OSG price by 1.8% at most.
+export const MAX_SELL_IMPACT = 0.018;
+const MAX_WORSE = 97n;           // stop if the half sells for 3% less than was shown
+const OSG_GAS = 900000n;         // approve, swap and add together
+const ADD_GAS = 600000n;
+
+// How much of this OSG is sold, what it brings, and what is left to pair with it.
+export function sellPlan(osg, rv) {
+  const p = plan(osg, { pol: rv.osg, osg: rv.pol });   // the same sum, with the two coins changed over
+  return { sell: p.swap, pol: p.osg, rest: p.rest, impact: 1 - 1 / (1 + p.impact) };
+}
+// The most OSG one go can use within the rule, with a little spare because the pool moves.
+export function mostOsg(rv) {
+  let lo = 0n, hi = rv.osg;
+  for (let i = 0; i < 100 && hi - lo > 1n; i++) {
+    const mid = (lo + hi) / 2n;
+    if (sellPlan(mid, rv).impact > MAX_SELL_IMPACT) hi = mid;
+    else lo = mid;
+  }
+  return (lo * 995n) / 1000n;
+}
+export async function readOsg(read, wallet) {
+  const [me, fee] = await Promise.all([readMine(read, wallet), feeFor(read, OSG_GAS)]);
+  return Object.assign(me, { fee });
+}
+// The plan with the pool as it is now. Refuses if it is no longer what the member saw.
+async function sellNow(ctx) {
+  const p = sellPlan(BigInt(ctx.job().osgAll), await reserves(ctx.read));
+  if (p.impact > MAX_SELL_IMPACT)
+    throw new Stop("This would lower the OSG price by more than " + Number((MAX_SELL_IMPACT * 100).toFixed(2)) + "%, so it was not sent. Stop here and use a smaller amount.");
+  if (p.sell <= 0n || p.pol <= 0n) throw new Stop("This amount is too small. Stop here and use a larger one.");
+  if (p.pol * 100n < BigInt(ctx.job().polEst) * MAX_WORSE)
+    throw new Stop("The OSG price has moved since you chose this amount, so nothing was sold. Stop here and choose again to see the new numbers.");
+  return p;
+}
+export async function stepAllowOsg(ctx) {
+  const amount = BigInt(ctx.job().osgAll);
+  const osg = new Contract(ADDRESSES.token, TOKEN_ABI, ctx.read);
+  if ((await osg.balanceOf(ctx.wallet)) < amount) throw new Stop("There is less OSG in your wallet than you chose. Cancel and choose again.");
+  if (!hashOf(ctx, "approveOsgAll")) {
+    await canPay(ctx.read, ctx.wallet, OSG_GAS);
+    await sellNow(ctx);
+  }
+  await approveExact(ctx, "approveOsgAll", osg, ADDRESSES.quickswapRouter, amount);
+  put(ctx, { step: 1 });
+}
+export async function stepSellHalf(ctx) {
+  const read = ctx.read;
+  const router = new Contract(ADDRESSES.quickswapRouter, ROUTER_ABI, read);
+  if (!hashOf(ctx, "sellHalf")) {
+    await mayAsk(ctx, "sellHalf", read);
+    const p = await sellNow(ctx);
+    const args = [p.sell, (p.pol * (10000n - SWAP_SLIP_BPS)) / 10000n, [ADDRESSES.token, ADDRESSES.wpol], ctx.wallet, deadline()];
+    const signer = await signerOn(POLYGON_ID, ctx.wallet);
+    await router.swapExactTokensForETH.staticCall(...args, { from: ctx.wallet });
+    await sendOnce(ctx, "sellHalf", read, () => router.connect(signer).swapExactTokensForETH(...args));
+  }
+  const r = await mined(read, hashOf(ctx, "sellHalf"), "Polygon");
+  if (r.status !== 1) throw failed(ctx, "sellHalf", "The price moved, so the swap did not go through. Your OSG is still in your wallet. Try again.");
+  // Both numbers come from the receipt, not from the plan.
+  const pol = unwrapped(r), sold = movedOsg(r, "from", ctx.wallet), left = BigInt(ctx.job().osgAll) - sold;
+  if (pol <= 0n || sold <= 0n || left <= 0n) throw new Stop("The swap is confirmed but its amounts could not be read. Tap Continue in a minute.");
+  put(ctx, { osgSold: sold.toString(), polGot: pol.toString(), osgGot: left.toString(), step: 3 });
+}
+// Fixes the most POL the LP may use: only what the sale brought. When the
+// wallet has almost no other POL, up to 2% of it stays for network fees.
+export async function stepPair(ctx) {
+  const read = ctx.read, got = BigInt(ctx.job().polGot);
+  const [have, bal, keep, fee] = await Promise.all([
+    new Contract(ADDRESSES.token, TOKEN_ABI, read).balanceOf(ctx.wallet), read.getBalance(ctx.wallet), gasKeep(read, 3000000n), feeFor(read, ADD_GAS),
+  ]);
+  if (have < BigInt(ctx.job().osgGot)) throw new Stop("The other half of the OSG is not in your wallet any more. Stop here; what you have stays in your wallet.");
+  const least = (got * 98n) / 100n, room = bal - keep;
+  const rest = room >= got ? got : room > least ? room : least;
+  if (rest > bal - fee) throw new Stop("Your wallet does not show enough POL for the LP and its network fee yet. Tap Continue in a minute, or add a little POL.");
+  put(ctx, { polRest: rest.toString(), step: 4 });
 }
 
 // ---- stake ------------------------------------------------------------
