@@ -3438,10 +3438,11 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
   var usdTxt = priceUsdNow > 0 ? "$" + (priceUsdNow >= 1 ? priceUsdNow.toFixed(2) : priceUsdNow >= 0.01 ? priceUsdNow.toFixed(2) : priceUsdNow.toFixed(4)) : "$ —";
   var supply = useSupply();
   var mcapUsd = supply && supply.circ && priceUsdNow > 0 ? supply.circ * priceUsdNow : null;
-  var eqRef = useRef(null);
+  // Kept in state: the line moves into Your OSG once a wallet connects, and must be fitted again there.
+  const [eqEl, eqRef] = useState(null);
   useEffect(
     function () {
-      var el = eqRef.current;
+      var el = eqEl;
       if (!el) return;
       function fit() {
         el.style.fontSize = "27px";
@@ -3455,12 +3456,15 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       }
       fit();
       window.addEventListener("resize", fit);
+      var ro = window.ResizeObserver && el.parentElement ? new ResizeObserver(fit) : null;
+      if (ro) ro.observe(el.parentElement);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(function () {});
       return function () {
         window.removeEventListener("resize", fit);
+        if (ro) ro.disconnect();
       };
     },
-    [priceTxt, usdTxt],
+    [priceTxt, usdTxt, eqEl],
   );
 
   // halving countdown (seconds -> "2y 114d" / "30d" / "5h")
@@ -10400,6 +10404,9 @@ function Messenger({
   };
   const endRef = useRef(null);
   const [kbOffset, setKbOffset] = useState(0);
+  // Free chat: the message box is measured, so the last message always ends above it.
+  const [boxEl, setBoxEl] = useState(null);
+  const [boxH, setBoxH] = useState(130);
 
   const sentKey = wallet ? "osg_sent_" + wallet.toLowerCase() : null;
   const seenKey = function (addr) {
@@ -10714,6 +10721,23 @@ function Messenger({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeThread.length, screen]);
+  useEffect(() => {
+    if (!free || !boxEl) return;
+    const last = () => endRef.current?.scrollIntoView({ block: "end" });
+    const fit = () => { setBoxH(boxEl.offsetHeight + 12); requestAnimationFrame(last); };
+    fit();
+    const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(boxEl);
+    // The keyboard makes the screen shorter: keep the newest message in view.
+    const vv = window.visualViewport;
+    window.addEventListener("resize", last);
+    if (vv) vv.addEventListener("resize", last);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", last);
+      if (vv) vv.removeEventListener("resize", last);
+    };
+  }, [boxEl, kbOffset]);
 
   useEffect(
     function () {
@@ -11009,7 +11033,7 @@ function Messenger({
   const endPress = () => clearTimeout(pressRef.current);
 
   return (
-    <div className="page">
+    <div className={free && screen === "chat" ? "page nh-talk" : "page"}>
       {screen === "list" && (
         <div className="page-head">
           <h1>{t.chatTitle}</h1>
@@ -11473,7 +11497,7 @@ function Messenger({
                 overflowY: "auto",
                 background: TH.bg,
                 padding:
-                  "12px 8px " + (kbOffset > 0 ? kbOffset + 130 : 130) + "px",
+                  "12px 8px " + (free ? kbOffset + boxH : kbOffset > 0 ? kbOffset + 130 : 130) + "px",
               }}
             >
               {activeThread.length === 0 ? (
@@ -11640,10 +11664,11 @@ function Messenger({
                   <button className="btn-gold" style={{ marginTop: 10 }} onClick={invite}>Send an invite</button>
                 </div>
               ) : null}
-              <div ref={endRef} />
+              <div ref={endRef} style={free ? { scrollMarginBottom: kbOffset + boxH } : undefined} />
             </div>
 
             <div
+              ref={setBoxEl}
               style={{
                 padding: "10px 12px calc(10px + env(safe-area-inset-bottom))",
                 background: TH.bg,
@@ -14548,7 +14573,7 @@ export default function App() {
         </div>
       </div>
       {toast && (
-        <div className="toast" role="status" aria-live="polite" onClick={closeToast} title="Tap to close">
+        <div className={"toast" + (chatFullscreen && newHomeOn() ? " up" : "")} role="status" aria-live="polite" onClick={closeToast} title="Tap to close">
           {toast}
           <span className="toast-x" aria-hidden="true">
             ×
