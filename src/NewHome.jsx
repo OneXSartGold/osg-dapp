@@ -83,14 +83,53 @@ function useChain(getReadProvider) {
   return s;
 }
 
+/* ---------- firework sound ---------- */
+
+// Browsers allow sound only after a touch, so this starts on the first tap.
+// Every bang is made here from noise; no sound file is loaded.
+function makeSound() {
+  let ctx = null, noise = null;
+  return {
+    start() {
+      try {
+        if (!ctx) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      } catch (e) { ctx = null; }
+    },
+    bang(big) {
+      if (!ctx || ctx.state !== "running") return;
+      const t = ctx.currentTime, play = (type, from, to, loud, at, len) => {
+        const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = noise;
+        f.type = type;
+        f.frequency.setValueAtTime(from, at);
+        f.frequency.exponentialRampToValueAtTime(to, at + len);
+        g.gain.setValueAtTime(loud, at);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        src.connect(f).connect(g).connect(ctx.destination);
+        src.start(at, Math.random());
+        src.stop(at + len);
+      };
+      play("lowpass", 900, 60, Math.min(0.5, 0.26 * big), t, 0.9);
+      for (let i = 0; i < 9; i++) play("highpass", 3200, 5200, 0.05, t + 0.25 + Math.random() * 0.75, 0.035);
+    },
+    stop() { try { if (ctx) ctx.close().catch(() => {}); } catch (e) {} ctx = null; },
+  };
+}
+
 /* ---------- 3D ---------- */
 
 // Draws one scene into a box. onReady after the first picture, onFail when
 // this phone cannot draw it or draws it far too slowly.
-function Scene({ kind, mine, label, onReady, onFail, onTag, onPick }) {
+function Scene({ kind, mine, label, onReady, onFail, onTag, onPick, onTap, onBoom }) {
   const box = useRef(null);
   const live = useRef({});
-  live.current = { mine, onReady, onFail, onTag, onPick };
+  live.current = { mine, onReady, onFail, onTag, onPick, onTap, onBoom };
   const api = useRef(null);
   useEffect(() => { if (api.current) api.current.setMine(mine || []); }, [String(mine)]);
   useEffect(() => {
@@ -116,18 +155,24 @@ function Scene({ kind, mine, label, onReady, onFail, onTag, onPick }) {
     // A finger turns the scene; a short tap picks a block.
     const aim = { x: 0, y: 0 }, view = { x: 0, y: 0 };
     let down = null;
-    const press = (e) => { down = { x: e.clientX, y: e.clientY, a: aim.x, b: aim.y, far: 0 }; };
+    const press = (e) => { down = { x: e.clientX, y: e.clientY, a: aim.x, b: aim.y, far: 0, at: Date.now() }; };
     const move = (e) => {
       if (!down) return;
       down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+      if (kind !== "forge") return;
       aim.x = Math.max(-2.2, Math.min(2.2, down.a - (e.clientX - down.x) / 110));
       aim.y = Math.max(-1, Math.min(1.6, down.b - (e.clientY - down.y) / 160));
     };
     const up = (e) => {
-      if (down && down.far < 8 && X && live.current.onPick) {
+      if (down && down.far < 12 && X) {
         const r = el.getBoundingClientRect();
-        const d = X.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-        if (d) live.current.onPick(d);
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        if (kind === "year") {
+          if (Date.now() - down.at < 350) { X.burst(x, y); if (live.current.onTap) live.current.onTap(); }
+        } else if (live.current.onPick) {
+          const d = X.pick(x, y);
+          if (d) live.current.onPick(d);
+        }
       }
       down = null;
     };
@@ -157,6 +202,7 @@ function Scene({ kind, mine, label, onReady, onFail, onTag, onPick }) {
         try {
           X.render(t, view);
           if (live.current.onTag) live.current.onTag(X, t);
+          if (live.current.onBoom) X.takeBooms().forEach(live.current.onBoom);
         } catch (e) { fail(); return; }
         if (first) { first = false; mark = 0; if (live.current.onReady) live.current.onReady(); return; }
         n++;
@@ -174,7 +220,7 @@ function Scene({ kind, mine, label, onReady, onFail, onTag, onPick }) {
         io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
         io.observe(el);
       }
-      if (kind === "forge") el.addEventListener("pointerdown", press);
+      el.addEventListener("pointerdown", press);
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
       window.addEventListener("pointercancel", cancel);
@@ -363,6 +409,11 @@ function WelcomePage({ wallet, getReadProvider, onDone }) {
   const [held, setHeld] = useState(false);
   const [bye, setBye] = useState(false);
   const left = useRef(HOLD);
+  const [sound] = useState(makeSound);
+  const [tapped, setTapped] = useState(false);
+  useEffect(() => () => sound.stop(), []);
+  // A tap sends up a firework there, starts the sound and leaves time to see it.
+  const tap = () => { setTapped(true); left.current = Math.max(left.current, 2600); };
   const fill = useRef(null);
   useEffect(() => { const id = setTimeout(() => setLate(true), 4500); return () => clearTimeout(id); }, []);
 
@@ -399,15 +450,15 @@ function WelcomePage({ wallet, getReadProvider, onDone }) {
   return (
     <div
       className={"nh-wel" + (bye ? " bye" : "")} role="dialog" aria-modal="true" aria-label="Welcome to 2027"
-      onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerCancel={() => setHeld(false)} onPointerLeave={() => setHeld(false)} onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={() => setHeld(true)} onPointerUp={() => { setHeld(false); sound.start(); }} onPointerCancel={() => setHeld(false)} onPointerLeave={() => setHeld(false)} onContextMenu={(e) => e.preventDefault()}
     >
-      {drawn === "no" ? null : <Scene kind="year" label="Gold blocks forming 2027" onReady={() => setDrawn("yes")} onFail={() => setDrawn("no")} />}
+      {drawn === "no" ? null : <Scene kind="year" label="Sparklers writing 2027 in gold, with fireworks" onReady={() => setDrawn("yes")} onFail={() => setDrawn("no")} onTap={tap} onBoom={(big) => sound.bang(big)} />}
       {drawn === "no" || (late && !drawn) ? <div className="nh-2027" aria-hidden="true">20<br />27</div> : null}
       <div className="nh-prog">
         {[1, 2, 3].map((n) => <i key={n}><b ref={n === step ? fill : null} style={n < step ? { width: "100%" } : null} /></i>)}
         <button onPointerDown={(e) => e.stopPropagation()} onClick={end}>Skip</button>
       </div>
-      <div className="nh-wtx"><h2>{head}</h2>{body}</div>
+      <div className="nh-wtx"><h2>{head}</h2>{body}{drawn === "yes" ? <small>{tapped ? "\u00a0" : "Tap the sky for fireworks"}</small> : null}</div>
     </div>
   );
 }
@@ -480,6 +531,7 @@ export const NEW_HOME_CSS = `
 .nh-2027{position:absolute;inset:9% 0 auto;text-align:center;font:800 min(52vw,240px)/.84 'Bricolage Grotesque',sans-serif;background:linear-gradient(#FFE9A8,#D49428);-webkit-background-clip:text;background-clip:text;color:transparent}
 .nh-prog{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:center;gap:8px}.nh-prog i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.nh-prog i b{display:block;height:100%;width:0;background:#F7D27A}.nh-prog button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(4,6,12,.72);color:#D5E3F2;font:600 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
 .nh-wtx{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:70px 22px calc(26px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(5,7,13,.93) 42%);pointer-events:none}.nh-wtx h2{margin:0 0 7px;font:800 clamp(32px,10.6vw,46px)/1.02 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#FFD982}.nh-wtx p{margin:0 auto;max-width:32ch;font-size:16.5px;line-height:1.45;color:#D3E0EE}.nh-wtx dl{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 14px;margin:0}.nh-wtx dl div{flex:1 1 42%}.nh-wtx dt{font-size:13px;color:#B9CADC}.nh-wtx dd{margin:0;font-size:18px;font-weight:700}
+.nh-wtx small{display:block;margin-top:11px;font-size:13px;font-weight:600;color:#B9CADC}
 .nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1)}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
 .nh-mb{position:absolute;right:0;top:0;width:60px;height:60px;display:grid;justify-items:center;align-content:center;border:0;padding:0;background:none;color:#1A1207;font:700 12px/1.1 'Hanken Grotesk',sans-serif;cursor:pointer;transition:opacity .15s}.nh-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nh-mi{position:absolute;right:0;top:0;bottom:0;width:min(432px,calc(100vw - 28px));display:flex;padding:0 6px;box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s .08s}.open .nh-mi{opacity:1;visibility:visible}.open .nh-mb{opacity:0;visibility:hidden}
