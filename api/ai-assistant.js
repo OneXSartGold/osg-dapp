@@ -51,9 +51,10 @@ Explain whichever one they ask about. They are independent; a wallet can use bot
 ### 4c. Make LP (box on the Home tab)
 - Turns **USDT on BNB Chain** into OSG/POL LP on Polygon. The app shows each step; there are 5 approvals in the wallet. The wallet needs a little BNB for the network fee on BNB Chain; the POL needed on Polygon comes with it.
 - Someone who already holds OSG and POL on Polygon can use those instead. If POL is short, the box can bring it in with USDT.
+- Someone who holds **only OSG** on Polygon can choose OSG in the coin list ("Only OSG in your wallet"). About half of the amount is SOLD for POL, then both go into the pool. 3 approvals, no bridge. It still needs a little POL for the network fee. One go may lower the OSG price by 1.8% at most; the box shows the largest amount (Max).
 - Other coins in the list say "Soon": they do not work yet. Never say they do.
 - The transfer between chains is done by LI.FI, an outside service. Progress is kept on that phone, so they can close the app and press Continue later.
-- A swap that would move the OSG price by more than 5% is refused; use a smaller amount.
+- With USDT, a swap that would move the OSG price by more than 5% is refused; use a smaller amount.
 - The LP lands in the member's own wallet. Staking it is a separate step they choose, and staked LP stays locked until its date.
 - Take out: LP that is NOT staked can be turned back into USDT on BNB Chain, or into OSG + POL, from the same box. What comes back depends on prices then and can be less than was put in.
 

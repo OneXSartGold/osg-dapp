@@ -29,9 +29,9 @@ const OPEN_COINS = true;
 // say "Soon". Add a coin's key once it has been tried live: "bnb", "usdte",
 // "eth", "usdtp", "pol". ?makelp=any opens all of these on one device.
 const OPEN_ANY = [];
-// LP from OSG alone: about half is sold for POL first. Off until it has been
-// tried live; ?makelp=osg shows it on one device.
-const OPEN_OSG = false;
+// LP from OSG alone: about half is sold for POL first. Tried live by the owner
+// on 29 Dec 2026. If it is turned off, ?makelp=osg shows it on one device.
+const OPEN_OSG = true;
 function testDevice() {
   try {
     const v = new URLSearchParams(window.location.search).get("makelp");
@@ -300,7 +300,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
     return (
       <div style={{ marginTop: 10 }}>
         {rate}
-        <OnlyOsg C={C} wallet={wallet} polUsd={polUsd} lpUsd={lpUsd} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} ui={{ shell, small2, chooser, list, arrow, gap, lpPill }} />
+        <OnlyOsg C={C} wallet={wallet} polUsd={polUsd} lpUsd={lpUsd} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} ui={{ shell, small2, chooser, list, arrow, lpPill, close: () => setOpen(false) }} />
         <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
       </div>
     );
@@ -343,12 +343,12 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
           </span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 9 }}>
-          <input aria-label="Amount" inputMode="decimal" placeholder="0" value={show.coin} onChange={type("coin")} style={{ ...bare, flex: 1, width: "100%", fontSize: 30, lineHeight: 1.15, color: C.txt }} />
+          <input aria-label="Amount" onFocus={() => setOpen(false)} inputMode="decimal" placeholder="0" value={show.coin} onChange={type("coin")} style={{ ...bare, flex: 1, width: "100%", fontSize: 30, lineHeight: 1.15, color: C.txt }} />
           {chooser}
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 4, minHeight: 30, fontSize: 16, color: C.txt2, cursor: "text" }}>
           <span>≈ $</span>
-          <input aria-label="Amount in dollars" inputMode="decimal" placeholder="0" value={show.usd} onChange={type("usd")} style={{ ...bare, fontFamily: "inherit", fontWeight: 600, flex: 1, fontSize: 16, color: C.txt2, borderBottom: "1px dashed " + C.line2 }} />
+          <input aria-label="Amount in dollars" onFocus={() => setOpen(false)} inputMode="decimal" placeholder="0" value={show.usd} onChange={type("usd")} style={{ ...bare, fontFamily: "inherit", fontWeight: 600, flex: 1, fontSize: 16, color: C.txt2, borderBottom: "1px dashed " + C.line2 }} />
         </label>
         {list}
       </div>
@@ -436,7 +436,7 @@ function OnlyOsg({ C, wallet, polUsd, lpUsd, getReadProvider, onConnect, onOpen,
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 9 }}>
           <input
-            aria-label="OSG amount" inputMode="decimal" placeholder="0" value={v}
+            aria-label="OSG amount" inputMode="decimal" placeholder="0" value={v} onFocus={ui.close}
             onChange={(e) => setV(e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, ""))}
             style={{ ...head, flex: 1, width: "100%", minWidth: 0, fontSize: 30, lineHeight: 1.15, color: C.txt, background: "transparent", border: 0, outline: "none", padding: 0 }}
           />
@@ -459,7 +459,7 @@ function OnlyOsg({ C, wallet, polUsd, lpUsd, getReadProvider, onConnect, onOpen,
       {good ? (
         <div style={{ marginTop: 8 }}>
           <Row C={C} k="You sell" v={"≈ " + fmt(p.sell) + " OSG → " + fmt(p.pol, 1) + " POL"} />
-          <Row C={C} k="OSG price change" v={"−" + num(p.impact * 100, 2) + "%, limit " + lim} />
+          <Row C={C} k="OSG price change" v={(p.impact < 0.0001 ? "under 0.01%" : "−" + num(p.impact * 100, 2) + "%") + ", limit " + lim} />
           <Row C={C} k="Approvals in your wallet" v="3" />
         </div>
       ) : null}
