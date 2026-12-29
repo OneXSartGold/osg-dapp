@@ -3483,12 +3483,6 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       {newHomeOn() ? (
         <>
           <ChainHero stakes={stakes} getReadProvider={getReadProvider} paused={welcome} plain={<EmissionHero />} />
-          <section className="nh-price" aria-label="OSG price">
-            <div ref={eqRef}>
-              <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
-            </div>
-            <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
-          </section>
           {wallet ? (
             <YourOsg
               wallet={wallet} stakes={stakes} polUsd={polNow} name={walletName} onName={setWalletName} onOpen={setTab}
@@ -3535,7 +3529,15 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
-            {newHomeOn() ? <div className="nh-hd"><h2>OSG market</h2><small className="mono">{pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : ""}</small></div> : (
+            {newHomeOn() ? <>
+            <div className="nh-hd"><h2>OSG market</h2><small className="mono">{pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : ""}</small></div>
+          <section className="nh-price" aria-label="OSG price">
+            <div ref={eqRef}>
+              <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
+            </div>
+            <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
+          </section>
+            </> : (
             <div
               style={{
                 margin: "-18px -16px 0",
@@ -8747,7 +8749,7 @@ async function collectLpRewards({ wallet, ensureReady, showToast, reload, pendin
   }
 }
 
-function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
+function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvider, onConnect }) {
   const TIER = 0; // T1
   const [info, setInfo] = useState({
     capacity: "0",
@@ -9355,6 +9357,34 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
     ></div>
   );
 
+  // The calculator, on its own in both layouts.
+  const calcBody = (onUse) => (
+    <LpCalcBody
+      polPerOsg={pool.polPerOsg}
+      polUsd={polUsd}
+      unit={calcUnit}
+      setUnit={setCalcUnit}
+      amt={calcAmt}
+      setAmt={setCalcAmt}
+      scrollId="miningCalc"
+      pool={pool}
+      lpW={addW}
+      bps={liveBps != null ? liveBps : ceilBps[lockDays]}
+      unlockLabel={unlockLabel}
+      minLp={isTier ? (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit) : 0) : minDep}
+      capLeft={
+        isTier
+          ? tiers && !tiers._old && tiers.capacityLeft != null
+            ? Number(tiers.capacityLeft)
+            : null
+          : info.loaded && capNum > 0
+            ? capNum - fillNum
+            : null
+      }
+      onUse={onUse}
+    />
+  );
+
   return (
     <div className="page stag">
       <div
@@ -9497,45 +9527,36 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         </div>
       </div>
 
+      {/* ---------- make LP: the same box as on the new Home ---------- */}
+      {newHomeOn() ? (
+        <>
+          <MakeLpCard
+            key={wallet || "none"} fresh own={{ osg: osgBal, pol: polBal }}
+            C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
+            onOpen={function (view) { setTab(view || "makelp"); }}
+          />
+          <details className="nh-calc" id="miningCalc">
+            <summary>LP calculator and daily reward</summary>
+            {calcBody(null)}
+          </details>
+        </>
+      ) : null}
       {/* ---------- LP calculator (same maths as Home) ---------- */}
-      <div id="miningCalc" style={heroCard}>
+      {newHomeOn() ? null : <div id="miningCalc" style={heroCard}>
         {shine}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: C.txt }}>LP Calculator</div>
           <span style={{ fontSize: 11, color: C.txt3 }}>{lockDays + "-day lock"}</span>
         </div>
-        <LpCalcBody
-          polPerOsg={pool.polPerOsg}
-          polUsd={polUsd}
-          unit={calcUnit}
-          setUnit={setCalcUnit}
-          amt={calcAmt}
-          setAmt={setCalcAmt}
-          scrollId="miningCalc"
-          pool={pool}
-          lpW={addW}
-          bps={liveBps != null ? liveBps : ceilBps[lockDays]}
-          unlockLabel={unlockLabel}
-          minLp={isTier ? (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit) : 0) : minDep}
-          capLeft={
-            isTier
-              ? tiers && !tiers._old && tiers.capacityLeft != null
-                ? Number(tiers.capacityLeft)
-                : null
-              : info.loaded && capNum > 0
-                ? capNum - fillNum
-                : null
-          }
-          onUse={(osg) => {
-            setOsgIn(osg > 0 ? String(osg) : "");
-            const el = document.getElementById("addLiqCard");
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-        />
-      </div>
+        {calcBody((osg) => {
+          setOsgIn(osg > 0 ? String(osg) : "");
+          const el = document.getElementById("addLiqCard");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        })}
+      </div>}
 
       <LegacyMining wallet={wallet} ensureReady={ensureReady} showToast={showToast} />{/* ---------- create LP ---------- */}
-      <div id="addLiqCard" style={heroCard}>
+      {newHomeOn() ? null : <div id="addLiqCard" style={heroCard}>
         {shine}
         <div className="sec">Add liquidity</div>
         <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.6, marginTop: 8 }}>
@@ -9610,7 +9631,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab }) {
         <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 9, lineHeight: 1.55 }}>
           Keep about 2 POL spare for gas. Slippage 1.5%; unused POL is refunded.
         </div>
-      </div>
+      </div>}
 
       {/* ---------- stake LP ---------- */}
       <div style={heroCard}>
@@ -14219,6 +14240,8 @@ export default function App() {
 {tab === "mining" && (
   <Mining
     polUsd={polUsd}
+    getReadProvider={getReadProvider}
+    onConnect={connect}
     wallet={wallet}
     ensureReady={ensureReady}
     showToast={showToast}

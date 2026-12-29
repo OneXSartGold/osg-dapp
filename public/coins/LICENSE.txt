@@ -1,0 +1,2 @@
+Coin icons: web3icons (@web3icons/core), MIT License, https://github.com/0xa3k5/web3icons
+Each mark belongs to its own project and is shown only to name the coin.
