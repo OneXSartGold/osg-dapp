@@ -7,6 +7,7 @@ import { STAKE_USD } from "./makeLpSteps.js";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
 import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, newHomeOn, useStakes, useWalletName } from "./NewHome.jsx";
+import { blockOf, headsOf, loadSession, sendFree, signIn, syncChat } from "./freeChat.js";
 import { starContract, readStar, readLegs, nextMove } from "./starSteps.js";
 import {
   BrowserProvider,
@@ -3478,6 +3479,19 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
   }
   var halvingVal = fmt(data.halving, 0) + (hc ? "  ·  " + hc : "");
 
+  // The OSG price on the new Home: inside Your OSG, or on its own before a wallet is connected.
+  const priceBox = (
+    <section className="nh-price" aria-label="OSG price">
+      <div className="top"><span>OSG market price</span><span className="mono">{polNow > 0 ? "1 POL ≈ $" + polNow.toFixed(4) : ""}</span></div>
+      <div className="line">
+        <div ref={eqRef}>
+          <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
+        </div>
+        <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
+      </div>
+    </section>
+  );
+
   return (
     <div className="page stag">
       {newHomeOn() ? (
@@ -3488,9 +3502,9 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
               wallet={wallet} stakes={stakes} polUsd={polNow} name={walletName} onName={setWalletName} onOpen={setTab}
               osg={isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
               pol={isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
-              secured={Number(data.storageReward) || 0} onCollect={onCollect} collecting={collecting}
+              secured={Number(data.storageReward) || 0} onCollect={onCollect} collecting={collecting} price={priceBox}
             />
-          ) : null}
+          ) : priceBox}
           <MakeLpCard
             key={wallet || "none"} fresh own={{ osg: Number(data.balance) || 0, pol: Number(data.polBalance) || 0 }}
             C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
@@ -3529,15 +3543,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
-            {newHomeOn() ? <>
-            <div className="nh-hd"><h2>OSG market</h2><small className="mono">{pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : ""}</small></div>
-          <section className="nh-price" aria-label="OSG price">
-            <div ref={eqRef}>
-              <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
-            </div>
-            <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
-          </section>
-            </> : (
+            {newHomeOn() ? null : (
             <div
               style={{
                 margin: "-18px -16px 0",
@@ -9830,6 +9836,13 @@ async function getUploadAuth(signer, wallet) {
   try { sessionStorage.setItem(key, JSON.stringify(uploadAuthCache)); } catch (e) {}
   return uploadAuthCache;
 }
+// A photo or file for the free chat: the chat sign-in stands in for the upload pass.
+async function uploadForChat(content, pass) {
+  const r = await fetch("/api/pinata-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: content, chat: pass }) });
+  const d = await r.json().catch(function () { return {}; });
+  if (!r.ok || !d.cid) throw new Error(d.error || "The photo did not upload. Try again.");
+  return d.cid;
+}
 async function uploadToIpfsAuth(content, signer, wallet) {
   var auth = await getUploadAuth(signer, wallet);
   const r = await fetch("/api/pinata-upload", {
@@ -10122,6 +10135,7 @@ async function fileToPayload(file) {
 // Generous message cap (IPFS removes the old ~65-char on-chain limit).
 const MAX_MSG = 1000;
 
+const CALL_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.500l1.700 4.300-2.200 1.600a12 12 0 0 0 6.100 6.100l1.600-2.200L20 15.500V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>;
 function Messenger({
   wallet,
   network,
@@ -10283,6 +10297,107 @@ function Messenger({
   const failCount = useRef({});
   const activeRef = useRef(null);
   activeRef.current = activeAddr;
+  // Free chat, on the new Home: one sign-in, then no wallet window and no fee.
+  // Older on-chain messages stay in the same threads, read as before.
+  const free = newHomeOn();
+  const [sess, setSess] = useState(null);
+  const session = free && sess && wallet && sess.w === wallet.toLowerCase() ? sess : null;
+  const [srv, setSrv] = useState([]);
+  const [blocked, setBlocked] = useState([]);
+  const [noKey, setNoKey] = useState("");
+  useEffect(function () {
+    setSrv([]);
+    setBlocked([]);
+    setNoKey("");
+    var s = free ? loadSession(wallet) : null;
+    setSess(s);
+    if (s) setKeyState({ owner: wallet, kp: { priv: s.priv, pubHex: s.pub } });
+  }, [wallet]);
+  useEffect(function () {
+    if (!session) return;
+    var off = false, timer = 0, at = { v: -1, s: 0 };
+    async function go() {
+      if (!document.hidden) {
+        try {
+          var got = await syncChat(session, at, fetchFromIpfs);
+          if (off) return;
+          if (got) {
+            at = got.at;
+            setBlocked(got.blocked);
+            setSrv(function (old) {
+              var by = {};
+              old.concat(got.msgs).forEach(function (x) { by[x.id] = x; });
+              return Object.values(by);
+            });
+            if (activeRef.current) markSeen(activeRef.current);
+          }
+        } catch (e) {
+          console.error("chat sync", e.message);
+        }
+      }
+      if (!off) timer = setTimeout(go, activeRef.current ? 4000 : 12000);
+    }
+    go();
+    var wake = function () { if (!document.hidden) { clearTimeout(timer); go(); } };
+    document.addEventListener("visibilitychange", wake);
+    return function () { off = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); };
+  }, [session, activeAddr]);
+  const enterChat = async function () {
+    if (session) return session;
+    if (setupBusy) return null;
+    const signer = await ensureReady();
+    if (!signer) return null;
+    setSetupBusy(true);
+    try {
+      showToast("🔑 Sign once. It is free, and messages then go without your wallet asking.");
+      const s = await signIn(signer, wallet, function () { showToast("🔑 One more free signature. This one is only for the first time."); });
+      setKeyState({ owner: wallet, kp: { priv: s.priv, pubHex: s.pub } });
+      setSess(s);
+      showToast("✅ You are signed in to chat");
+      return s;
+    } catch (e) {
+      showToast(e && (e.code === 4001 || e.code === "ACTION_REJECTED") ? "Not signed. Chat needs one free signature." : "❌ " + ((e && (e.shortMessage || e.message)) || "Sign-in did not finish"));
+      return null;
+    } finally {
+      setSetupBusy(false);
+    }
+  };
+  const sendFreeNow = async function (body) {
+    const toAddr = activeAddr, picked = attach;
+    setSending(true);
+    try {
+      const s = await enterChat();
+      if (!s) return;
+      const m = await sendFree(s, toAddr, body, picked, uploadForChat);
+      setSrv(function (old) { return old.concat([m]); });
+      if (activeRef.current === toAddr) { setText(""); setAttach(null); }
+      setNoKey("");
+    } catch (e) {
+      if (e.noKey) setNoKey(toAddr);
+      else showToast("❌ " + (e.message || "Not sent. Try again."));
+    } finally {
+      setSending(false);
+    }
+  };
+  const invite = async function () {
+    const link = window.location.origin + "/?ref=" + wallet;
+    const msg = "I sent you a message in OSG Chat. Open this link in your wallet, go to Chat and sign once (free): " + link;
+    try {
+      if (navigator.share) await navigator.share({ text: msg });
+      else { await navigator.clipboard.writeText(msg); showToast("📋 Invite copied"); }
+    } catch (e) {}
+  };
+  const toggleBlock = async function () {
+    const s = await enterChat();
+    if (!s) return;
+    const on = blocked.indexOf(activeAddr) === -1;
+    if (on && !window.confirm("Block this wallet? Its messages will stop reaching you.")) return;
+    try {
+      await blockOf(s, activeAddr, on);
+      setBlocked(function (x) { return on ? x.concat([activeAddr]) : x.filter(function (y) { return y !== activeAddr; }); });
+      showToast(on ? "Blocked. You can undo it here." : "Unblocked");
+    } catch (e) { showToast("❌ " + e.message); }
+  };
   const endRef = useRef(null);
   const [kbOffset, setKbOffset] = useState(0);
 
@@ -10553,7 +10668,7 @@ function Messenger({
   }, [load]);
   useEffect(() => {
     if (!wallet) return;
-    const tm = setVisibleInterval(load, 20000);
+    const tm = setVisibleInterval(load, free ? 120000 : 20000);
     return () => clearVisibleInterval(tm);
   }, [wallet, load]);
 
@@ -10565,6 +10680,12 @@ function Messenger({
   });
   sentLocal.forEach(function (m) {
     var addr = m.to.toLowerCase();
+    if (!convMap[addr]) convMap[addr] = [];
+    convMap[addr].push(m);
+  });
+  srv.forEach(function (m) {
+    var addr = m.mine ? m.to : m.from;
+    if (blocked.indexOf(addr) !== -1 && addr !== activeAddr) return;
     if (!convMap[addr]) convMap[addr] = [];
     convMap[addr].push(m);
   });
@@ -10678,6 +10799,7 @@ function Messenger({
 
   const clearAttach = () => setAttach(null);
   const unlock = async () => {
+    if (free) return enterChat();
     const signer = await ensureReady();
     if (!signer) return;
     await ensureKeypair(signer);
@@ -10698,6 +10820,7 @@ function Messenger({
       showToast("⚠️ " + (t.tTooLong || "Too long — max " + MAX_MSG + " chars"));
       return;
     }
+    if (free) return sendFreeNow(body);
     const signer = await ensureReady();
     if (!signer) return;
     setSending(true);
@@ -10890,7 +11013,7 @@ function Messenger({
       {screen === "list" && (
         <div className="page-head">
           <h1>{t.chatTitle}</h1>
-          <p>{t.chatSub}</p>
+          <p>{free ? "Free and private, from wallet to wallet." : t.chatSub}</p>
         </div>
       )}
 
@@ -10970,7 +11093,7 @@ function Messenger({
 
       {screen === "list" ? (
         <>
-          {wallet && !keypair && (
+          {wallet && !(free ? session : keypair) && (
             <div
               className="card"
               style={{
@@ -10991,7 +11114,7 @@ function Messenger({
                 }}
               >
                 🔒{" "}
-                {t.e2eInfo ||
+                {free ? "Sign once to read and send. After that messages are free and your wallet does not ask again while it is open." : t.e2eInfo ||
                   "Messages are end-to-end encrypted. Enable once (free signature) to read & send."}
               </div>
               <button
@@ -11003,7 +11126,7 @@ function Messenger({
                 {setupBusy ? (
                   <span className="spin" />
                 ) : (
-                  t.enableSecure || "Enable"
+                  free ? "Sign in" : t.enableSecure || "Enable"
                 )}
               </button>
             </div>
@@ -11035,6 +11158,13 @@ function Messenger({
             </button>
           </div>
 
+          {free ? (
+            <div className="nh-calls" aria-label="Calls, coming soon">
+              <span>{CALL_ICON}<b>Voice call</b></span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 10.500l6-3.500v10l-6-3.500" /></svg><b>Video call</b></span>
+              <em>Coming soon</em>
+            </div>
+          ) : null}
           <div
             className="card"
             style={{ marginTop: 12, minHeight: 380, padding: 8 }}
@@ -11235,6 +11365,14 @@ function Messenger({
                 🔒 {t.e2eShort || "Encrypted"}
               </div>
             </div>
+            {free ? (
+              <button className="nh-call" aria-label="Voice call, coming soon" onClick={() => showToast("📞 Voice and video calls are coming soon")}>{CALL_ICON}</button>
+            ) : null}
+            {free && session ? (
+              <button onClick={toggleBlock} style={{ border: "1px solid " + C.line2, background: "transparent", color: C.txt2, borderRadius: 12, minHeight: 38, padding: "0 12px", fontSize: 12.5, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
+                {blocked.indexOf(activeAddr) === -1 ? "Block" : "Unblock"}
+              </button>
+            ) : null}
             <button
               onClick={() => setThemeOpen((o) => !o)}
               title="Chat theme"
@@ -11479,7 +11617,7 @@ function Messenger({
                       }}
                     >
                       <span>{new Date(mm.ts * 1000).toLocaleString()}</span>
-                      {mm.mine && mm.status === "sending" && (
+                      {mm.mine && (mm.status === "sending" || mm.status === "sent") && (
                         <span style={{ color: TH.outMeta }}>✓</span>
                       )}
                       {mm.mine && mm.status === "delivered" && (
@@ -11496,6 +11634,12 @@ function Messenger({
                   </div>
                 ))
               )}
+              {free && noKey && noKey === activeAddr ? (
+                <div role="alert" style={{ alignSelf: "center", maxWidth: 320, textAlign: "center", background: TH.inBg, color: TH.inTxt, borderRadius: 16, padding: "14px 16px", fontSize: 14, lineHeight: 1.45 }}>
+                  This member has not opened OSG Chat yet, so nothing was sent. Your message is still in the box.
+                  <button className="btn-gold" style={{ marginTop: 10 }} onClick={invite}>Send an invite</button>
+                </div>
+              ) : null}
               <div ref={endRef} />
             </div>
 
@@ -11668,7 +11812,7 @@ function Messenger({
                 >
                   {sending ? (
                     <span className="spin" />
-                  ) : text.trim().length > 0 || attach ? (
+                  ) : free || text.trim().length > 0 || attach ? (
                     <svg
                       width="20"
                       height="20"
@@ -11712,7 +11856,7 @@ function Messenger({
                   color: TH.meta,
                 }}
               >
-                <span>🔒 {t.feeNote}</span>
+                <span>🔒 {free ? "Free. Only the two of you can read it." : t.feeNote}</span>
                 <span
                   className="mono"
                   style={{ color: over ? "#e5484d" : TH.meta }}
@@ -13393,6 +13537,24 @@ export default function App() {
   const stakes = useStakes(wallet, () => getReadProvider(), stakeTick);
   const [collecting, setCollecting] = useState(false);
   const [askTick, setAskTick] = useState(0);
+  // New messages, for the number on the Menu. Only after a chat sign-in.
+  const [unread, setUnread] = useState(0);
+  useEffect(function () {
+    setUnread(0);
+    if (!newHomeOn() || !wallet || tab === "messenger") return;
+    var off = false;
+    async function look() {
+      var s = loadSession(wallet);
+      if (!s || document.hidden) return;
+      try {
+        var h = await headsOf(s);
+        if (!off) setUnread(h.filter(function (x) { var seen = 0; try { seen = Number(localStorage.getItem("osg_seen_" + s.w + "_" + x[0])) || 0; } catch (e) {} return x[1] > seen; }).length);
+      } catch (e) {}
+    }
+    look();
+    var id = setInterval(look, 45000);
+    return function () { off = true; clearInterval(id); };
+  }, [wallet, tab]);
   const [walletName, setWalletName] = useWalletName(wallet);
   const [welcome, setWelcome] = useState(newHomeOn);
   const [menuHint, setMenuHint] = useState(false);
@@ -14333,7 +14495,7 @@ export default function App() {
         {!chatFullscreen && newHomeOn() && (
           <RoundMenu
             items={navItems.concat([["ask", <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500l1.700 5.300 5.300 1.700-5.300 1.700L12 18.500l-1.700-5.300L5 11.500l5.300-1.700z" /></svg>, "Ask"]])}
-            tab={tab} hint={menuHint} onTab={function (id) { if (id === "ask") setAskTick(function (n) { return n + 1; }); else setTab(id); }}
+            unread={unread} tab={tab} hint={menuHint} onTab={function (id) { if (id === "ask") setAskTick(function (n) { return n + 1; }); else setTab(id); }}
           />
         )}
         {!chatFullscreen && !newHomeOn() && (
