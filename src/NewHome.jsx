@@ -5,7 +5,7 @@
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import { Contract } from "ethers";
 import { ADDRESSES, POOL_ABI, STORAGE_ABI } from "./contracts.js";
-import { readStakes, readyToCollect } from "./homeStakes.js";
+import { readStakes } from "./homeStakes.js";
 
 const TRIAL = (() => {
   try { return new URLSearchParams(window.location.search).get("home") === "2027"; } catch (e) { return false; }
@@ -26,7 +26,7 @@ const blocksOf = (stakes) => (stakes ? stakes.rows : []).filter((r) => /^lp\d/.t
 /* ---------- reads ---------- */
 
 // undefined = still reading, null = no wallet.
-export function useStakes(wallet, getReadProvider) {
+export function useStakes(wallet, getReadProvider, tick) {
   const [got, setGot] = useState(undefined);
   useEffect(() => {
     if (!TRIAL || !wallet) return;
@@ -45,7 +45,7 @@ export function useStakes(wallet, getReadProvider) {
     };
     load();
     return () => { off = true; clearTimeout(timer); };
-  }, [wallet]);
+  }, [wallet, tick]);
   if (!wallet) return null;
   return got && got.wallet === wallet ? got : undefined;
 }
@@ -276,18 +276,6 @@ export function ChainHero({ stakes, getReadProvider, paused, plain }) {
   );
 }
 
-// Opens the page whose own Collect button takes these rewards.
-export function CollectBar({ stakes, onOpen }) {
-  const r = readyToCollect(stakes);
-  if (!r) return null;
-  return (
-    <div className="nh-get">
-      <span><small>{r.label}</small><b>{num(r.amount)} OSG</b></span>
-      <button onClick={() => { onOpen(r.tab); window.scrollTo(0, 0); }}>Collect</button>
-    </div>
-  );
-}
-
 /* ---------- Your OSG ---------- */
 
 function Ring({ tone, part, text }) {
@@ -312,7 +300,7 @@ function rowNote(r, now) {
   return (r.count > 1 ? r.count + " stakes, next " : "Unlocks ") + day(r.unlock);
 }
 
-export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen }) {
+export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen, secured, onCollect, collecting }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState("");
   const now = Date.now() / 1000;
@@ -320,6 +308,9 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
   const usd = (r) => r.amount * (r.unit === "LP" ? stakes.lpPol : stakes.osgPol) * px;
   const rows = stakes ? stakes.rows : [];
   const total = rows.reduce((t, r) => t + usd(r), 0);
+  // Exactly what the Collect button takes: LP rewards and what is already secured.
+  const lpDue = rows.filter((r) => /^lp\d/.test(r.key)).reduce((t, r) => t + r.pending, 0);
+  const due = stakes ? lpDue + secured : 0;
   const save = (e) => { e.preventDefault(); onName(text); setEdit(false); };
   return (
     <section className="nh-mine" id="your-osg">
@@ -345,6 +336,15 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
       {!stakes ? <p className="nh-note">Reading your stakes…</p> : null}
       {rows.length > 1 && total > 0 ? (
         <div className="nh-bar" aria-hidden="true">{rows.map((r) => <i key={r.key} style={{ flex: Math.max(usd(r) / total, 0.03), background: TONE[r.key] }} />)}</div>
+      ) : null}
+      {due >= 0.01 ? (
+        <div className="nh-get">
+          <span>
+            <small>Ready to collect</small><b>{num(due)} OSG</b>
+            {secured >= 0.01 && lpDue >= 0.01 ? <small>{num(lpDue) + " from LP, " + num(secured) + " secured earlier"}</small> : null}
+          </span>
+          <button onClick={onCollect} disabled={collecting}>{collecting ? <span className="spin" /> : "Collect"}</button>
+        </div>
       ) : null}
       {rows.map((r) => (
         <button key={r.key} id={"stake-" + r.key} className="nh-row" style={{ "--k": TONE[r.key] }} onClick={() => { onOpen(r.tab); window.scrollTo(0, 0); }}>
@@ -473,6 +473,20 @@ export function Welcome(props) {
 export function RoundMenu({ items, tab, onTab, hint }) {
   const [open, setOpen] = useState(false);
   const line = useRef(null);
+  // Out of the way while reading down; back with the first move up.
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    let y = window.scrollY;
+    const on = () => {
+      const n = window.scrollY;
+      if (Math.abs(n - y) < 8) return;
+      setAway(n > y && n > 60);
+      y = n;
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  useEffect(() => setAway(false), [tab]);
   useEffect(() => {
     if (!hint) return;
     setOpen(true);
@@ -488,7 +502,7 @@ export function RoundMenu({ items, tab, onTab, hint }) {
     return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", key); };
   }, [open]);
   return (
-    <nav className={"nh-menu" + (open ? " open" : "")} ref={line} aria-label="App menu">
+    <nav className={"nh-menu" + (open ? " open" : away ? " away" : "")} ref={line} aria-label="App menu">
       <button className="nh-mb" aria-expanded={open} tabIndex={open ? -1 : 0} onClick={() => setOpen(true)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>Menu
       </button>
@@ -504,7 +518,8 @@ export function RoundMenu({ items, tab, onTab, hint }) {
 }
 
 export const NEW_HOME_CSS = `
-.nh-hero{position:relative;aspect-ratio:358/318;border-radius:24px;overflow:hidden;background:#0a1526;color:#F6FAFF;margin-bottom:12px;-webkit-user-select:none;user-select:none}
+.topbar{padding-top:9px!important;padding-bottom:9px!important}.topbar .brand{flex-direction:row!important;align-items:center!important;gap:10px!important}.topbar .brand>div:last-child{display:none}
+.nh-hero{position:relative;aspect-ratio:358/284;border-radius:24px;overflow:hidden;background:#0a1526;color:#F6FAFF;margin-bottom:12px;-webkit-user-select:none;user-select:none}
 .nh-hero:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(rgba(4,6,12,.82),transparent 33%,transparent 82%,rgba(4,6,12,.9))}
 .nh-wait{position:absolute;inset:0;display:grid;place-items:center}
 .nh-htop{position:absolute;z-index:2;left:18px;top:15px;pointer-events:none;font-size:13px;font-weight:600;color:#B9D9F0}
@@ -513,10 +528,19 @@ export const NEW_HOME_CSS = `
 .nh-hbot{position:absolute;z-index:2;left:18px;right:18px;bottom:13px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(10.5px,3.05vw,12px);font-weight:600;color:#D5E3F2;pointer-events:none;white-space:nowrap}
 .nh-tag{position:absolute;z-index:2;left:0;top:0;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;color:#07101c;white-space:nowrap;opacity:0;pointer-events:none}
 .nh-tag:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:var(--k);border-bottom:0}
-.nh-get{display:flex;align-items:center;gap:12px;border-radius:20px;padding:13px 14px;margin-bottom:12px;background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
+.nh-get{display:flex;align-items:center;gap:12px;border-radius:16px;padding:11px 12px;margin:12px 0 4px;background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
 .nh-get span{flex:1;min-width:0}.nh-get small{display:block;font-size:13px;font-weight:600}.nh-get b{font:800 25px/1.15 'Bricolage Grotesque',sans-serif}
 .nh-get button{min-height:48px!important;padding:0 20px;border:0;border-radius:14px;background:#1A1207;color:#F8D679;font:700 15px 'Hanken Grotesk',sans-serif;cursor:pointer}
-.nh-mine{margin-top:12px;border:1px solid var(--line2);border-radius:18px;background:var(--bg);padding:13px 12px 8px}
+.nh-mine{margin-top:12px;border:1px solid var(--line2);border-radius:20px;background:var(--card);padding:14px 13px 8px}
+.nh-get button:disabled{opacity:.8}.nh-get .spin{border-color:rgba(248,214,121,.3);border-top-color:#F8D679}
+.nh-price{display:flex;align-items:center;gap:8px;padding:2px 4px}.nh-price div{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;overflow:hidden;white-space:nowrap;font-family:'Bricolage Grotesque',sans-serif}.nh-price b{font-weight:800;color:var(--txt)}.nh-price i{font-style:normal;color:var(--txt3);font-size:.8em}.nh-price>span{flex:none;font-size:12.5px;font-weight:700;border-radius:9px;padding:4px 8px}
+.nh-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.nh-seg button{min-height:42px;border:0;border-radius:11px;background:none;color:var(--txt2);font:700 14.5px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-seg [aria-selected=true]{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
+.nh-hd small{font-size:12px;color:var(--txt2)}
+.nh-team{display:flex;align-items:center;gap:11px;margin-top:14px;border:1px solid var(--line2);border-radius:18px;background:var(--card);padding:12px 13px}.nh-team svg{flex:none;width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:color-mix(in srgb,var(--green) 18%,transparent);fill:none;stroke:var(--green);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.nh-team span{flex:1;min-width:0}.nh-team b{display:block;font-size:14.5px;color:var(--txt)}.nh-team small{font-size:12.5px;color:var(--txt2)}.nh-team button{border:0;background:none;color:var(--gold1);font:700 13px 'Hanken Grotesk',sans-serif;cursor:pointer;padding:0 2px}
+.nh-back{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;animation:nhfade .18s}.nh-sheet{width:100%;max-width:460px;max-height:82vh;max-height:82dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--card);border:1px solid var(--line2);border-bottom:0;border-radius:24px 24px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));outline:0;animation:nhup .24s cubic-bezier(.2,.9,.3,1)}@keyframes nhfade{from{opacity:0}}@keyframes nhup{from{transform:translateY(60px)}}
+.nh-sheet .nh-hd{align-items:center;padding:0 4px}.nh-sheet .nh-hd button{width:44px;height:44px;border:0;background:none;color:var(--txt2);font-size:17px;cursor:pointer}.nh-sheet h3{margin:8px 6px 3px;font:600 12.5px 'Hanken Grotesk',sans-serif;color:var(--txt2)}
+.nh-coin{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:7px 8px;border:1px solid transparent;border-radius:15px;background:none;color:var(--txt);text-align:left;font-family:'Hanken Grotesk',sans-serif;cursor:pointer}.nh-coin[aria-pressed=true]{border-color:var(--gold2);background:color-mix(in srgb,var(--gold2) 12%,transparent)}.nh-coin>span:nth-child(2){flex:1;min-width:0}.nh-coin>span:last-child{text-align:right}.nh-coin b{display:block;font-size:15px}.nh-coin .mono b{font-size:13.5px;font-weight:600}.nh-coin small{display:block;font-size:12.5px;color:var(--txt2)}
+.nh-ic{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 17px 'Hanken Grotesk',sans-serif}.nh-ic i{position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;border-radius:50%;border:2px solid var(--card)}
 .nh-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nh-hd h2{margin:0;font:800 19px 'Bricolage Grotesque',sans-serif;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nh-hd span{font-size:13px;font-weight:700;color:var(--gold1);white-space:nowrap}
 .nh-link{display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:700 13px 'Hanken Grotesk',sans-serif;color:var(--gold1);cursor:pointer}.nh-link .mono{font-size:12px;font-weight:500;color:var(--txt2)}
 .nh-name{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.nh-name input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--txt);padding:0 12px;font:600 16px 'Hanken Grotesk',sans-serif}.nh-name button{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--grad);color:#1A1205;font:700 14px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-name small{width:100%;font-size:12.5px;color:var(--txt2)}
@@ -532,7 +556,7 @@ export const NEW_HOME_CSS = `
 .nh-prog{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:center;gap:8px}.nh-prog i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}.nh-prog i b{display:block;height:100%;width:0;background:#F7D27A}.nh-prog button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(4,6,12,.72);color:#D5E3F2;font:600 14px 'Hanken Grotesk',sans-serif;cursor:pointer}
 .nh-wtx{position:absolute;z-index:1;left:0;right:0;bottom:0;padding:70px 22px calc(26px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,rgba(5,7,13,.93) 42%);pointer-events:none}.nh-wtx h2{margin:0 0 7px;font:800 clamp(32px,10.6vw,46px)/1.02 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#FFD982}.nh-wtx p{margin:0 auto;max-width:32ch;font-size:16.5px;line-height:1.45;color:#D3E0EE}.nh-wtx dl{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 14px;margin:0}.nh-wtx dl div{flex:1 1 42%}.nh-wtx dt{font-size:13px;color:#B9CADC}.nh-wtx dd{margin:0;font-size:18px;font-weight:700}
 .nh-wtx small{display:block;margin-top:11px;font-size:13px;font-weight:600;color:#B9CADC}
-.nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1)}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
+.nh-menu{position:fixed;z-index:50;right:max(12px,calc(50vw - 218px));bottom:calc(16px + env(safe-area-inset-bottom));width:64px;height:64px;box-sizing:border-box;border-radius:32px;border:2px solid #E0AC40;background:linear-gradient(135deg,#F8D679,#D49428);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;transition:width .34s cubic-bezier(.3,1.15,.5,1),transform .25s}.nh-menu.away{transform:translateY(120px)}.nh-menu.open{width:min(436px,calc(100vw - 24px));background:var(--card)}
 .nh-mb{position:absolute;right:0;top:0;width:60px;height:60px;display:grid;justify-items:center;align-content:center;border:0;padding:0;background:none;color:#1A1207;font:700 12px/1.1 'Hanken Grotesk',sans-serif;cursor:pointer;transition:opacity .15s}.nh-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nh-mi{position:absolute;right:0;top:0;bottom:0;width:min(432px,calc(100vw - 28px));display:flex;padding:0 6px;box-sizing:border-box;opacity:0;visibility:hidden;transition:opacity .2s .08s}.open .nh-mi{opacity:1;visibility:visible}.open .nh-mb{opacity:0;visibility:hidden}
 .nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}

@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { formatUnits, parseUnits } from "ethers";
 import {
   STAKE_USD, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
   stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT, readMine, stepReady,
   SRC, srcOf, readSource, coinPrice, srcFee, stepAllowFirst, stepFirst,
 } from "./makeLpSteps.js";
+import { newHomeOn } from "./NewHome.jsx";
 import {
   readLp, outPlan, checkStake, stepAllowLp, stepRemove, stepAllowSell, stepSell, stepSendBack, stepStake,
   MAX_SELL_IMPACT, sellPlan, mostOsg, readOsg, stepAllowOsg, stepSellHalf, stepPair,
@@ -45,6 +47,8 @@ function testDevice() {
   }
 }
 function anyOn() {
+  // The new Home shows every coin that works, so the owner can try each one live.
+  if (newHomeOn()) return true;
   try {
     return testDevice() && localStorage.getItem("osg:makelp:any") === "1";
   } catch (e) {
@@ -91,7 +95,9 @@ function parseAmt(s) {
   return parseUnits(s, 18);
 }
 
-export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOpen }) {
+// fresh: the new Home's layout: two tabs on top and the coins in a sheet.
+// own: { osg, pol } in the wallet, for that sheet.
+export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOpen, fresh, own }) {
   const [bal, setBal] = useState(null);
   const [rv, setRv] = useState(null);
   const [lp, setLp] = useState(null);
@@ -112,11 +118,15 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
   const gb = "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))";
 
   return (
-    <div id="makelp" style={{ marginTop: 12, border: gb, background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))", borderRadius: 16, padding: "14px 12px 12px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+    <div id="makelp" style={{ marginTop: 12, marginBottom: fresh ? 14 : 0, border: gb, background: "var(--k-rgba_233_185_73_06, rgba(233,185,73,.06))", borderRadius: 16, padding: "14px 12px 12px" }}>
+      {fresh && !(job && job.step < 6) ? (
+        <div className="nh-seg" role="tablist" aria-label="LP">
+          {[["Make LP", false], ["My LP", true]].map(([t, on]) => <button key={t} role="tab" aria-selected={turned === on} onClick={() => setTurned(on)}>{t}</button>)}
+        </div>
+      ) : <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ ...head, fontSize: 19, color: C.txt }}>{turned && !(job && job.step < 6) ? "Your LP" : "Make LP"}</span>
         <span style={{ fontSize: 12, color: C.txt2 }}>OSG / POL on Polygon</span>
-      </div>
+      </div>}
       {job && job.step < 6 ? (
         <>
           <div style={{ fontSize: 13, color: C.txt2, margin: "8px 0 0", lineHeight: 1.45 }}>
@@ -130,7 +140,7 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
           <button className="btn-gold" style={{ marginTop: 12 }} onClick={() => onOpen()}>Continue</button>
         </>
       ) : (
-        <PayAny C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} lp={lp} turned={turned} setTurned={setTurned} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
+        <PayAny C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} lp={lp} turned={turned} setTurned={setTurned} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} fresh={fresh} own={own} />
       )}
     </div>
   );
@@ -155,7 +165,7 @@ const isReady = (k) => (k === "osg" ? osgOn() : k === "mine" ? coinsOn() : payKe
 const DOT = { usdt: "#26A17B", usdte: "#26A17B", usdtp: "#26A17B", tronusdt: "#26A17B", bnb: "#E0A800", pol: "#7B3FE4", eth: "#6F8BE8", trx: "#E5484D", osg: "#E9B949", mine: "#E9B949" };
 // One window: what you pay, an arrow, what you get. The arrow turns it round,
 // so the same window takes LP out or stakes it.
-function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProvider, onConnect, onOpen }) {
+function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProvider, onConnect, onOpen, fresh, own }) {
   const [pick, setPick] = useState("usdt");
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState({});       // key -> { bal, own, price, keep } or "bad"
@@ -277,12 +287,23 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke={C.gold1} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : "none" }}><path d="M2 4l4 4 4-4" /></svg>
     </button>
   );
-  const list = open ? (
+  const osgUsd = rv && polUsd > 0 ? (toNum(rv.pol) / toNum(rv.osg)) * polUsd : 0;
+  const choose = (key) => { setBad(""); if (key !== pick) setBox({ k: "coin", v: "" }); setPick(key); setOpen(false); };
+  // One coin for the sheet: what the wallet holds of it, and its dollars.
+  const holding = function (key) {
+    const o = own || { osg: 0, pol: 0 };
+    if (key === "osg") return { t: num(o.osg), usd: o.osg * osgUsd };
+    if (key === "mine") return { t: num(o.osg) + " + " + num(o.pol), usd: o.osg > 0 && o.pol > 0 ? 2 * Math.min(o.osg * osgUsd, o.pol * polUsd) : 0 };
+    const b = info[key];
+    if (!b || b === "bad") return { t: b ? "Did not load" : "…", usd: 0, wait: !b };
+    return { t: have(key), usd: toNum(b.bal * 10n ** BigInt(18 - SRC[key].dec)) * (key === "pol" ? polUsd : b.price) };
+  };
+  const list = fresh ? (open ? <CoinSheet keys={LIST.filter(isReady)} pick={pick} wallet={wallet} nameOf={nameOf} placeOf={placeOf} holding={holding} onPick={choose} onClose={() => setOpen(false)} /> : null) : open ? (
     <div style={{ margin: "10px -13px -11px", borderTop: "1px solid " + C.line2 }}>
       {LIST.filter((k) => k !== "osg" || osgOn()).map((key, i) => (
         <button
           key={key} aria-pressed={key === pick} disabled={!isReady(key)}
-          onClick={() => { setBad(""); if (key !== pick) setBox({ k: "coin", v: "" }); setPick(key); setOpen(false); }}
+          onClick={() => choose(key)}
           style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 50, padding: "7px 13px", background: key === pick ? "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))" : "transparent", border: 0, borderTop: i ? "1px solid " + C.line2 : 0, cursor: isReady(key) ? "pointer" : "default", opacity: isReady(key) ? 1 : 0.6, fontFamily: "inherit" }}
         >
           {dot(key)}
@@ -300,8 +321,8 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
     return (
       <div style={{ marginTop: 10 }}>
         {rate}
-        <OnlyOsg C={C} wallet={wallet} polUsd={polUsd} lpUsd={lpUsd} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} ui={{ shell, small2, chooser, list, arrow, lpPill, close: () => setOpen(false) }} />
-        <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
+        <OnlyOsg C={C} wallet={wallet} polUsd={polUsd} lpUsd={lpUsd} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} ui={{ shell, small2, chooser, list, arrow, lpPill, close: () => setOpen(false), fresh }} />
+        {fresh ? null : <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>}
       </div>
     );
   if (pick === "mine")
@@ -314,7 +335,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
         </div>
         <div style={{ height: 10 }} />
         <MyCoins C={C} wallet={wallet} polUsd={polUsd} bsc={bsc} rv={rv} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} />
-        <button className="btn-ghost" style={{ marginTop: 10 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
+        {fresh ? null : <button className="btn-ghost" style={{ marginTop: 10 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>}
       </div>
     );
   const type = (k) => (e) => setBox({ k, v: e.target.value.replace(/,/g, ".").replace(/[^0-9.]/g, "") });
@@ -388,14 +409,46 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
             }
             onOpen();
           }}
-        >{"See the " + steps + " steps"}</button>
+        >{fresh && !(wei > 0n) ? "Enter an amount" : "See the " + steps + " steps"}</button>
       )}
-      <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>
-      <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>
+      {fresh ? null : <button className="btn-ghost" style={{ marginTop: 8 }} onClick={() => setTurned(true)}>I have LP: take out or stake</button>}
+      <div style={{ fontSize: fresh ? 12.5 : 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45, display: fresh && !(wei > 0n) ? "none" : undefined }}>
         {src.local ? "Everything happens on Polygon. Only the amount you type is used, plus a little POL for network fees."
           : "The transfer between chains is done by LI.FI, an outside service. Your wallet address and the amount are sent to it."}
       </div>
     </div>
+  );
+}
+
+// The coins to pay with, in a sheet over the page. What the wallet holds comes first.
+const ICON = { usdt: "₮", usdte: "₮", usdtp: "₮", bnb: "B", eth: "Ξ", pol: "P", osg: "O", mine: "+" };
+const CHAIN = { usdt: "#E0A800", bnb: "#E0A800", usdte: "#6F8BE8", eth: "#6F8BE8", usdtp: "#7B3FE4", pol: "#7B3FE4", osg: "#7B3FE4", mine: "#7B3FE4" };
+function CoinSheet({ keys, pick, wallet, nameOf, placeOf, holding, onPick, onClose }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    if (box.current) box.current.focus({ preventScroll: true });
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  const all = keys.map((key) => ({ key, h: wallet ? holding(key) : { t: "", usd: 0 } }));
+  const have = all.filter((x) => x.h.usd >= 0.01).sort((a, b) => b.h.usd - a.h.usd), rest = all.filter((x) => !(x.h.usd >= 0.01));
+  const row = ({ key, h }) => (
+    <button key={key} className="nh-coin" aria-pressed={key === pick} onClick={() => onPick(key)}>
+      <span className="nh-ic" style={{ background: DOT[key] }} aria-hidden="true">{ICON[key]}<i style={{ background: CHAIN[key] }} /></span>
+      <span><b>{nameOf(key)}</b><small>{placeOf(key)}</small></span>
+      <span className="mono"><b>{h.t}</b>{h.usd >= 0.01 ? <small>{"≈ $" + num(h.usd)}</small> : null}</span>
+    </button>
+  );
+  return createPortal(
+    <div className="nh-back" data-back-closes="" onClick={onClose}>
+      <div className="nh-sheet" role="dialog" aria-modal="true" aria-label="Pay with" tabIndex={-1} ref={box} onClick={(e) => e.stopPropagation()}>
+        <div className="nh-hd"><h2>Pay with</h2><button aria-label="Close" onClick={onClose}>✕</button></div>
+        {have.length ? <><h3>In your wallet</h3>{have.map(row)}</> : null}
+        {rest.length ? <><h3>{have.length ? "Other coins you can use" : "Coins you can use"}</h3>{rest.map(row)}</> : null}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -479,7 +532,7 @@ function OnlyOsg({ C, wallet, polUsd, lpUsd, getReadProvider, onConnect, onOpen,
             }
             onOpen();
           }}
-        >See the 3 steps</button>
+        >{ui.fresh && osg === 0n ? "Enter an amount" : "See the 3 steps"}</button>
       )}
       <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 10, lineHeight: 1.45 }}>About half of this OSG is sold for POL, and both go into the pool. Only the amount you type is used, plus a little POL for network fees.</div>
     </>

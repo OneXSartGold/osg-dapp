@@ -69,12 +69,3 @@ export async function readStakes(p, wallet) {
     paid: all.reduce((t, x) => t + x.paid, 0),
   };
 }
-
-// The LP rewards are what "Claim all" on the Miner page collects.
-export function readyToCollect(stakes) {
-  const sum = (tab) => (stakes ? stakes.rows : []).filter((r) => r.tab === tab && r.key !== "old").reduce((t, r) => t + r.pending, 0);
-  const lp = sum("mining");
-  if (lp >= 0.01) return { amount: lp, tab: "mining", label: "LP rewards ready to collect" };
-  const term = sum("earn");
-  return term >= 0.01 ? { amount: term, tab: "earn", label: "Term rewards ready to collect" } : null;
-}
