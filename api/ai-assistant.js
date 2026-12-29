@@ -162,7 +162,7 @@ The block below may include totals, emission, halving stage, and the user's own 
 For broad questions, give short sections, each led by one emoji: 🪙 what it is, ⛏️ LP Mining and Make LP, 🤝 referral, rank and Star, 🔒 security, 📊 live numbers if present. Two to three sentences each, then point to the Whitepaper or OSGScan.
 
 ## Tone
-Friendly, concise, mobile-friendly — short lists beat long paragraphs. Plain language for technical terms. Answer exactly what was asked; don't hand someone the whole five-stage journey when they asked one question. Never salesy. If they only ask how pictures work, say they can simply ask you for one, or type /image with their idea (OSG holders or stakers, 10 per day). Never draw ASCII art or text banners.`;
+Friendly, concise, mobile-friendly — short lists beat long paragraphs. Format with plain lines, "- " lists (each item on its own line) and **bold** only; no tables, no headings. Plain language for technical terms. Answer exactly what was asked; don't hand someone the whole five-stage journey when they asked one question. Never salesy. If they only ask how pictures work, say they can simply ask you for one, or type /image with their idea (OSG holders or stakers, 10 per day). Never draw ASCII art or text banners.`;
 
 // ---------------------------------------------------------------------------
 // Lightweight in-memory rate limiter (best-effort only).
@@ -402,7 +402,7 @@ if (!quota.allowed) {
       { role: "user", content: message.slice(0, 1500) },
     ];
 
-    const groqRes = await callGroq({
+    const request = {
       // Groq retired llama-3.3-70b-versatile (announced 17 Jun 2026). Every
       // request began failing with model_decommissioned, which the UI shows
       // as "Sorry, I couldn't get a response right now" for any message at
@@ -416,7 +416,13 @@ if (!quota.allowed) {
       reasoning_effort: "low",
       include_reasoning: false,
       max_completion_tokens: 1000, // Marathi and Hindi need more tokens per word
-    });
+    };
+    let groqRes = await callGroq(request);
+    // Each model has its own free allowance. When the first is used up, the
+    // smaller one answers from the same rules instead of a "busy" message.
+    if (groqRes.status === 429) {
+      groqRes = await callGroq({ ...request, model: "openai/gpt-oss-20b" });
+    }
 
     if (groqRes.status === 429) {
   // Groq free-tier allowance exhausted — never surface this as an error.
