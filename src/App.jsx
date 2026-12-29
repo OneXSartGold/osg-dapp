@@ -3479,6 +3479,19 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
   }
   var halvingVal = fmt(data.halving, 0) + (hc ? "  ·  " + hc : "");
 
+  // The OSG price on the new Home: inside Your OSG, or on its own before a wallet is connected.
+  const priceBox = (
+    <section className="nh-price" aria-label="OSG price">
+      <div className="top"><span>OSG market price</span><span className="mono">{polNow > 0 ? "1 POL ≈ $" + polNow.toFixed(4) : ""}</span></div>
+      <div className="line">
+        <div ref={eqRef}>
+          <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
+        </div>
+        <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
+      </div>
+    </section>
+  );
+
   return (
     <div className="page stag">
       {newHomeOn() ? (
@@ -3489,9 +3502,9 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
               wallet={wallet} stakes={stakes} polUsd={polNow} name={walletName} onName={setWalletName} onOpen={setTab}
               osg={isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
               pol={isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
-              secured={Number(data.storageReward) || 0} onCollect={onCollect} collecting={collecting}
+              secured={Number(data.storageReward) || 0} onCollect={onCollect} collecting={collecting} price={priceBox}
             />
-          ) : null}
+          ) : priceBox}
           <MakeLpCard
             key={wallet || "none"} fresh own={{ osg: Number(data.balance) || 0, pol: Number(data.polBalance) || 0 }}
             C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
@@ -3530,15 +3543,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
-            {newHomeOn() ? <>
-            <div className="nh-hd"><h2>OSG market</h2><small className="mono">{pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : ""}</small></div>
-          <section className="nh-price" aria-label="OSG price">
-            <div ref={eqRef}>
-              <b style={{ color: C.gold1 }}>1 OSG</b><i>=</i><b>{priceTxt} POL</b><i>=</i><b style={{ color: C.green }}>{usdTxt}</b>
-            </div>
-            <span className="mono" style={{ color: _chCol, background: _chBg, border: "1px solid " + _chBd }}>{_chTxt}</span>
-          </section>
-            </> : (
+            {newHomeOn() ? null : (
             <div
               style={{
                 margin: "-18px -16px 0",
@@ -10130,6 +10135,7 @@ async function fileToPayload(file) {
 // Generous message cap (IPFS removes the old ~65-char on-chain limit).
 const MAX_MSG = 1000;
 
+const CALL_ICON = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.500l1.700 4.300-2.200 1.600a12 12 0 0 0 6.100 6.100l1.600-2.200L20 15.500V19a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>;
 function Messenger({
   wallet,
   network,
@@ -11152,6 +11158,13 @@ function Messenger({
             </button>
           </div>
 
+          {free ? (
+            <div className="nh-calls" aria-label="Calls, coming soon">
+              <span>{CALL_ICON}<b>Voice call</b></span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.500a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 10.500l6-3.500v10l-6-3.500" /></svg><b>Video call</b></span>
+              <em>Coming soon</em>
+            </div>
+          ) : null}
           <div
             className="card"
             style={{ marginTop: 12, minHeight: 380, padding: 8 }}
@@ -11352,6 +11365,9 @@ function Messenger({
                 🔒 {t.e2eShort || "Encrypted"}
               </div>
             </div>
+            {free ? (
+              <button className="nh-call" aria-label="Voice call, coming soon" onClick={() => showToast("📞 Voice and video calls are coming soon")}>{CALL_ICON}</button>
+            ) : null}
             {free && session ? (
               <button onClick={toggleBlock} style={{ border: "1px solid " + C.line2, background: "transparent", color: C.txt2, borderRadius: 12, minHeight: 38, padding: "0 12px", fontSize: 12.5, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
                 {blocked.indexOf(activeAddr) === -1 ? "Block" : "Unblock"}

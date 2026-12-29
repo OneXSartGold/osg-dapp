@@ -304,7 +304,7 @@ function rowNote(r, now) {
   return (r.count > 1 ? r.count + " stakes, next " : "Unlocks ") + day(r.unlock);
 }
 
-export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen, secured, onCollect, collecting }) {
+export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen, secured, onCollect, collecting, price }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState("");
   const now = Date.now() / 1000;
@@ -338,6 +338,7 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
           <span className="mono">{wallet.slice(0, 6) + "…" + wallet.slice(-4)}</span>{name ? "Change name" : "Name this wallet"}
         </button>
       )}
+      {price}
       <div className="nh-two">
         <div><small>OSG in wallet</small><b className="mono">{osg}</b>{worth.osg}</div>
         <div><small>POL in wallet</small><b className="mono">{pol}</b>{worth.pol}</div>
@@ -541,7 +542,8 @@ export const NEW_HOME_CSS = `
 .nh-calc{margin:0 0 14px;border:1px solid var(--line2);border-radius:18px;background:var(--card);padding:0 14px}.nh-calc>summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:14.5px;color:var(--txt);cursor:pointer;list-style:none}.nh-calc>summary::-webkit-details-marker{display:none}.nh-calc>summary:after{content:"+";font-size:22px;color:var(--gold1)}.nh-calc[open]>summary:after{content:"−"}.nh-calc[open]{padding-bottom:14px}
 .nh-mine{margin-top:12px;border:1px solid var(--line2);border-radius:20px;background:var(--card);padding:14px 13px 8px}
 .nh-get button:disabled{opacity:.8}.nh-get .spin{border-color:rgba(248,214,121,.3);border-top-color:#F8D679}
-.nh-price{display:flex;align-items:center;gap:8px;padding:12px 0 2px;margin-bottom:12px}.nh-price div{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;overflow:hidden;white-space:nowrap;font-family:'Bricolage Grotesque',sans-serif}.nh-price b{font-weight:800;color:var(--txt)}.nh-price i{font-style:normal;color:var(--txt3);font-size:.8em}.nh-price>span{flex:none;font-size:12.5px;font-weight:700;border-radius:9px;padding:4px 8px}
+.nh-price{margin:2px 0 9px;padding:9px 11px 10px;border:1px solid var(--gold2);border-radius:14px;background:color-mix(in srgb,var(--gold2) 9%,var(--card))}.nh-price .top{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--txt2)}.nh-price .top .mono{font-weight:500}.nh-price .line{display:flex;align-items:center;gap:8px;margin-top:4px}.nh-price .line>div{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;overflow:hidden;white-space:nowrap;font-family:'Bricolage Grotesque',sans-serif}.nh-price b{font-weight:800;color:var(--txt)}.nh-price i{font-style:normal;color:var(--txt3);font-size:.8em}.nh-price .line>span{flex:none;font-size:12px;font-weight:700;border-radius:9px;padding:3px 7px}
+.nh-calls{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid var(--line2);border-radius:16px;background:var(--card)}.nh-calls>span{display:flex;align-items:center;gap:7px;flex:1;min-width:0;font-size:13.5px;color:var(--txt2);white-space:nowrap}.nh-calls svg,.nh-call svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nh-calls em{flex:none;font-style:normal;font-size:11.5px;font-weight:700;color:var(--gold1);border:1px solid var(--gold2);border-radius:20px;padding:3px 9px;white-space:nowrap}.nh-call{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--txt2);cursor:pointer}
 .nh-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.nh-seg button{min-height:42px;border:0;border-radius:11px;background:none;color:var(--txt2);font:700 14.5px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-seg [aria-selected=true]{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207}
 .nh-hd small{font-size:12px;color:var(--txt2)}
 .nh-team{display:flex;align-items:center;gap:11px;margin-top:14px;border:1px solid var(--line2);border-radius:18px;background:var(--card);padding:12px 13px}.nh-team svg{flex:none;width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:50%;background:color-mix(in srgb,var(--green) 18%,transparent);fill:none;stroke:var(--green);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.nh-team span{flex:1;min-width:0}.nh-team small{white-space:nowrap}.nh-team b{display:block;font-size:14.5px;color:var(--txt)}.nh-team small{font-size:12.5px;color:var(--txt2)}.nh-team button{border:0;background:none;color:var(--gold1);font:700 13px 'Hanken Grotesk',sans-serif;cursor:pointer;padding:0 2px}
@@ -571,6 +573,7 @@ export const NEW_HOME_CSS = `
 .nh-mi button{flex:1 1 0;min-width:0;display:grid;justify-items:center;align-content:center;gap:2px;margin:4px 0;padding:0;border:0;border-radius:22px;background:none;color:var(--txt2);font:600 clamp(9.5px,2.95vw,11.5px)/1.25 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-menu em{position:absolute;top:5px;right:7px;min-width:17px;height:17px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:#D8433A;color:#fff;font:700 11px/17px 'Hanken Grotesk',sans-serif;text-align:center}.nh-mi button{position:relative}.nh-mi em{top:1px;right:auto;left:55%}.nh-menu.tuck .nh-mb em{right:26px}
 .nh-mi .on{background:linear-gradient(135deg,#F8D679,#D49428);color:#1A1207;font-weight:700}
 @media(max-width:375px){.topbar{padding-left:12px!important;padding-right:12px!important}.topbar .logo-img{width:36px;height:36px}.topbar .brand{column-gap:7px!important}.topbar .top-right{gap:5px}.topbar .theme-btn{width:32px;flex-basis:32px}.topbar .wallet-pill{padding:0 7px!important;gap:5px!important}.topbar .wallet-pill .addr{font-size:10.5px}.topbar .brand>div:last-child{font-size:6.3px!important;letter-spacing:.7px!important}}
+@media(max-width:345px){.nh-price .line{flex-wrap:wrap}.nh-price .line>div{flex-basis:100%}}
 @media(max-width:338px){.topbar .rk-chip{display:none!important}}
 @media (prefers-reduced-motion:reduce){.nh-menu,.nh-wel,.nh-hot{transition:none;animation:none}}
 `;
