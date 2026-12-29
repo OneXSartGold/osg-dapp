@@ -6,6 +6,7 @@ import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
 import { STAKE_USD } from "./makeLpSteps.js";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
+import { NEW_HOME_CSS, ChainHero, CollectBar, RoundMenu, Welcome, YourOsg, newHomeOn, useStakes, useWalletName } from "./NewHome.jsx";
 import { starContract, readStar, readLegs, nextMove } from "./starSteps.js";
 import {
   BrowserProvider,
@@ -3291,7 +3292,7 @@ const homeTileK = { fontSize: 11, fontWeight: 600, color: C.txt3, whiteSpace: "n
 // Tile numbers shrink a little on narrow phones so they are never cut off.
 const homeTileV = { fontSize: "clamp(11.5px,3.7vw,14px)", fontWeight: 600, color: C.txt, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
-function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam }) {
+function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t, network, getProvider, getReadProvider, ensureReady, showToast, setTab, refParam, stakes, welcome, walletName, setWalletName }) {
 
   // Next halving, from RewardPool.getEmissionInfo(). Read on mount and at
   // most every 10 minutes; the countdown itself ticks locally. A failed
@@ -3470,7 +3471,14 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
 
   return (
     <div className="page stag">
-      <EmissionHero />
+      {newHomeOn() ? (
+        <>
+          <ChainHero stakes={stakes} getReadProvider={getReadProvider} paused={welcome} plain={<EmissionHero />} />
+          <CollectBar stakes={stakes} onOpen={setTab} />
+        </>
+      ) : (
+        <EmissionHero />
+      )}
       {/* MARKET HERO — balance + market */}
       {(function () {
         // Live POL price only; 0 means not loaded yet and shows "—".
@@ -3760,7 +3768,13 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 </div>
               </div>
             </div>
-            {wallet ? (
+            {wallet && newHomeOn() ? (
+              <YourOsg
+                wallet={wallet} stakes={stakes} polUsd={pol} name={walletName} onName={setWalletName} onOpen={setTab}
+                osg={isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
+                pol={isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
+              />
+            ) : wallet ? (
               <div style={Object.assign({}, homeTile, { marginTop: 6, padding: "9px 10px" })}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: C.txt2 }}>Your wallet</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 6 }}>
@@ -13298,6 +13312,11 @@ export default function App() {
   // Header crest: the connected wallet's rank, read again on wallet or tab
   // change. No wallet, rank 0, or a failed read shows nothing.
   const [myRank, setMyRank] = useState(0);
+  // The new Home (see NewHome.jsx). Off for every link but the trial one.
+  const stakes = useStakes(wallet, () => getReadProvider());
+  const [walletName, setWalletName] = useWalletName(wallet);
+  const [welcome, setWelcome] = useState(newHomeOn);
+  const [menuHint, setMenuHint] = useState(false);
   useEffect(() => {
     if (!wallet) { setMyRank(0); return; }
     var off = false;
@@ -13915,6 +13934,13 @@ export default function App() {
   return (
     <>
       <style>{STYLES}</style>
+      {newHomeOn() && <style>{NEW_HOME_CSS}</style>}
+      {welcome && (
+        <Welcome
+          wallet={wallet} getReadProvider={() => getReadProvider()}
+          onDone={function (step) { setWelcome(false); setMenuHint(step === 1); }}
+        />
+      )}
       <div className="osg-app">
         {/* TOP BAR */}
         {!chatFullscreen && (
@@ -14022,7 +14048,7 @@ export default function App() {
                         boxShadow: network ? "0 0 8px " + C.green : "none",
                       }}
                     />
-                    <span className="conn-w">Connected</span>
+                    <span className="conn-w">{walletName || "Connected"}</span>
                   </span>
                   <span className="addr" style={{ color: C.txt2 }}>
                     {short(wallet)}
@@ -14097,6 +14123,10 @@ export default function App() {
          {tab === "dashboard" && (
     <Dashboard
     refParam={refParam}
+    stakes={stakes}
+    welcome={welcome}
+    walletName={walletName}
+    setWalletName={setWalletName}
     data={data}
     wallet={wallet}
     polUsd={polUsd}
@@ -14204,7 +14234,10 @@ export default function App() {
           </TabGuard>
         </main>
         {/* BOTTOM NAV */}
-        {!chatFullscreen && (
+        {!chatFullscreen && newHomeOn() && (
+          <RoundMenu items={navItems} tab={tab} hint={menuHint} onTab={setTab} />
+        )}
+        {!chatFullscreen && !newHomeOn() && (
           <nav className="nav">
             {navItems.map(([id, icon, label, isNew]) => (
               <button
