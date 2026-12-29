@@ -24,7 +24,8 @@ export async function readStakes(p, wallet) {
   const read = (c) => async (i) => {
     const pos = await c.positions(wallet, i);
     // The earlier pool may refuse this read; its page shows 0 then, and so does this.
-    const pend = pos.closed ? 0n : c === old ? await c.pendingReward(wallet, i).catch(() => 0n) : await c.pendingReward(wallet, i);
+    // A closed Term stake can still be owed reward; the contract pays it with the rest.
+    const pend = pos.closed && c !== term ? 0n : c === old ? await c.pendingReward(wallet, i).catch(() => 0n) : await c.pendingReward(wallet, i);
     return { pos, pending: n18(pend) };
   };
   const [a, b, c, d] = await Promise.all([each(nLp, read(lp365)), each(nOld, read(old)), each(nTier, read(tiers)), each(nTerm, read(term))]);
@@ -61,8 +62,11 @@ export async function readStakes(p, wallet) {
   const osgFirst = String(t0).toLowerCase() === ADDRESSES.token.toLowerCase();
   const [osg, pol, sup] = [n18(osgFirst ? res[0] : res[1]), n18(osgFirst ? res[1] : res[0]), n18(supply)];
   const starts = all.map((x) => x.start).concat(Number(fx.stakedAt)).filter((x) => x > 0);
+  const owed = (...keys) => all.filter((x) => keys.includes(x.key)).reduce((t, x) => t + x.pending, 0);
   return {
     wallet, rows,
+    // What one Collect takes, by contract.
+    due: { lp365: owed("lp365"), tiers: owed("lp180", "lp540"), term: owed("term") },
     // POL value of one OSG and of one LP (an LP holds both sides, worth the same).
     osgPol: osg > 0 ? pol / osg : 0, lpPol: sup > 0 ? (2 * pol) / sup : 0,
     first: starts.length ? Math.min(...starts) : 0,

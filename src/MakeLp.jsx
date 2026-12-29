@@ -293,7 +293,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
   const holding = function (key) {
     const o = own || { osg: 0, pol: 0 };
     if (key === "osg") return { t: num(o.osg), usd: o.osg * osgUsd };
-    if (key === "mine") return { t: num(o.osg) + " + " + num(o.pol), usd: o.osg > 0 && o.pol > 0 ? 2 * Math.min(o.osg * osgUsd, o.pol * polUsd) : 0 };
+    if (key === "mine") return { t: "Both", usd: o.osg > 0 && o.pol > 0 ? 2 * Math.min(o.osg * osgUsd, o.pol * polUsd) : 0 };
     const b = info[key];
     if (!b || b === "bad") return { t: b ? "Did not load" : "…", usd: 0, wait: !b };
     return { t: have(key), usd: toNum(b.bal * 10n ** BigInt(18 - SRC[key].dec)) * (key === "pol" ? polUsd : b.price) };
@@ -351,7 +351,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {info[pick] === "bad" ? <button className="btn-ghost" style={{ width: "auto", minHeight: 30, padding: "4px 10px", fontSize: 12 }} onClick={() => load(pick)}>Balance did not load. Try again</button>
               : wallet ? <span className="mono" style={{ fontSize: 12.5, color: C.txt2 }}>{"Balance " + have(pick)}</span> : null}
-            {me && room > 0n ? (
+            {me && room >= 10n ** BigInt(src.dec - (src.price ? 5 : 2)) ? (
               <button
                 onClick={() => {
                   const one = 10n ** BigInt(src.dec - (src.price ? 5 : 2));
