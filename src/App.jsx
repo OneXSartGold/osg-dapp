@@ -10179,12 +10179,20 @@ function Messenger({
   const [sentLocal, setSentLocal] = useState([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
-  const [keypair, setKeypair] = useState(null);
+  // The chat key belongs to one wallet. Tied to its owner, so after a wallet
+  // switch the old key can never sign or open anything for the new one.
+  const [keyState, setKeyState] = useState(null);
+  const keypair = keyState && keyState.owner === wallet ? keyState.kp : null;
+  const walletRef = useRef(wallet);
+  walletRef.current = wallet;
   const [setupBusy, setSetupBusy] = useState(false);
   const [attach, setAttach] = useState(null);
   const fileRef = useRef(null);
   const pubCache = useRef({});
   const decryptCache = useRef({});
+  const failCount = useRef({});
+  const activeRef = useRef(null);
+  activeRef.current = activeAddr;
   const endRef = useRef(null);
   const [kbOffset, setKbOffset] = useState(0);
 
@@ -10197,6 +10205,10 @@ function Messenger({
 
   useEffect(
     function () {
+      setMsgs([]);
+      setText("");
+      setAttach(null);
+      failCount.current = {};
       if (!wallet) {
         setSentLocal([]);
         return;
@@ -10216,9 +10228,20 @@ function Messenger({
 
   const persistSent = function (arr) {
     setSentLocal(arr);
+    if (!sentKey) return;
     try {
-      if (sentKey) localStorage.setItem(sentKey, JSON.stringify(arr));
-    } catch (e) {}
+      localStorage.setItem(sentKey, JSON.stringify(arr));
+    } catch (e) {
+      // The phone's storage is full: keep every message, but only the newest photos.
+      try {
+        var slim = arr.map(function (m, i) {
+          return m.media && i < arr.length - 3
+            ? Object.assign({}, m, { media: null, text: m.text || "📎 " + (m.media.name || "File") })
+            : m;
+        });
+        localStorage.setItem(sentKey, JSON.stringify(slim));
+      } catch (e2) {}
+    }
   };
 
   const getSeenTs = function (addr) {
@@ -10238,20 +10261,18 @@ function Messenger({
     } catch (e) {}
   };
 
+  // Returns the wallet's chat key, or null when it has none yet. Throws when
+  // the network did not answer. Only a key that was found is remembered.
   const getPub = useCallback(
     async (addr) => {
       if (!addr) return null;
       const k = addr.toLowerCase();
       if (k in pubCache.current) return pubCache.current[k];
-      try {
-        const p = getProvider();
-        const c = new Contract(ADDRESSES.messenger, MESSENGER_ABI, p);
-        const pk = await c.publicKeys(addr);
-        pubCache.current[k] = pk && pk.length > 3 ? pk : null;
-      } catch {
-        pubCache.current[k] = null;
-      }
-      return pubCache.current[k];
+      const c = new Contract(ADDRESSES.messenger, MESSENGER_ABI, getProvider());
+      const pk = await c.publicKeys(addr);
+      if (!pk || pk.length <= 3) return null;
+      pubCache.current[k] = pk;
+      return pk;
     },
     [getProvider],
   );
@@ -10279,7 +10300,7 @@ function Messenger({
           await tx.wait();
         }
         pubCache.current[wallet.toLowerCase()] = kp.pubHex;
-        setKeypair(kp);
+        setKeyState({ owner: wallet, kp: kp });
         showToast("✅ " + (t.tKeyOk || "Secure messaging enabled"));
         return kp;
       } catch (e) {
@@ -10399,7 +10420,9 @@ function Messenger({
                 } catch (e) {
                   console.error("decrypt/load:", e);
                   body = "🔒 " + (t.decFail || "unable to load message");
+                  failCount.current[o.idx] = (failCount.current[o.idx] || 0) + 1;
                   result = {
+                    failed: true,
                     from: mm.from,
                     text: body,
                     ts: Number(mm.timestamp),
@@ -10421,12 +10444,13 @@ function Messenger({
                 idx: o.idx,
               };
             }
-            if (!locked) decryptCache.current[o.idx] = result;
+            // A message that failed is tried again on the next two reads.
+            if (walletRef.current === wallet && !locked && (!result.failed || failCount.current[o.idx] >= 3)) decryptCache.current[o.idx] = result;
             return result;
           }),
         );
       }
-      setMsgs(list);
+      if (walletRef.current === wallet) setMsgs(list);
     } catch (e) {
       console.error("msg load:", e);
     } finally {
@@ -10585,10 +10609,18 @@ function Messenger({
     setSending(true);
     const localId = "s" + Date.now();
     var updated = null;
+    var tx = null;
+    const picked = attach;
     try {
-      const kp = await ensureKeypair(signer);
-      if (!kp) return;
-      const theirPub = await getPub(toAddr);
+      // Ask first whether the receiver can read messages, before the member
+      // signs or pays for anything.
+      let theirPub;
+      try {
+        theirPub = await getPub(toAddr);
+      } catch (e) {
+        showToast("⚠️ Could not check the receiver. Try again.");
+        return;
+      }
       if (!theirPub) {
         showToast(
           "⚠️ " +
@@ -10597,6 +10629,8 @@ function Messenger({
         );
         return;
       }
+      const kp = await ensureKeypair(signer);
+      if (!kp) return;
       var msgType = "text";
       var payloadStr = body;
       var mediaForLocal = null;
@@ -10670,7 +10704,7 @@ function Messenger({
       }
 
       showToast("2/2 — " + (t.tSendingMsg || "Sending message..."));
-      const tx = await c.sendMessage(toAddr, ref, msgType, {
+      tx = await c.sendMessage(toAddr, ref, msgType, {
         value: nativeFee,
       });
       await tx.wait();
@@ -10684,15 +10718,20 @@ function Messenger({
       );
     } catch (e) {
       console.error(e);
+      if (tx && e?.code !== "CALL_EXCEPTION") {
+        // It was sent; only the answer is missing. Offering it again could send it twice.
+        showToast("⏳ Sent, but not confirmed yet. Check your wallet's activity before you send it again.");
+        return;
+      }
       showToast("❌ " + (e?.shortMessage || e?.reason || t.tFailed));
-      if (updated)
-        persistSent(
-          updated.map(function (m) {
-            return m.id === localId
-              ? Object.assign({}, m, { status: "failed" })
-              : m;
-          }),
-        );
+      if (updated) {
+        // Nothing was sent: put the message back in the box.
+        persistSent(updated.filter(function (m) { return m.id !== localId; }));
+        if (activeRef.current === toAddr) {
+          setText(function (now) { return now || body; });
+          setAttach(function (now) { return now || picked; });
+        }
+      }
     } finally {
       setSending(false);
     }

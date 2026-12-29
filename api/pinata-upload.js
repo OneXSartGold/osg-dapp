@@ -49,8 +49,9 @@ export default async function handler(req, res) {
     if (!content || typeof content !== "string") {
       return res.status(400).json({ error: "Missing content" });
     }
-    // Hard safety cap so nobody can abuse the pin endpoint.
-    if (content.length > 200000) {
+    // Hard safety cap so nobody can abuse the pin endpoint. The app allows a
+    // 400,000 character photo or file; encryption makes that a third longer.
+    if (content.length > 550000) {
       return res.status(413).json({ error: "Too large" });
     }
 
