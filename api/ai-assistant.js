@@ -41,7 +41,7 @@ Explain whichever one they ask about. They are independent; a wallet can use bot
 
 ### 4b. LP Mining (Miner tab) — lock for 180, 365 or 540 days
 - First get LP: use Make LP on the Home tab (below), or add OSG + POL in the Miner tab. Then lock it for 180, 365 or 540 days (the "Choose your lock" card in the Miner tab).
-- One stake must be LP worth $100 or more. Smaller LP can be made, but not staked in the app.
+- One stake must be LP worth 100 OSG or more, counting both sides together (about 50 OSG and the matching POL), at the pool's price now. Smaller LP can be made, but not staked in the app.
 - Each lock has its own daily rate shown on the Miner tab; longer locks show a higher rate. Never quote a rate from memory — use the live data block or send them to the Miner tab. "Up to / day" is a ceiling: it falls when more LP shares the daily budget.
 - CRITICAL: each deposit stays LOCKED until its own lock ends. No early exit — forfeiting the reward does not release the LP. Never describe LP Mining as flexible or partially withdrawable. Only deposit what can stay for the whole period.
 - The contract values each LP token at a fixed weight in OSG, not the live market price, so nobody can move the price for one block and claim more. The Miner tab shows what a deposit will be "counted as".

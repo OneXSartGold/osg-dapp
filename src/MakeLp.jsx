@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { formatUnits, parseUnits } from "ethers";
 import {
-  STAKE_USD, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
+  STAKE_OSG, STAKE_MIN, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
   stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT, readMine, stepReady,
   SRC, srcOf, readSource, coinPrice, srcFee, stepAllowFirst, stepFirst,
 } from "./makeLpSteps.js";
@@ -66,7 +66,7 @@ const halfDone = function (wallet) {
   const j = wallet ? loadJob(wallet) : null;
   return !!j && j.step < 6;
 };
-// The $100 stake rule in the Miner tab starts with the launch, not before it.
+// The least-stake rule in the Miner tab starts with the launch, not before it.
 export const stakeRuleOn = () => testDevice() || OPEN;
 export const makeLpOn = (wallet) => testDevice() || OPEN || halfDone(wallet);
 const coinsOn = () => testDevice() || OPEN_COINS;
@@ -145,11 +145,14 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
 }
 
 // Any amount makes LP. Say so early when it is too little to stake later.
-function StakeNote({ C, worth, paid }) {
-  if (!(worth > 0) || worth >= STAKE_USD * 1.02) return null;
+// worth: the LP in OSG, both coins together. paid: what it costs, in unit.
+// Without paid the member adds both coins, so nothing is lost on the way.
+function StakeNote({ C, worth, paid, unit = "$" }) {
+  if (!(worth > 0) || worth >= (paid ? STAKE_OSG * 1.02 : STAKE_MIN)) return null;
+  const need = paid ? Math.ceil((paid / worth) * STAKE_OSG * 1.03) : 0;
   return (
     <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 8, lineHeight: 1.4 }}>
-      {"You can make this LP. Staking needs LP worth $" + STAKE_USD + " or more, and this makes about $" + num(worth) + ". To stake it later, use about $" + Math.ceil((paid / worth) * STAKE_USD * 1.03) + "."}
+      {"You can make this LP. Staking needs LP worth " + STAKE_OSG + " OSG or more, and this LP is worth about " + num(worth) + " OSG. To stake it later, use about " + (!paid ? STAKE_OSG / 2 + " OSG and its POL" : unit === "$" ? "$" + need : need + " " + unit) + "."}
     </div>
   );
 }
@@ -391,7 +394,7 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
         </div>
       ) : null}
       {stop || bad ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || bad}</div> : null}
-      {pl && !stop ? <StakeNote C={C} worth={lpEst > 0 && lpUsd > 0 ? lpEst * lpUsd : toNum(pl.rest) * 2 * polUsd} paid={usd} /> : null}
+      {pl && !stop ? <StakeNote C={C} worth={osgUsd > 0 ? (lpEst > 0 && lpUsd > 0 ? lpEst * lpUsd : toNum(pl.rest) * 2 * polUsd) / osgUsd : 0} paid={usd} /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -535,7 +538,7 @@ function OnlyOsg({ C, wallet, polUsd, lpUsd, getReadProvider, onConnect, onOpen,
         </div>
       ) : null}
       {stop || msg ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || msg}</div> : null}
-      {good && lpUsd > 0 && usd > 0 ? <StakeNote C={C} worth={toNum(lpOut) * lpUsd} paid={usd} /> : null}
+      {good && lpUsd > 0 && usd > 0 ? <StakeNote C={C} worth={(toNum(lpOut) * lpUsd * toNum(osg)) / usd} paid={toNum(osg)} unit="OSG" /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -669,7 +672,7 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
         </div>
       ) : null}
       {stop ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop}</div> : null}
-      {me && osg > 0n && !stop && worth > 0 ? <StakeNote C={C} worth={worth} paid={worth} /> : null}
+      {me && osg > 0n && !stop ? <StakeNote C={C} worth={toNum(osg) * 2} /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -794,11 +797,11 @@ function Stake({ C, wallet, polUsd, getReadProvider, onStart }) {
     let on = true;
     setChk({ msg: "", ok: false });
     if (amount > DUST)
-      checkStake(getReadProvider(), wallet, days, amount, polUsd)
+      checkStake(getReadProvider(), wallet, days, amount)
         .then(() => on && setChk({ msg: "", ok: true }))
         .catch((e) => on && setChk({ msg: e instanceof Stop ? e.message : "The Miner did not answer. Choose the lock again.", ok: false }));
     return function () { on = false; };
-  }, [days, part, !!s.lp, polUsd > 0]);
+  }, [days, part, !!s.lp]);
   if (!s.lp || s.lp.bal <= DUST) return <NoLp C={C} s={s} />;
   const p = outPlan(amount, s.lp.total, s.lp.rv);
   const until = new Date(Date.now() + days * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -815,7 +818,8 @@ function Stake({ C, wallet, polUsd, getReadProvider, onStart }) {
       <Chips C={C} items={[180, 365, 540].map((d) => ({ v: d, t: d + " days" }))} value={days} onPick={(d) => { setDays(d); setAgree(false); }} />
       <div style={{ marginTop: 12 }}>
         <Row C={C} k="You lock" v={num(formatUnits(amount, 18), 4) + " LP" + (polUsd > 0 ? " (≈ $" + usdOf(p.pol * 2n, polUsd) + ")" : "")} />
-        <Row C={C} k="Least you can stake" v={"LP worth $" + STAKE_USD} />
+        <Row C={C} k="Worth in OSG now" v={"≈ " + num(formatUnits(p.osg * 2n, 18)) + " OSG"} />
+        <Row C={C} k="Least you can stake" v={"LP worth " + STAKE_OSG + " OSG"} />
         <Row C={C} k="Locked until" v={until} c={C.gold1} />
         <Row C={C} k="Approvals in your wallet" v="2" />
       </div>
