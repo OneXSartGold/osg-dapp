@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
 import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
-import { STAKE_USD } from "./makeLpSteps.js";
+import { STAKE_OSG, STAKE_MIN } from "./makeLpSteps.js";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
 import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, menuNews, newHomeOn, useStakes, useWalletName, welcomeStep } from "./NewHome.jsx";
@@ -3184,9 +3184,9 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
               <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>The same LP, measured in OSG. Reward is counted on this.</div>
             ) : null}
           </div>
-          {stakeRuleOn() && cLp != null && minLp != null && cTotalUsd > 0 && cTotalUsd < STAKE_USD ? (
+          {stakeRuleOn() && cLp != null && minLp != null && cOsg > 0 && cOsg * 2 < STAKE_MIN ? (
             <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
-              {"You can make this LP, but staking needs LP worth $" + STAKE_USD + " or more."}
+              {"You can make this LP, but staking needs LP worth " + STAKE_OSG + " OSG or more. That is about " + STAKE_OSG / 2 + " OSG and its POL."}
             </div>
           ) : cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
             <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
@@ -9062,15 +9062,15 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
     setBusyLiq(false);
   }
 
-  // One stake must be LP worth STAKE_USD. The contracts only check a minimum in LP.
+  // One stake must be LP worth STAKE_OSG, both coins together. The contracts only check a minimum in LP.
   function tooSmallToStake() {
     if (!stakeRuleOn()) return false;
-    if (!(lpUsd > 0)) {
+    if (!(lpOsg > 0)) {
       showToast("⚠️ The LP price has not loaded yet. Try again in a moment.");
       return true;
     }
-    if (Number(amount) * lpUsd >= STAKE_USD) return false;
-    showToast("⚠️ Staking needs LP worth $" + STAKE_USD + " or more");
+    if (Number(amount) * lpOsg >= STAKE_MIN) return false;
+    showToast("⚠️ Staking needs LP worth " + STAKE_OSG + " OSG or more");
     return true;
   }
 
@@ -9254,15 +9254,11 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
   const budgetNum = Number(info.dailyBudget) || 0;
   const overBudget = poolDemand > budgetNum && budgetNum > 0;
 
-  // Live POL price only; 0 = not loaded yet, so every USDT value is 0 / "—".
-  // lpUsd is worked out here from the live polUsd on every render (loadRead
-  // only re-runs on a wallet change, so a value stored there went stale).
-  const pUsd = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
-  const osgUsd = pool.polPerOsg > 0 ? pool.polPerOsg * pUsd : 0;
-  const lpUsd = pUsd > 0 && pool.polPerLp > 0 ? pool.polPerLp * pUsd + pool.osgPerLp * osgUsd : 0;
-  const underRule = stakeRuleOn() && Number(amount) > 0 && lpUsd > 0 && Number(amount) * lpUsd < STAKE_USD;
-  // The smallest stake now: the dollar rule in LP, or the contract's own minimum if that is more.
-  const stakeMin = (own) => !stakeRuleOn() ? "Minimum " + (own != null ? own.toFixed(2) : "…") + " LP." : "Minimum: LP worth $" + STAKE_USD + (lpUsd > 0 ? ", about " + Math.ceil(Math.max(STAKE_USD / lpUsd, own || 0)) + " LP now." : ".");
+  // One LP in OSG now, both coins together. From the pool alone, so no dollar price is needed.
+  const lpOsg = pool.osgPerLp > 0 ? pool.osgPerLp * 2 : 0;
+  const underRule = stakeRuleOn() && Number(amount) > 0 && lpOsg > 0 && Number(amount) * lpOsg < STAKE_MIN;
+  // The smallest stake now: the OSG rule in LP, or the contract's own minimum if that is more.
+  const stakeMin = (own) => !stakeRuleOn() ? "Minimum " + (own != null ? own.toFixed(2) : "…") + " LP." : "Minimum: LP worth " + STAKE_OSG + " OSG" + (lpOsg > 0 ? ", about " + Math.ceil(Math.max(STAKE_OSG / lpOsg, own || 0)) + " LP now." : ".");
 
   const fmtDate = (t) =>
     t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -9686,7 +9682,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
 
         {underRule ? (
           <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 10, lineHeight: 1.5 }}>
-            {"This is worth about $" + (Math.floor(Number(amount) * lpUsd * 100) / 100).toFixed(2) + ". Staking needs LP worth $" + STAKE_USD + " or more."}
+            {"This is worth about " + (Math.floor(Number(amount) * lpOsg * 100) / 100).toFixed(2) + " OSG. Staking needs LP worth " + STAKE_OSG + " OSG or more."}
           </div>
         ) : null}
 
