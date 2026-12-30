@@ -1,6 +1,6 @@
 // The new Home for 2027: a full-screen welcome, the gold block chain with the
 // member's own blocks, everything the wallet has staked, a name for the wallet
-// and one round Menu button. Open to everyone from the 2027 launch. The link with
+// and one round Menu button. Members get it when LIVE below is true. The link with
 // ?home=2027 stays the trial link: it also shows what is not open to members yet.
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import { Contract } from "ethers";
@@ -10,8 +10,8 @@ import { readStakes } from "./homeStakes.js";
 const TRIAL = (() => {
   try { return new URLSearchParams(window.location.search).get("home") === "2027"; } catch (e) { return false; }
 })();
-// Set to false to give everyone the old Home, Menu, coin list and chat again.
-const LIVE = true;
+// true opens the new Home, Menu, coin list and free chat to every member.
+const LIVE = false;
 export const trialLink = () => TRIAL;
 export const newHomeOn = () => LIVE || TRIAL;
 
