@@ -6,7 +6,7 @@ import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
 import { STAKE_USD } from "./makeLpSteps.js";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
-import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, newHomeOn, useStakes, useWalletName } from "./NewHome.jsx";
+import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, menuNews, newHomeOn, useStakes, useWalletName, welcomeStep } from "./NewHome.jsx";
 import { blockOf, headsOf, loadSession, sendFree, signIn, syncChat } from "./freeChat.js";
 import { starContract, readStar, readLegs, nextMove } from "./starSteps.js";
 import {
@@ -10317,9 +10317,12 @@ function Messenger({
     setSess(s);
     if (s) setKeyState({ owner: wallet, kp: { priv: s.priv, pubHex: s.pub } });
   }, [wallet]);
+  const talkRef = useRef(0);
+  useEffect(function () { if (text) talkRef.current = Date.now(); }, [text]);
   useEffect(function () {
     if (!session) return;
     var off = false, timer = 0, at = { v: -1, s: 0 };
+    talkRef.current = Date.now();
     async function go() {
       if (!document.hidden) {
         try {
@@ -10327,6 +10330,7 @@ function Messenger({
           if (off) return;
           if (got) {
             at = got.at;
+            talkRef.current = Date.now();
             setBlocked(got.blocked);
             setSrv(function (old) {
               var by = {};
@@ -10339,7 +10343,9 @@ function Messenger({
           console.error("chat sync", e.message);
         }
       }
-      if (!off) timer = setTimeout(go, activeRef.current ? 4000 : 12000);
+      // Every 4 seconds while the two are talking, slower when it is quiet:
+      // each look counts against the chat store's monthly limit.
+      if (!off) timer = setTimeout(go, !activeRef.current ? 20000 : Date.now() - talkRef.current < 120000 ? 4000 : 15000);
     }
     go();
     var wake = function () { if (!document.hidden) { clearTimeout(timer); go(); } };
@@ -13557,7 +13563,7 @@ export default function App() {
   // Header crest: the connected wallet's rank, read again on wallet or tab
   // change. No wallet, rank 0, or a failed read shows nothing.
   const [myRank, setMyRank] = useState(0);
-  // The new Home (see NewHome.jsx). Off for every link but the trial one.
+  // The new Home (see NewHome.jsx).
   const [stakeTick, setStakeTick] = useState(0);
   const stakes = useStakes(wallet, () => getReadProvider(), stakeTick);
   const [collecting, setCollecting] = useState(false);
@@ -13577,12 +13583,13 @@ export default function App() {
       } catch (e) {}
     }
     look();
-    var id = setInterval(look, 45000);
+    var id = setInterval(look, 90000);
     return function () { off = true; clearInterval(id); };
   }, [wallet, tab]);
   const [walletName, setWalletName] = useWalletName(wallet);
-  const [welcome, setWelcome] = useState(newHomeOn);
+  const [welcome, setWelcome] = useState(() => welcomeStep());
   const [menuHint, setMenuHint] = useState(false);
+  useEffect(() => { if (newHomeOn() && !welcome && menuNews()) setMenuHint(true); }, [welcome]);
   useEffect(() => {
     if (!wallet) { setMyRank(0); return; }
     var off = false;
@@ -14207,12 +14214,12 @@ export default function App() {
     <>
       <style>{STYLES}</style>
       {newHomeOn() && <style>{NEW_HOME_CSS}</style>}
-      {welcome && (
+      {welcome ? (
         <Welcome
           wallet={wallet} getReadProvider={() => getReadProvider()}
-          onDone={function (step) { setWelcome(false); setMenuHint(step === 1); }}
+          step={welcome} onDone={function () { setWelcome(0); }}
         />
-      )}
+      ) : null}
       <div className="osg-app">
         {/* TOP BAR */}
         {!chatFullscreen && (

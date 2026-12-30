@@ -1,7 +1,7 @@
 // The new Home for 2027: a full-screen welcome, the gold block chain with the
 // member's own blocks, everything the wallet has staked, a name for the wallet
-// and one round Menu button. For now it shows only on a link with ?home=2027;
-// every other link keeps the Home of today.
+// and one round Menu button. Open to everyone from the 2027 launch. The link with
+// ?home=2027 stays the trial link: it also shows what is not open to members yet.
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import { Contract } from "ethers";
 import { ADDRESSES, POOL_ABI, STORAGE_ABI } from "./contracts.js";
@@ -10,7 +10,10 @@ import { readStakes } from "./homeStakes.js";
 const TRIAL = (() => {
   try { return new URLSearchParams(window.location.search).get("home") === "2027"; } catch (e) { return false; }
 })();
-export const newHomeOn = () => TRIAL;
+// Set to false to give everyone the old Home, Menu, coin list and chat again.
+const LIVE = true;
+export const trialLink = () => TRIAL;
+export const newHomeOn = () => LIVE || TRIAL;
 
 const keep = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -29,7 +32,7 @@ const blocksOf = (stakes) => (stakes ? stakes.rows : []).filter((r) => /^lp\d/.t
 export function useStakes(wallet, getReadProvider, tick) {
   const [got, setGot] = useState(undefined);
   useEffect(() => {
-    if (!TRIAL || !wallet) return;
+    if (!newHomeOn() || !wallet) return;
     let off = false, timer = 0;
     const load = async () => {
       if (!document.hidden) {
@@ -55,7 +58,7 @@ export function useWalletName(wallet) {
   const key = wallet ? "osg:wname:" + wallet.toLowerCase() : "";
   const [, again] = useState(0);
   const save = useCallback((v) => { keep.set(key, String(v).replace(/\s+/g, " ").trim().slice(0, 20)); again((n) => n + 1); }, [key]);
-  return [TRIAL && key ? keep.get(key) || "" : "", save];
+  return [newHomeOn() && key ? keep.get(key) || "" : "", save];
 }
 
 let lastChain = null;   // so the figures are there at once on coming back to Home
@@ -379,7 +382,34 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
 
 /* ---------- the welcome ---------- */
 
-const SEEN = "osg:wel27:trial";
+const SEEN = "osg:wel27:trial", COUNT = "osg:wel27", MENU = "osg:menu:seen";
+// 1 January 2027 in India, and the end of 7 January for those who were away.
+const DAY1 = Date.UTC(2026, 11, 31, 18, 30), DAY2 = DAY1 + 864e5, LAST = DAY1 + 7 * 864e5;
+// Making LP, or taking it out, is under way on this phone.
+function jobOpen() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^osg:makelp:0x/.test(k) && Number(JSON.parse(localStorage.getItem(k)).step) < 6) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+// Which welcome page this opening shows; 0 = none. On 1 January the first
+// three openings show pages 1, 2 and 3. Until 7 January a phone that has not
+// seen it gets page 1, once. The trial link always shows the next page.
+export function welcomeStep(t = Date.now()) {
+  if (TRIAL) return (Number(keep.get(SEEN)) % 3) + 1;
+  const n = Number(keep.get(COUNT)) || 0;
+  if (!newHomeOn() || t < DAY1 || t >= LAST || jobOpen()) return 0;
+  return t < DAY2 ? (n < 3 ? n + 1 : 0) : n ? 0 : 1;
+}
+// The Menu opens by itself on a phone's first two openings, so members find it.
+export function menuNews() {
+  const n = Number(keep.get(MENU)) || 0;
+  if (n < 2) keep.set(MENU, String(n + 1));
+  return n < 2;
+}
 const HOLD = 5000;
 
 // Nothing here may ever stop the app from opening.
@@ -409,12 +439,10 @@ function useQuietAccount(wallet) {
   return who;
 }
 
-function WelcomePage({ wallet, getReadProvider, onDone }) {
+function WelcomePage({ step, wallet, getReadProvider, onDone }) {
   const who = useQuietAccount(wallet);
   const stakes = useStakes(who, getReadProvider);
-  // The trial link goes 1, 2, 3 and starts again, one page each opening.
-  const [step] = useState(() => (Number(keep.get(SEEN)) % 3) + 1);
-  useEffect(() => { keep.set(SEEN, String(step)); }, []);
+  useEffect(() => { keep.set(TRIAL ? SEEN : COUNT, String(step)); }, []);
   const [drawn, setDrawn] = useState("");
   const [late, setLate] = useState(false);
   const [held, setHeld] = useState(false);
