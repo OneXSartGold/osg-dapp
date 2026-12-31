@@ -3155,7 +3155,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
           <div style={{ fontSize: 11, color: C.txt3, lineHeight: 1.5, marginTop: 5 }}>
             {calcUnit === "USD"
               ? "Swap fees and price movement make the amounts a little smaller."
-              : "The swap's 0.3% fee is already taken off, so the pair below is a little under half. Do the swap in the Swap tab first."}
+              : "The swap's 0.3% fee is already taken off, so the pair below is a little under half. Do the swap on QuickSwap first."}
           </div>
 
           {stepHead(3, "Your LP")}
@@ -14201,7 +14201,6 @@ export default function App() {
     ["earn", Ico.mining, "Stake"],
     
     ["referral", Ico.ref, t.referral],
-    ["swap", Ico.swap, t.swap],
     ["messenger", Ico.chat, t.messenger],
     ["osgscan", Ico.scan, "Scan"],
   ];
@@ -14395,6 +14394,13 @@ export default function App() {
               onMiner={() => setTab("mining")}
             />
           )}
+         {/* P2P has no page any more. A wallet that still has an open order sees it here and can take its coins back. */}
+         {tab === "dashboard" && wallet && (
+           <YourOrders
+             wallet={wallet} ensureReady={ensureReady} showToast={showToast} polUsd={polUsd}
+             poolRate={data && data.osgPerPol ? Number(data.osgPerPol) : 0}
+           />
+         )}
          {tab === "dashboard" && (
     <Dashboard
     refParam={refParam}
@@ -14466,20 +14472,6 @@ export default function App() {
               ensureReady={ensureReady}
               onConnect={connect}
               t={t}
-            />
-          )}
-          {tab === "swap" && (
-            <Swap
-              t={t}
-              data={data}
-              wallet={wallet}
-              polUsd={polUsd}
-              holders={holders}
-              chg24={chg24}
-              network={network}
-              getProvider={getProvider}
-              ensureReady={ensureReady}
-              showToast={showToast}
             />
           )}
           {tab === "messenger" && (
@@ -14874,26 +14866,26 @@ function YourOrders({ wallet, ensureReady, showToast, poolRate, polUsd }) {
       const c = new Contract(ADDRESSES.p2pExchange, P2P_ABI, p);
       const me = String(wallet).toLowerCase();
 
+      // One small read for everyone; the book is read only for a wallet with an open order.
+      if (Number(await c.openOrderCount(wallet)) === 0) {
+        setRows([]);
+        return;
+      }
+
       const found = [];
       for (const pairId of [1, 2]) {
-        let pair;
-        try {
-          pair = await c.pairs(pairId);
-        } catch (e) {
-          continue;
-        }
-        if (!pair || !pair.active) continue;
+        const pair = await c.pairs(pairId);
 
         const quoteDec = Number(pair.quoteDec);
         const quoteUnit = Math.pow(10, quoteDec);
         const quoteSym = String(pair.quote) === ZERO ? "POL" : "USDT";
 
         for (const isBuy of [true, false]) {
-          let raw;
-          try {
-            raw = await c.bookSlice(pairId, isBuy, 0, 100);
-          } catch (e) {
-            continue;
+          const raw = { ids: [], prices: [], amounts: [], expiries: [], makers: [] };
+          for (let at = 0; ; at += 100) {
+            const part = await c.bookSlice(pairId, isBuy, at, 100);
+            for (const k of Object.keys(raw)) raw[k].push(...part[k]);
+            if (part.ids.length < 100) break;
           }
           for (let i = 0; i < raw.ids.length; i++) {
             if (String(raw.makers[i]).toLowerCase() !== me) continue;
@@ -14918,11 +14910,13 @@ function YourOrders({ wallet, ensureReady, showToast, poolRate, polUsd }) {
       found.sort((a, b) => a.expiry - b.expiry);
       setRows(found);
     } catch (e) {
-      setRows([]);
+      // A failed read says nothing about the orders: keep what is on screen and try again.
+      console.warn("P2P orders could not be read", e);
     }
   }, [wallet]);
 
   useEffect(function () {
+    setRows([]);
     loadOrders();
     const t = setVisibleInterval(loadOrders, 30000);
     return function () { clearVisibleInterval(t); };
@@ -14996,7 +14990,10 @@ function YourOrders({ wallet, ensureReady, showToast, poolRate, polUsd }) {
           color: C.txt3, textTransform: "uppercase", marginBottom: 11,
         }}
       >
-        Your orders
+        Your P2P orders
+      </div>
+      <div style={{ fontSize: 13, color: C.txt2, lineHeight: 1.45, margin: "-4px 0 11px" }}>
+        P2P trading has closed. Cancel an open order to get its coins back in your wallet.
       </div>
 
       {rows.map(function (o) {
