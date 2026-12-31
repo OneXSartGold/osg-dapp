@@ -15,7 +15,7 @@ var CONTRACTS=[
   ["Staking (legacy)","Original flexible pool","mining","0x048E814C02e85ec1438Ab8C1d2e9150A5289A886"],
   ["Community","Community programme","community","0x58383A8171014a8008d28e7CbB509e21412ec52A"],
   ["Spot Reward","One-time sponsor bonus","community","0x7Ee98AE2BeAEf2251A8bBB3810006495F62b7C92"],
-  ["P2P Exchange","Order book in POL & USDT","tools","0x269EcA6aDb7c9c1beFDc6c0be48a545b1920E1bb"],
+  ["P2P Exchange","Closed in the DApp","tools","0x269EcA6aDb7c9c1beFDc6c0be48a545b1920E1bb"],
   ["Messenger","Encrypted wallet chat","tools","0x29c63cd4C3F03B1f64e929b0b8baC691DEB5FA5c"],
   ["Media Storage","IPFS media index","tools","0x88E64Cbc22a35c2928038f2bc13F06630C93D07A"],
   ["Timelock DAO","Delayed governance actions","gov","0xE2E82A8ACdd3Af7FA74Eacb3331231A769d80D4c"]
