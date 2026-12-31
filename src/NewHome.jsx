@@ -307,6 +307,27 @@ function rowNote(r, now) {
   return (r.count > 1 ? r.count + " stakes, next " : "Unlocks ") + day(r.unlock);
 }
 
+// When each stake was made, in this phone's time, the newest first.
+const FEW = 3;
+const when = (s) => day(s) + ", " + new Date(s * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+function StakeDates({ list }) {
+  const [all, setAll] = useState(false);
+  if (!list.length) return null;
+  return (
+    <div className="nh-when" id="stake-dates">
+      <small>{list.length > 1 ? "Your stakes, newest first" : "Your stake"}</small>
+      {(all ? list : list.slice(0, FEW)).map((x, i) => (
+        <div key={x.key + x.start + "-" + i}>
+          <i style={{ background: TONE[x.key] }} />
+          <span><b>{num(x.amount) + " " + x.unit}</b><em>{x.name}</em></span>
+          <time className="mono">{x.start > 0 ? when(x.start) : "—"}</time>
+        </div>
+      ))}
+      {list.length > FEW ? <button onClick={() => setAll(!all)}>{all ? "Show less" : "See all " + list.length + " stakes"}</button> : null}
+    </div>
+  );
+}
+
 export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen, secured, onCollect, collecting, price }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState("");
@@ -328,6 +349,9 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
     <section className="nh-mine" id="your-osg">
       <div className="nh-hd">
         <h2>{name || "Your OSG"}</h2>
+        <button className="nh-pen" aria-label={name ? "Change name" : "Name this wallet"} onClick={() => { setText(name); setEdit(!edit); }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.8 4 20zM14.5 6l3.5 3.5" /></svg>
+        </button>
         {total > 0 ? <span className="mono">{"Staked ≈ $" + num(total)}</span> : null}
       </div>
       {edit ? (
@@ -336,11 +360,8 @@ export function YourOsg({ wallet, stakes, osg, pol, polUsd, name, onName, onOpen
           <button type="submit">Save</button>
           <small>Only you see this name. It stays on this phone.</small>
         </form>
-      ) : (
-        <button className="nh-link" onClick={() => { setText(name); setEdit(true); }}>
-          <span className="mono">{wallet.slice(0, 6) + "…" + wallet.slice(-4)}</span>{name ? "Change name" : "Name this wallet"}
-        </button>
-      )}
+      ) : null}
+      {stakes ? <StakeDates list={stakes.list} /> : null}
       {price}
       <div className="nh-two">
         <div><small>OSG in wallet</small><b className="mono">{osg}</b>{worth.osg}</div>
@@ -581,7 +602,8 @@ export const NEW_HOME_CSS = `
 .nh-ic{position:relative;flex:none;display:block}.nh-ic>img{display:block;border-radius:50%}.nh-ic>.ch{position:absolute;right:-3px;bottom:-3px;width:46%;height:46%;border:1.5px solid var(--card);background:var(--card)}
 .nh-list .own,.nh-ic .own,.nh-pair .own{background:#0B0B10;box-shadow:inset 0 0 0 1px #6B5320}.nh-pair{display:flex}.nh-pair img{width:22px;height:22px;border-radius:50%}.nh-pair img+img{margin-left:-7px;border:1.5px solid var(--card)}
 .nh-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nh-hd h2{margin:0;font:800 19px 'Bricolage Grotesque',sans-serif;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nh-hd span{font-size:13px;font-weight:700;color:var(--gold1);white-space:nowrap}
-.nh-link{display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;font:700 13px 'Hanken Grotesk',sans-serif;color:var(--gold1);cursor:pointer}.nh-link .mono{font-size:12px;font-weight:500;color:var(--txt2)}
+.nh-pen{display:grid;place-items:center;width:40px;height:40px;margin:-10px auto -10px -8px;border:0;background:none;color:var(--gold1);cursor:pointer}
+.nh-when{margin:8px 0 10px}.nh-when>small{display:block;font-size:12px;color:var(--txt2);margin-bottom:3px}.nh-when>div{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13.5px;line-height:1.25;color:var(--txt)}.nh-when i{flex:none;width:8px;height:8px;border-radius:3px}.nh-when span{flex:1;min-width:0}.nh-when b{white-space:nowrap}.nh-when em{display:block;font-style:normal;font-size:12px;color:var(--txt2)}.nh-when time{flex:none;font-size:12px;color:var(--txt2);text-align:right}.nh-when button{border:0;background:none;padding:8px 0 4px;font:700 13px 'Hanken Grotesk',sans-serif;color:var(--gold1);cursor:pointer}
 .nh-name{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.nh-name input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--txt);padding:0 12px;font:600 16px 'Hanken Grotesk',sans-serif}.nh-name button{min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--grad);color:#1A1205;font:700 14px 'Hanken Grotesk',sans-serif;cursor:pointer}.nh-name small{width:100%;font-size:12.5px;color:var(--txt2)}
 .nh-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:3px}.nh-two div{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:9px 11px}.nh-two small{display:block;font-size:12px;color:var(--txt2)}.nh-two b{font-size:16px;color:var(--txt);overflow-wrap:anywhere}
 .nh-bar{display:flex;gap:4px;height:7px;margin:13px 0 3px}.nh-bar i{border-radius:4px}
