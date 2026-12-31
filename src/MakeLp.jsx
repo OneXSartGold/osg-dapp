@@ -580,10 +580,11 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
     all: box.k === "all" ? box.v : plain(toNum(osg) * 2, 4),
   };
 
-  // What the wallet can pay for, with 1% spare for a price move.
+  // What the wallet can pay for. Its own POL needs no spare: if the price moves, the last step makes
+  // the LP a little smaller. POL that first has to come from BNB Chain takes time, so that asks for 1% more.
   const free = me ? (me.pol > me.keep ? me.pol - me.keep : 0n) : 0n;
   const need = pol + pol / 100n;
-  const short = me && osg > 0n && need > free;
+  const short = me && osg > 0n && pol > free;
   const capUsd = bsc ? toNum(down2(bsc.usdt)) : 0;
   const lack = short ? toNum(need + me.keep - me.pol) : 0;
   const rawTop = (lack * polUsd) / TOP_LOSS;
@@ -591,8 +592,9 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
   const most = function () {
     if (!me || !(rate > 0)) return 0n;
     const more = polUsd > 0 && capUsd >= TOP_MIN && bsc.bnb > 0n ? (capUsd * TOP_LOSS) / polUsd : 0;
-    const polMax = Math.max(0, toNum(me.pol) - toNum(me.keep) + more);
-    const m = toWei(Math.max(0, polMax / 1.011 / rate));
+    const ownMax = (free * pool.osg) / pool.pol;
+    const topMax = more > 0 ? toWei(Math.max(0, (toNum(me.pol) - toNum(me.keep) + more) / 1.011 / rate)) : 0n;
+    const m = ownMax > topMax ? ownMax : topMax;
     return m < me.osg ? m : me.osg;
   };
   const part = (n) => setBox({ k: "osg", v: formatUnits(((most() * BigInt(n)) / 100n / 10n ** 12n) * 10n ** 12n, 18).replace(/\.0$/, "") });
