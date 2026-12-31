@@ -586,14 +586,14 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
   if (typed > 0n && rate > 0) {
     if (box.k === "osg") osg = typed;
     else if (box.k === "pol") osg = (typed * pool.osg) / pool.pol;
-    else if (polUsd > 0) osg = toWei(toNum(typed) / 2 / polUsd / rate);
+    else osg = typed / 2n;
   }
   const pol = pool && osg > 0n ? (osg * pool.pol) / pool.osg : 0n;
   const worth = toNum(pol) * 2 * polUsd;
   const show = {
     osg: box.k === "osg" ? box.v : plain(toNum(osg), 4),
     pol: box.k === "pol" ? box.v : plain(toNum(pol), 2),
-    usd: box.k === "usd" ? box.v : polUsd > 0 ? plain(worth, 2) : "",
+    all: box.k === "all" ? box.v : plain(toNum(osg) * 2, 4),
   };
 
   // What the wallet can pay for, with 1% spare for a price move.
@@ -645,7 +645,7 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
       <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.4 }}>Type in any box. The other two fill in by themselves.</div>
       {field("osg", "OSG amount", "OSG", me ? "You have " + fmt(me.osg) + " OSG" : wait, me && osg > me.osg)}
       {field("pol", "POL amount", "POL", me ? "You have " + fmt(me.pol) + " POL" + (short ? ". " + num(lack, 1) + " more needed, fees included." : "") : wait, short)}
-      {field("usd", "LP value in dollars", "$ in total", "")}
+      {field("all", "Total value in OSG", "OSG in total", osg > 0n && worth > 0 ? "≈ $" + num(worth) + ", both coins together" : "Both coins together")}
       {me && me.osg > 0n ? (
         <div style={{ marginTop: 6 }}>
           <Chips C={C} items={[{ v: 25, t: "25%" }, { v: 50, t: "50%" }, { v: 75, t: "75%" }, { v: 100, t: "Max" }]} value={0} onPick={part} />
