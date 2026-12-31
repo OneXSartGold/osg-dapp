@@ -16,7 +16,7 @@ import { Contract, Interface, formatUnits } from "ethers";
 import { ADDRESSES, LP_TOKEN_ABI, ROUTER_ABI, TOKEN_ABI } from "./contracts.js";
 import {
   ADD_SLIP_BPS, ERC20, MAX_IMPACT, POLYGON_ID, SWAP_SLIP_BPS, Stop, checkQuote, covers, deadline, feeFor, gasKeep, getQuote, mayAsk, mined,
-  outFor, plan, readMine, reserves, same, sendOnce, signerOn, unwrapped, lpWorth, STAKE_OSG, STAKE_MIN,
+  outFor, plan, readMine, reserves, same, sendOnce, signerOn, unwrapped,
 } from "./makeLpSteps.js";
 
 const hashOf = (ctx, name) => ((ctx.job().sent || {})[name] || {}).hash;
@@ -68,7 +68,7 @@ export async function stepAllowLp(ctx) {
   const amount = BigInt(ctx.job().lp);
   const lp = new Contract(ADDRESSES.lpPair, LP_TOKEN_ABI, ctx.read);
   if ((await lp.balanceOf(ctx.wallet)) < amount) throw new Stop("There is less LP in your wallet than you chose. Cancel and choose again.");
-  if (ctx.job().kind === "stake") await checkStake(ctx.read, ctx.wallet, ctx.job().days, amount, STAKE_OSG * 0.98);
+  if (ctx.job().kind === "stake") await checkStake(ctx.read, ctx.wallet, ctx.job().days, amount);
   else if (!hashOf(ctx, "approveLp")) await canPay(ctx.read, ctx.wallet, OUT_GAS);
   await approveExact(ctx, "approveLp", lp, ctx.job().kind === "stake" ? lockAddress(ctx.job().days) : ADDRESSES.quickswapRouter, amount);
   put(ctx, { step: 1 });
@@ -257,17 +257,13 @@ const LOCK_ABI = [
 export const lockAddress = (days) => (days === 365 ? ADDRESSES.lpMining : ADDRESSES.lpTiers);
 
 // The contract's own limits, read before the member signs anything.
-// floor: once the member has started, a 2% price move does not stop them halfway.
-export async function checkStake(read, wallet, days, amount, floor = STAKE_MIN) {
+export async function checkStake(read, wallet, days, amount) {
   const c = new Contract(lockAddress(days), LOCK_ABI, read);
   const [paused, min, left, open, until] = await Promise.all([
     c.paused(), c.minDeposit(), c.capacityLeft(), c.openPositionCount(wallet), days === 365 ? c.depositDeadline() : 0n,
   ]);
   if (paused || (until > 0n && BigInt(Math.floor(Date.now() / 1000)) >= until)) throw new Stop("This lock is not open for new LP right now. Choose another one.");
-  const worth = await lpWorth(read, amount);
-  if (worth < floor)
-    throw new Stop("Staking needs LP worth " + STAKE_OSG + " OSG or more. This is worth about " + (Math.floor(worth * 100) / 100).toFixed(2) + " OSG.");
-  if (amount < min) throw new Stop("This is less LP than this lock accepts.");
+  if (amount < min) throw new Stop("This lock takes " + Number(formatUnits(min, 18)) + " LP or more.");
   if (amount > left) throw new Stop("There is not enough room left in this lock. Choose another one.");
   if (Number(open) >= (days === 365 ? 5 : 10)) throw new Stop("You already have the most open positions this lock allows.");
   await canPay(read, wallet, STAKE_GAS);
@@ -279,7 +275,7 @@ export async function stepStake(ctx) {
   if (!hashOf(ctx, "stake")) {
     await mayAsk(ctx, "stake", read);
     const amount = BigInt(ctx.job().lp);
-    await checkStake(read, ctx.wallet, days, amount, STAKE_OSG * 0.98);
+    await checkStake(read, ctx.wallet, days, amount);
     const one = days === 365;
     const c = new Contract(lockAddress(days), [one ? "function deposit(uint256)" : "function deposit(uint256,uint8)"], read);
     const args = one ? [amount] : [amount, days === 540 ? 1 : 0];

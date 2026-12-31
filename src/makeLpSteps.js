@@ -56,13 +56,6 @@ export const srcOf = (job) => SRC[(job && job.src) || "usdt"];
 export const LIFI_DIAMOND = "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE";
 export const LIFI = "https://li.quest/v1";
 
-// Owner's rule: any amount of LP can be made, but one stake must be LP worth
-// this many OSG, the OSG side and the POL side together, at the pool's price now.
-// The contracts only know a minimum in LP, so this is checked in the app: here,
-// and in the Miner tab (App.jsx). STAKE_MIN is the check itself: adding exactly
-// 50 OSG and its POL gives a hair less than 100, and that must pass.
-export const STAKE_OSG = 100;
-export const STAKE_MIN = STAKE_OSG * 0.995;
 export const BRIDGE_SLIPPAGE = 0.01;          // 1%
 export const MAX_BRIDGE_LOSS = 0.05;          // refuse if the guaranteed POL is worth 5% less
 export const SWAP_SLIP_BPS = 100n;            // 1%
@@ -651,12 +644,6 @@ export async function stepAdd(ctx) {
   ctx.save(Object.assign({}, ctx.job(), { lpGot: lp.toString(), step: 6 }));
 }
 
-// What an amount of LP is worth now, in dollars.
-// What this LP is worth in OSG now, both coins together.
-export async function lpWorth(read, lp) {
-  const [rv, total] = await Promise.all([reserves(read), new Contract(ADDRESSES.lpPair, LP_TOKEN_ABI, read).totalSupply()]);
-  return Number(formatUnits((lp * rv.osg * 2n) / total, 18));
-}
 // Smallest LP the 180/540-day miner accepts.
 export async function minLp(read) {
   const t = new Contract(ADDRESSES.lpTiers, ["function minDeposit() view returns (uint256)"], read);
