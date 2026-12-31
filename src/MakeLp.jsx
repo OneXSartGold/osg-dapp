@@ -628,7 +628,7 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
     <>
       <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.4 }}>Type in any box. The other two fill in by themselves.</div>
       {field("osg", "OSG amount", "OSG", me ? "You have " + fmt(me.osg) + " OSG" : wait, me && osg > me.osg)}
-      {field("pol", "POL amount", "POL", me ? "You have " + fmt(me.pol) + " POL" + (short ? ". " + num(lack, 1) + " more needed, fees included." : "") : wait, short)}
+      {field("pol", "POL amount", "POL", me ? "You have " + fmt(me.pol) + " POL" + (short ? ". " + num(lack, 1) + " more needed. This includes 1% extra in case the price moves; what is not used stays in your wallet." : "") : wait, short)}
       {field("all", "Total value in OSG", "OSG in total", osg > 0n && worth > 0 ? "≈ $" + num(worth) + ", both coins together" : "Both coins together")}
       {me && me.osg > 0n ? (
         <div style={{ marginTop: 6 }}>
