@@ -11,7 +11,7 @@ const TRIAL = (() => {
   try { return new URLSearchParams(window.location.search).get("home") === "2027"; } catch (e) { return false; }
 })();
 // true opens the new Home, Menu, coin list and free chat to every member.
-const LIVE = false;
+const LIVE = true;
 export const trialLink = () => TRIAL;
 export const newHomeOn = () => LIVE || TRIAL;
 
