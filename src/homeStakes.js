@@ -59,12 +59,17 @@ export async function readStakes(p, wallet) {
   }
   if (fx.staked > 0n) rows.push(Object.assign({}, kinds[5], { amount: n18(fx.staked), pending: 0, count: 1, start: Number(fx.stakedAt), unlock: 0 }));
 
+  // Every open stake by itself, the newest first: what was staked, and when.
+  const list = kinds.slice(0, 5).flatMap((k) => all.filter((x) => x.key === k.key && !x.closed).map((x) => ({ key: k.key, unit: k.unit, name: k.name, amount: x.amount, start: x.start })))
+    .concat(fx.staked > 0n ? [{ key: "flexi", unit: "OSG", name: kinds[5].name, amount: n18(fx.staked), start: Number(fx.stakedAt) }] : [])
+    .sort((x, y) => y.start - x.start);
+
   const osgFirst = String(t0).toLowerCase() === ADDRESSES.token.toLowerCase();
   const [osg, pol, sup] = [n18(osgFirst ? res[0] : res[1]), n18(osgFirst ? res[1] : res[0]), n18(supply)];
   const starts = all.map((x) => x.start).concat(Number(fx.stakedAt)).filter((x) => x > 0);
   const owed = (...keys) => all.filter((x) => keys.includes(x.key)).reduce((t, x) => t + x.pending, 0);
   return {
-    wallet, rows,
+    wallet, rows, list,
     // What one Collect takes, by contract.
     due: { lp365: owed("lp365"), tiers: owed("lp180", "lp540"), term: owed("term") },
     // POL value of one OSG and of one LP (an LP holds both sides, worth the same).
