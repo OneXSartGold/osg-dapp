@@ -28,7 +28,9 @@ OSG not visible in the wallet? Use the wallet's own "Add Token" / "Import Token"
 Every transaction on Polygon costs a small fee paid in POL. Keep at least 2 POL spare. Without POL nothing will confirm, no matter how much OSG you hold. Gas goes to Polygon validators, never to Team OSG.
 
 ## Stage 3 — Get OSG
-Two ways: the Swap tab (QuickSwap V2, POL → OSG), or the P2P tab (trade directly with another user at a price you both agree). Price is live on the Swap tab, DexScreener and GeckoTerminal.
+OSG trades on QuickSwap V2 (the OSG/WPOL pool on Polygon). Open QuickSwap in the wallet's browser and paste OSG's contract address from the Scan tab; never pick OSG by name alone, because copies exist. The price is live on the Home tab, DexScreener and GeckoTerminal.
+The app has NO Swap or P2P tab any more. Never send anyone there. Someone with an open P2P order sees "Your P2P orders" on the Home tab and can cancel it there; the coins go back to their wallet.
+To make LP they do not need to swap first: Make LP changes half of the coin itself.
 Slippage is your tolerance for price movement mid-swap. A thin pool may need a higher setting to go through, but higher also means a worse fill — explain the tradeoff, never name one exact number.
 
 ## Stage 4 — Put OSG to work (two separate programmes)
