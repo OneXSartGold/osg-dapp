@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { formatUnits, parseUnits } from "ethers";
 import {
-  STAKE_OSG, STAKE_MIN, POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
+  POLYGON_ID, readBsc, loadJob, saveJob, clearJob, getQuote, checkQuote, reserves, plan, 
   stepApproveUsdt, stepBridge, bridgeStatus, stepSwap, stepApproveOsg, stepAdd, signerOn, Stop, MAX_IMPACT, readMine, stepReady,
   SRC, srcOf, readSource, coinPrice, srcFee, stepAllowFirst, stepFirst,
 } from "./makeLpSteps.js";
@@ -29,9 +29,10 @@ const OPEN_COINS = true;
 // The other coins are not shown to members. Add a coin's key once it has been tried live: "bnb", "usdte",
 // "eth", "usdtp", "pol". ?makelp=any opens all of these on one device.
 const OPEN_ANY = [];
-// LP from OSG alone: about half is sold for POL first. Tried live by the owner
-// on 29 Dec 2026. If it is turned off, ?makelp=osg shows it on one device.
-const OPEN_OSG = true;
+// LP from OSG alone: about half is sold for POL first. Off since 31 Dec 2026, so members
+// pay with USDT or with OSG + POL. A job already started can still be finished.
+// ?makelp=osg shows it on one device.
+const OPEN_OSG = false;
 function testDevice() {
   try {
     const v = new URLSearchParams(window.location.search).get("makelp");
@@ -66,8 +67,6 @@ const halfDone = function (wallet) {
   const j = wallet ? loadJob(wallet) : null;
   return !!j && j.step < 6;
 };
-// The least-stake rule in the Miner tab starts with the launch, not before it.
-export const stakeRuleOn = () => testDevice() || OPEN;
 export const makeLpOn = (wallet) => testDevice() || OPEN || halfDone(wallet);
 const coinsOn = () => testDevice() || OPEN_COINS;
 
@@ -140,19 +139,6 @@ export function MakeLpCard({ C, wallet, polUsd, getReadProvider, onConnect, onOp
       ) : (
         <PayAny C={C} wallet={wallet} polUsd={polUsd} bsc={bal} rv={rv} lp={lp} turned={turned} setTurned={setTurned} getReadProvider={getReadProvider} onConnect={onConnect} onOpen={onOpen} fresh={fresh} own={own} />
       )}
-    </div>
-  );
-}
-
-// Any amount makes LP. Say so early when it is too little to stake later.
-// worth: the LP in OSG, both coins together. paid: what it costs, in unit.
-// Without paid the member adds both coins, so nothing is lost on the way.
-function StakeNote({ C, worth, paid, unit = "$" }) {
-  if (!(worth > 0) || worth >= (paid ? STAKE_OSG * 1.02 : STAKE_MIN)) return null;
-  const need = paid ? Math.ceil((paid / worth) * STAKE_OSG * 1.03) : 0;
-  return (
-    <div style={{ fontSize: 12.5, color: C.txt2, marginTop: 8, lineHeight: 1.4 }}>
-      {"You can make this LP. Staking needs LP worth " + STAKE_OSG + " OSG or more, and this LP is worth about " + num(worth) + " OSG. To stake it later, use about " + (!paid ? STAKE_OSG / 2 + " OSG and its POL" : unit === "$" ? "$" + need : need + " " + unit) + "."}
     </div>
   );
 }
@@ -394,7 +380,6 @@ function PayAny({ C, wallet, polUsd, bsc, rv, lp, turned, setTurned, getReadProv
         </div>
       ) : null}
       {stop || bad ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || bad}</div> : null}
-      {pl && !stop ? <StakeNote C={C} worth={osgUsd > 0 ? (lpEst > 0 && lpUsd > 0 ? lpEst * lpUsd : toNum(pl.rest) * 2 * polUsd) / osgUsd : 0} paid={usd} /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -538,7 +523,6 @@ function OnlyOsg({ C, wallet, polUsd, lpUsd, getReadProvider, onConnect, onOpen,
         </div>
       ) : null}
       {stop || msg ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop || msg}</div> : null}
-      {good && lpUsd > 0 && usd > 0 ? <StakeNote C={C} worth={(toNum(lpOut) * lpUsd * toNum(osg)) / usd} paid={toNum(osg)} unit="OSG" /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 12 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -672,7 +656,6 @@ function MyCoins({ C, wallet, polUsd, bsc, rv, getReadProvider, onConnect, onOpe
         </div>
       ) : null}
       {stop ? <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 8, lineHeight: 1.4 }}>{stop}</div> : null}
-      {me && osg > 0n && !stop ? <StakeNote C={C} worth={toNum(osg) * 2} /> : null}
       {!wallet ? (
         <button className="btn-gold" style={{ marginTop: 10 }} onClick={onConnect}>Connect wallet</button>
       ) : (
@@ -819,7 +802,6 @@ function Stake({ C, wallet, polUsd, getReadProvider, onStart }) {
       <div style={{ marginTop: 12 }}>
         <Row C={C} k="You lock" v={num(formatUnits(amount, 18), 4) + " LP" + (polUsd > 0 ? " (≈ $" + usdOf(p.pol * 2n, polUsd) + ")" : "")} />
         <Row C={C} k="Worth in OSG now" v={"≈ " + num(formatUnits(p.osg * 2n, 18)) + " OSG"} />
-        <Row C={C} k="Least you can stake" v={"LP worth " + STAKE_OSG + " OSG"} />
         <Row C={C} k="Locked until" v={until} c={C.gold1} />
         <Row C={C} k="Approvals in your wallet" v="2" />
       </div>

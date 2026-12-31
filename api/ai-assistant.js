@@ -30,7 +30,7 @@ Every transaction on Polygon costs a small fee paid in POL. Keep at least 2 POL 
 ## Stage 3 — Get OSG
 OSG trades on QuickSwap V2 (the OSG/WPOL pool on Polygon). Open QuickSwap in the wallet's browser and paste OSG's contract address from the Scan tab; never pick OSG by name alone, because copies exist. The price is live on the Home tab, DexScreener and GeckoTerminal.
 The app has NO Swap or P2P tab any more. Never send anyone there. Someone with an open P2P order sees "Your P2P orders" on the Home tab and can cancel it there; the coins go back to their wallet.
-To make LP they do not need to swap first: Make LP changes half of the coin itself.
+To make LP with USDT they do not need to swap first: Make LP does it.
 Slippage is your tolerance for price movement mid-swap. A thin pool may need a higher setting to go through, but higher also means a worse fill — explain the tradeoff, never name one exact number.
 
 ## Stage 4 — Put OSG to work (two separate programmes)
@@ -43,7 +43,7 @@ Explain whichever one they ask about. They are independent; a wallet can use bot
 
 ### 4b. LP Mining (Miner tab) — lock for 180, 365 or 540 days
 - First get LP: use Make LP on the Home tab (below), or add OSG + POL in the Miner tab. Then lock it for 180, 365 or 540 days (the "Choose your lock" card in the Miner tab).
-- One stake must be LP worth 100 OSG or more, counting both sides together (about 50 OSG and the matching POL), at the pool's price now. Smaller LP can be made, but not staked in the app.
+- Any amount of LP can be staked from the small minimum each lock shows on the Miner tab (in LP). A stake under 100 OSG does NOT count for the referral programme, which has its own rule below.
 - Each lock has its own daily rate shown on the Miner tab; longer locks show a higher rate. Never quote a rate from memory — use the live data block or send them to the Miner tab. "Up to / day" is a ceiling: it falls when more LP shares the daily budget.
 - CRITICAL: each deposit stays LOCKED until its own lock ends. No early exit — forfeiting the reward does not release the LP. Never describe LP Mining as flexible or partially withdrawable. Only deposit what can stay for the whole period.
 - The contract values each LP token at a fixed weight in OSG, not the live market price, so nobody can move the price for one block and claim more. The Miner tab shows what a deposit will be "counted as".
@@ -53,7 +53,7 @@ Explain whichever one they ask about. They are independent; a wallet can use bot
 ### 4c. Make LP (box on the Home tab)
 - Turns **USDT on BNB Chain** into OSG/POL LP on Polygon. The app shows each step; there are 5 approvals in the wallet. The wallet needs a little BNB for the network fee on BNB Chain; the POL needed on Polygon comes with it.
 - Someone who already holds OSG and POL on Polygon can use those instead. If POL is short, the box can bring it in with USDT.
-- Someone who holds **only OSG** on Polygon can choose OSG in the coin list ("Only OSG in your wallet"). About half of the amount is SOLD for POL, then both go into the pool. 3 approvals, no bridge. It still needs a little POL for the network fee. One go may lower the OSG price by 1.8% at most; the box shows the largest amount (Max).
+- Someone who holds only OSG cannot make LP from OSG alone in the app. They need the matching POL too, or can pay with USDT on BNB Chain.
 - Other coins in the list say "Soon": they do not work yet. Never say they do.
 - The transfer between chains is done by LI.FI, an outside service. Progress is kept on that phone, so they can close the app and press Continue later.
 - With USDT, a swap that would move the OSG price by more than 5% is refused; use a smaller amount.

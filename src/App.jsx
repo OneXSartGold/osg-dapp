@@ -2,8 +2,7 @@ import { useState, useEffect, useCallback, useRef, Component } from "react";
 import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
-import { MakeLpCard, LpPage, makeLpOn, stakeRuleOn } from "./MakeLp.jsx";
-import { STAKE_OSG, STAKE_MIN } from "./makeLpSteps.js";
+import { MakeLpCard, LpPage, makeLpOn } from "./MakeLp.jsx";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
 import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, menuNews, newHomeOn, useStakes, useWalletName, welcomeStep } from "./NewHome.jsx";
@@ -3184,11 +3183,7 @@ function LpCalcBody({ polPerOsg, polUsd, unit, setUnit, amt, setAmt, scrollId, p
               <div style={{ fontSize: 11, color: C.txt3, marginTop: 2 }}>The same LP, measured in OSG. Reward is counted on this.</div>
             ) : null}
           </div>
-          {stakeRuleOn() && cLp != null && minLp != null && cOsg > 0 && cOsg * 2 < STAKE_MIN ? (
-            <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
-              {"You can make this LP, but staking needs LP worth " + STAKE_OSG + " OSG or more. That is about " + STAKE_OSG / 2 + " OSG and its POL."}
-            </div>
-          ) : cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
+          {cLp != null && Number(minLp) > 0 && cLp < Number(minLp) ? (
             <div style={{ fontSize: 11.5, color: C.red, marginTop: 6, lineHeight: 1.5 }}>
               {"This is below the minimum of " + cfmt(Number(minLp)) + " LP for this lock."}
             </div>
@@ -9062,28 +9057,15 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
     setBusyLiq(false);
   }
 
-  // One stake must be LP worth STAKE_OSG, both coins together. The contracts only check a minimum in LP.
-  function tooSmallToStake() {
-    if (!stakeRuleOn()) return false;
-    if (!(lpOsg > 0)) {
-      showToast("⚠️ The LP price has not loaded yet. Try again in a moment.");
-      return true;
-    }
-    if (Number(amount) * lpOsg >= STAKE_MIN) return false;
-    showToast("⚠️ Staking needs LP worth " + STAKE_OSG + " OSG or more");
-    return true;
-  }
-
   async function doDeposit() {
     if (!amount || Number(amount) <= 0) {
       showToast("⚠️ Enter an amount");
       return;
     }
-    if (Number(amount) < 0.1) {
-      showToast("⚠️ Minimum deposit is 0.10 LP");
+    if (Number(amount) < minDep) {
+      showToast("⚠️ Minimum deposit is " + minDep.toFixed(2) + " LP");
       return;
     }
-    if (tooSmallToStake()) return;
     const signer = await ensureReady();
     if (!signer) return;
     setBusy((b) => ({ ...b, dep: true }));
@@ -9149,7 +9131,6 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
       showToast("⚠️ Enter an amount");
       return;
     }
-    if (tooSmallToStake()) return;
     const signer = await ensureReady();
     if (!signer) return;
     setBusy((b) => ({ ...b, dep: true }));
@@ -9254,11 +9235,8 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
   const budgetNum = Number(info.dailyBudget) || 0;
   const overBudget = poolDemand > budgetNum && budgetNum > 0;
 
-  // One LP in OSG now, both coins together. From the pool alone, so no dollar price is needed.
-  const lpOsg = pool.osgPerLp > 0 ? pool.osgPerLp * 2 : 0;
-  const underRule = stakeRuleOn() && Number(amount) > 0 && lpOsg > 0 && Number(amount) * lpOsg < STAKE_MIN;
-  // The smallest stake now: the OSG rule in LP, or the contract's own minimum if that is more.
-  const stakeMin = (own) => !stakeRuleOn() ? "Minimum " + (own != null ? own.toFixed(2) : "…") + " LP." : "Minimum: LP worth " + STAKE_OSG + " OSG" + (lpOsg > 0 ? ", about " + Math.ceil(Math.max(STAKE_OSG / lpOsg, own || 0)) + " LP now." : ".");
+  // The contract's own minimum, in LP.
+  const stakeMin = (own) => "Minimum " + (own != null ? own.toFixed(2) : "…") + " LP.";
 
   const fmtDate = (t) =>
     t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -9268,6 +9246,8 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
 
   // ---- selected lock ----
   const isTier = lockDays !== 365;
+  const lockMin = isTier ? (tiers && tiers.minDeposit != null ? Number(tiers.minDeposit) : 0) : minDep;
+  const underMin = Number(amount) > 0 && Number(amount) < lockMin;
   const tierIdx = lockDays === 540 ? 1 : 0;
   const ceilBps = {
     180: tiers ? tiers.max180 : null,
@@ -9680,9 +9660,9 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
           </div>
         )}
 
-        {underRule ? (
+        {underMin ? (
           <div role="alert" style={{ fontSize: 12.5, color: C.red, marginTop: 10, lineHeight: 1.5 }}>
-            {"This is worth about " + (Math.floor(Number(amount) * lpOsg * 100) / 100).toFixed(2) + " OSG. Staking needs LP worth " + STAKE_OSG + " OSG or more."}
+            {"This lock takes " + lockMin.toFixed(2) + " LP or more."}
           </div>
         ) : null}
 
@@ -9696,7 +9676,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
         <button
           className="btn-gold"
           style={{ marginTop: 14 }}
-          disabled={busy.dep || !lockAgree || tierBlocked || underRule}
+          disabled={busy.dep || !lockAgree || tierBlocked || underMin}
           onClick={() => (isTier ? doDepositTier(tierIdx) : doDeposit())}
         >
           {busy.dep ? (
