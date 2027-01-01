@@ -10,5 +10,11 @@
     "api/osg-wallet-flow.js": {
       "maxDuration": 30
     }
-  }
+  },
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" },
+      { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+    ] }
+  ]
 }
