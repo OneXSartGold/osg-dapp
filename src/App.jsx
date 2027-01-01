@@ -2514,8 +2514,8 @@ function TeamJoin({ wallet, refParam, ensureReady, showToast, openTeam }) {
         <div className="fine">
           {joined
             ? upline.isLegacy
-              ? "Carried over from the old Staking contract. Your line is intact. Pick a pool below whenever you are ready."
-              : "The bond is permanent and it is what carries commission up to your sponsor. Pick a pool below whenever you are ready."
+              ? "Carried over from the old Staking contract. Your line is intact. Stake LP in the Miner tab whenever you are ready."
+              : "The bond is permanent and it is what carries commission up to your sponsor. Stake LP in the Miner tab whenever you are ready."
             : reg.ok
               ? "Join before you stake. The bond is permanent, and it is what carries commission up to your sponsor."
               : <b style={{ color: C.txt, fontWeight: 600, fontSize: 12.5 }}>{reg.reason || "Checking…"}</b>}
@@ -7993,6 +7993,9 @@ function Earn({ wallet, ensureReady, showToast }) {
     paused: false,
     healthy: false,
     reason: "",
+    // False until the contract has answered, so a slow or failed read is
+    // never shown as "payouts are paused".
+    loaded: false,
   });
   const [rows, setRows] = useState([]);
   const [team, setTeam] = useState({
@@ -8075,6 +8078,7 @@ function Earn({ wallet, ensureReady, showToast }) {
         paused: isPaused,
         healthy: health[0],
         reason: health[1],
+        loaded: true,
       });
 
       const lvBps = lvSum.rows.map((r) => Number(r.levelBps));
@@ -8274,7 +8278,7 @@ function Earn({ wallet, ensureReady, showToast }) {
             </span>
           </h1>
           <div style={{ fontSize: 12, color: C.txt3, marginTop: 4 }}>
-            180-day term · fixed daily rate · 2× reward cap
+            180-day term · closed to new stakes · 2× reward cap
           </div>
       </div>
 
@@ -8294,7 +8298,7 @@ function Earn({ wallet, ensureReady, showToast }) {
           <span style={{ fontSize: 13, color: C.txt3 }}>OSG</span>
         </div>
         
-        {!pool.healthy && (
+        {pool.loaded && !pool._old && !pool.healthy && (
           <div className="note" style={{ marginTop: 12 }}>
             <span>⏳</span>
             <span>Payouts are paused right now — {pool.reason}</span>
@@ -8339,9 +8343,9 @@ function Earn({ wallet, ensureReady, showToast }) {
                 padding: 26,
               }}
             >
-              No stake yet.
+              No Term stake here.
               <br />
-              Stake below to open your first position.
+              New locks are in the Miner tab: 180, 365 or 540 days.
             </div>
           )}
 
@@ -9154,7 +9158,11 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
         return;
       }
       if (amt > left) {
-        showToast("⚠️ Only " + fmt(f18(left), 4) + " LP of room is left in this lock");
+        showToast(
+          left < minD
+            ? "⚠️ This lock is full right now. See 365 days above."
+            : "⚠️ Only " + fmt(f18(left), 4) + " LP of room is left in this lock"
+        );
         return;
       }
       if (Number(openN) >= 10) {
@@ -9267,6 +9275,8 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
   const tierFill = tiers && tiers.filled != null ? Number(tiers.filled) : null;
   const tierFillPct =
     tierCap > 0 && tierFill != null ? Math.min(100, (tierFill / tierCap) * 100) : 0;
+  // Full: less than 0.01 LP of room is left in the shared 180 / 540 capacity.
+  const tierFull = tierCap > 0 && tierFill != null && !tiers._old && tierCap - tierFill < 0.01;
   const tierLpW = tiers && tiers.lpWeight != null ? Number(tiers.lpWeight) : 0;
   const unlockLabel = fmtGB(Date.now() + lockDays * 86400000);
   const tierPaused = isTier && tiers && tiers.paused === true;
@@ -9490,6 +9500,12 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
             {tierCap != null && tierFill != null && (
               <div style={{ height: 4, background: "var(--k-191921, #191921)", borderRadius: 3, marginTop: 10, overflow: "hidden" }}>
                 <div style={{ height: "100%", width: tierFillPct + "%", background: "linear-gradient(90deg,var(--k-f7d27a, #F7D27A),var(--k-e0bd6d, #e0bd6d))" }} />
+              </div>
+            )}
+            {tierFull && (
+              <div className="note" style={{ marginTop: 12 }}>
+                <span>ℹ️</span>
+                <span>180 and 540 days are full right now. See 365 days above.</span>
               </div>
             )}
           </>
@@ -9730,7 +9746,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
           <div style={{ textAlign: "center", color: C.txt3, fontSize: 12.5, padding: "22px 10px", lineHeight: 1.7 }}>
             No LP staked yet.
             <br />
-            Add liquidity above to open your first position.
+            Make LP above, then stake it to open your first position.
           </div>
         )}
 
@@ -9770,7 +9786,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
                     {busy.wd ? <span className="spin" /> : "Withdraw"}
                   </button>
                 ) : (
-                  <span style={{ color: daysTone(p.daysLeft) }}>· {p.daysLeft} days left</span>
+                  <span style={{ color: daysTone(p.daysLeft) }}>· {p.daysLeft === 1 ? "1 day left" : p.daysLeft + " days left"}</span>
                 )}
               </div>
             </div>
@@ -12931,14 +12947,15 @@ const SCAN_GROUPS = [
       ["Term Staking · 180 days", ADDRESSES.termStaking],
     ],
   ],
-  ["Referral", [["Referral v6", ADDRESSES.referralV6], ["Spot Bonus v6", ADDRESSES.spotV6]]],
-  ["Exchange & Governance", [["P2P Exchange", ADDRESSES.p2pExchange], ["Timelock DAO", ADDRESSES.timelock]]],
+  ["Referral", [["Referral v6", ADDRESSES.referralV6], ["Spot Bonus v6", ADDRESSES.spotV6], ["Star Bonus", ADDRESSES.starBonus]]],
+  ["Governance", [["Timelock DAO", ADDRESSES.timelock]]],
   [
     "Earlier (no longer used)",
     [
       ["Referral v5", ADDRESSES.referralV42],
       ["Spot Reward v5", ADDRESSES.spot],
       ["LP Mining · earlier", ADDRESSES.lpMiningLegacy],
+      ["P2P Exchange · closed in the app", ADDRESSES.p2pExchange],
     ],
   ],
 ];
@@ -14757,7 +14774,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
                 {Number(p.lp).toFixed(4)} LP
               </span>
               <span style={{ fontSize: 11.5, color: p.unlocked ? C.green : C.txt3 }}>
-                {p.unlocked ? "Unlocked" : p.daysLeft + " days left"}
+                {p.unlocked ? "Unlocked" : p.daysLeft === 1 ? "1 day left" : p.daysLeft + " days left"}
               </span>
             </div>
 
