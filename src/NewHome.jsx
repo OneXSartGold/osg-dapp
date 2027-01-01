@@ -97,9 +97,9 @@ function useChain(getReadProvider) {
       } catch (e) {}
     };
     load();
-    const a = setInterval(load, 30000);
-    // A Polygon block about every two seconds, between two reads.
-    const b = setInterval(() => setS((v) => v && Object.assign({}, v, { block: v.block + 1 })), 2000);
+    const a = setInterval(load, 60000);
+    // A Polygon block about every 1.5 seconds, between two reads.
+    const b = setInterval(() => setS((v) => v && Object.assign({}, v, { block: v.block + 1 })), 1500);
     return () => { off = true; clearInterval(a); clearInterval(b); };
   }, []);
   return s && day !== null ? Object.assign({}, s, { day }) : s;

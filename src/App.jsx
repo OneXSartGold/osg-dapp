@@ -80,6 +80,8 @@ function setVisibleInterval(fn, ms) {
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
   return { id: id, onVisible: onVisible };
 }
+// Kept for the life of the page: see loadData.
+var pairToken0Kept = null;
 function clearVisibleInterval(h) {
   if (!h) return;
   clearInterval(h.id);
@@ -8151,7 +8153,9 @@ function Earn({ wallet, ensureReady, showToast }) {
 
   useEffect(() => {
     loadRead();
-    const id = setVisibleInterval(loadRead, 20000);
+    // Term is closed to new stakes and its figures move slowly; every
+    // action reloads at once, so a minute between background reads is enough.
+    const id = setVisibleInterval(loadRead, 60000);
     return () => clearVisibleInterval(id);
   }, [loadRead]);
 
@@ -9005,7 +9009,9 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
 
   useEffect(() => {
     loadRead();
-    const id = setVisibleInterval(loadRead, 15000);
+    // Every stake, claim and withdraw reloads at once; this is only the
+    // background refresh.
+    const id = setVisibleInterval(loadRead, 30000);
     return () => clearVisibleInterval(id);
   }, [loadRead]);
 
@@ -13855,19 +13861,26 @@ export default function App() {
           );
           return null;
         }),
-      new Contract(
-        "0xA15214B09a9b3E1c821B94fB97d6d3BcA8201Cd2",
-        ["function token0() view returns (address)"],
-        p,
-      )
-        .token0()
-        .catch(function (e) {
-          console.warn(
-            "token0 FAIL:",
-            (e && (e.shortMessage || e.message)) || e,
-          );
-          return null;
-        }),
+      // token0 of a pair never changes: read it once and keep it.
+      pairToken0Kept
+        ? Promise.resolve(pairToken0Kept)
+        : new Contract(
+            "0xA15214B09a9b3E1c821B94fB97d6d3BcA8201Cd2",
+            ["function token0() view returns (address)"],
+            p,
+          )
+            .token0()
+            .then(function (t0) {
+              pairToken0Kept = t0;
+              return t0;
+            })
+            .catch(function (e) {
+              console.warn(
+                "token0 FAIL:",
+                (e && (e.shortMessage || e.message)) || e,
+              );
+              return null;
+            }),
     ]);
 
     // helper: value if fulfilled, else fallback
@@ -14047,7 +14060,8 @@ export default function App() {
 
   useEffect(() => {
     if (!wallet) return;
-    const tm = setVisibleInterval(() => loadData(wallet), 20000);
+    // Actions call loadData themselves; this is only the background refresh.
+    const tm = setVisibleInterval(() => loadData(wallet), 60000);
     return () => clearVisibleInterval(tm);
   }, [wallet, loadData]);
 
@@ -14641,7 +14655,7 @@ function LegacyMining({ wallet, ensureReady, showToast }) {
 
   useEffect(function () {
     loadLegacy();
-    const t = setVisibleInterval(loadLegacy, 30000);
+    const t = setVisibleInterval(loadLegacy, 120000);
     return function () { clearVisibleInterval(t); };
   }, [loadLegacy]);
 
@@ -14915,7 +14929,7 @@ function YourOrders({ wallet, ensureReady, showToast, poolRate, polUsd }) {
   useEffect(function () {
     setRows([]);
     loadOrders();
-    const t = setVisibleInterval(loadOrders, 30000);
+    const t = setVisibleInterval(loadOrders, 120000);
     return function () { clearVisibleInterval(t); };
   }, [loadOrders]);
 
