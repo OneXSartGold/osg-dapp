@@ -62,9 +62,26 @@ export function useWalletName(wallet) {
 }
 
 let lastChain = null;   // so the figures are there at once on coming back to Home
+let lastDay = null;
 function useChain(getReadProvider) {
   const [s, setS] = useState(lastChain);
   if (s) lastChain = s;
+  // Claimed in the last 24 hours: one figure for everyone, worked out on the server and cached there.
+  const [day, setDay] = useState(lastDay);
+  useEffect(() => {
+    let off = false;
+    const load = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch("/api/supply?q=claimed24h");
+        const v = r.ok ? Number(await r.text()) : NaN;
+        if (!off && v >= 0) { lastDay = v; setDay(v); }
+      } catch (e) {}
+    };
+    load();
+    const t = setInterval(load, 300000);
+    return () => { off = true; clearInterval(t); };
+  }, []);
   useEffect(() => {
     let off = false;
     const load = async () => {
@@ -85,7 +102,7 @@ function useChain(getReadProvider) {
     const b = setInterval(() => setS((v) => v && Object.assign({}, v, { block: v.block + 1 })), 2000);
     return () => { off = true; clearInterval(a); clearInterval(b); };
   }, []);
-  return s;
+  return s && day !== null ? Object.assign({}, s, { day }) : s;
 }
 
 /* ---------- firework sound ---------- */
@@ -276,6 +293,7 @@ export function ChainHero({ stakes, getReadProvider, paused, plain }) {
         <b>{chain ? num(chain.rewarded) : "—"}<i>OSG</i></b>
         {chain ? <div><span><u>{num(chain.claimed, 0)}</u> claimed</span><span><u>{num(chain.pending, 0)}</u> still unclaimed</span></div> : null}
       </div>
+      {chain && chain.day !== undefined ? <div className="nh-hday mono"><span>Last 24 hours</span><span><u>{num(chain.day, 0)}</u>{" of " + num(chain.daily, 0) + " claimed"}</span></div> : null}
       <div className="nh-hbot mono">
         {chain ? <><span>{num((chain.rewarded / EMISSION) * 100) + "% of " + num(EMISSION, 0)}</span><span>{num(chain.daily, 0) + " OSG a day"}</span><i><b style={{ width: Math.max(1, (chain.rewarded / EMISSION) * 100) + "%" }} /></i></> : null}
       </div>
@@ -578,6 +596,7 @@ export const NEW_HOME_CSS = `
 .nh-hero:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(rgba(4,6,12,.88),rgba(4,6,12,.62) 24%,transparent 44%,transparent 82%,rgba(4,6,12,.9))}
 .nh-wait{position:absolute;inset:0;display:grid;place-items:center}
 .nh-htop>div{display:flex;justify-content:space-between;gap:10px;white-space:nowrap}.nh-htop>div+b+div{justify-content:flex-start;gap:14px;font-size:12.5px;color:#C9D9EA}.nh-htop u{text-decoration:none;color:#F7D27A;font-weight:700}.nh-htop .mono{font-size:11.5px;font-weight:500;color:#B9CADC}
+.nh-hday{position:absolute;z-index:2;left:18px;right:18px;bottom:37px;display:flex;justify-content:space-between;gap:8px;font-size:clamp(10.5px,3.05vw,12px);font-weight:600;color:#D5E3F2;pointer-events:none;white-space:nowrap;text-shadow:0 0 7px #04060c,0 1px 3px #04060c}.nh-hday u{text-decoration:none;color:#F7D27A;font-weight:700}
 .nh-hbot>i{position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:2px;background:rgba(255,255,255,.18)}.nh-hbot>i b{display:block;height:100%;border-radius:2px;background:#F7D27A}
 .nh-htop{position:absolute;z-index:2;left:18px;right:18px;top:14px;pointer-events:none;font-size:13px;font-weight:600;color:#B9D9F0}
 .nh-htop b{display:block;font:800 clamp(27px,8.4vw,33px)/1.15 'Bricolage Grotesque',sans-serif;letter-spacing:-.4px;color:#F6FAFF}
