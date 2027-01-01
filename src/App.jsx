@@ -9838,6 +9838,43 @@ async function getUploadAuth(signer, wallet) {
   try { sessionStorage.setItem(key, JSON.stringify(uploadAuthCache)); } catch (e) {}
   return uploadAuthCache;
 }
+// The assistant counts messages per wallet, so the wallet signs a free
+// message once; the pass lasts seven days on this phone. A chat sign-in
+// counts too. The text must match signText in api/ai-assistant.js.
+function aiPassOf(wallet, noChat) {
+  var w = String(wallet || "").toLowerCase();
+  if (!w) return "";
+  try {
+    var saved = JSON.parse(localStorage.getItem("osg:ai:pass:" + w) || "null");
+    if (saved && saved.t && saved.exp > Math.floor(Date.now() / 1000) + 60) return saved.t;
+  } catch (e) {}
+  if (noChat) return "";
+  var chat = loadSession(w);
+  return chat && chat.t ? chat.t : "";
+}
+function aiPassForget(wallet) {
+  try { localStorage.removeItem("osg:ai:pass:" + String(wallet || "").toLowerCase()); } catch (e) {}
+}
+async function aiSignIn(wallet) {
+  if (!window.ethereum) throw new Error("Wallet not found");
+  var w = String(wallet).toLowerCase();
+  var at = Math.floor(Date.now() / 1000);
+  var signer = await new BrowserProvider(window.ethereum).getSigner();
+  var sig = await signer.signMessage(
+    "OSG Assistant sign-in\n\nThis shows the wallet is yours, so your hourly messages stay yours.\nIt is FREE and does NOT send a transaction.\n\nWallet: " + w + "\nTime: " + at
+  );
+  var r = await fetch("/api/ai-assistant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ signIn: { wallet: w, at: at, sig: sig } }),
+  });
+  var d = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error(d.error || "Sign-in did not work. Please try again.");
+  if (d.pass) {
+    try { localStorage.setItem("osg:ai:pass:" + w, JSON.stringify({ t: d.pass, exp: d.exp })); } catch (e) {}
+  }
+  return d.pass || "";
+}
 // A photo or file for the free chat: the chat sign-in stands in for the upload pass.
 async function uploadForChat(content, pass) {
   const r = await fetch("/api/pinata-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: content, chat: pass }) });
@@ -12218,6 +12255,11 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  // A message waiting for the one free signature: { text, busy, err }.
+  const [signFor, setSignFor] = useState(null);
+  // Set after the server refuses a pass, so a stale chat pass is not tried again.
+  const noChatPass = useRef(false);
+  useEffect(function () { setSignFor(null); noChatPass.current = false; }, [wallet]);
   const bodyRef = useRef(null);
   const tier = !wallet
     ? "locked"
@@ -12287,7 +12329,7 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
       if (bodyRef.current)
         bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
     },
-    [msgs, open],
+    [msgs, open, signFor],
   );
 
     // -------------------------------------------------------------------
@@ -12514,16 +12556,24 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
   };
 
   var canShareFiles = useState(canShareImage)[0];
-  var ask = async function (text) {
+  // again: the message is already on screen and only waited for the signature.
+  var ask = async function (text, again, freshPass) {
     if (!text || !text.trim() || !unlocked) return;
     var userMsg = { role: "user", content: text.trim() };
-    setMsgs(function (m) {
-      return m.concat([userMsg]);
-    });
+    if (!again)
+      setMsgs(function (m) {
+        return m.concat([userMsg]);
+      });
     setInput("");
+    var pass = freshPass || aiPassOf(wallet, noChatPass.current);
+    if (!pass) {
+      setSignFor({ text: text.trim() });
+      return;
+    }
     setSending(true);
     try {
-      var history = msgs.filter(function (m) {
+      var earlier = again && msgs.length && msgs[msgs.length - 1].role === "user" ? msgs.slice(0, -1) : msgs;
+      var history = earlier.filter(function (m) {
         return !/^(The assistant is very busy|Sorry, I couldn't get|Network issue)/.test(m.content);
       }).slice(-6).map(function (m) {
         return { role: m.role, content: m.content };
@@ -12574,10 +12624,17 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
           message: text.trim(),
           history: history,
           liveContext: liveContext,
-          tier: tier, wallet: wallet,
+          tier: tier, wallet: wallet, pass: pass,
         }),
       });
       var d = await r.json();
+      if (d && d.needSign) {
+        // The pass ran out or was not accepted: one new free signature.
+        aiPassForget(wallet);
+        noChatPass.current = true;
+        setSignFor({ text: text.trim() });
+        return;
+      }
       var reply =
         d && d.reply
           ? d.reply
@@ -12639,7 +12696,23 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
       setSending(false);
     }
   };
+  var signAndSend = async function () {
+    if (!signFor || signFor.busy) return;
+    var text = signFor.text;
+    setSignFor({ text: text, busy: true });
+    try {
+      var got = await aiSignIn(wallet);
+      setSignFor(null);
+      // An empty pass means the server does not ask for one; send as before.
+      ask(text, true, got || "none");
+    } catch (e) {
+      var msg = (e && (e.code === 4001 || e.code === "ACTION_REJECTED")) ? "You declined the signature. It is free; tap to try again." : (e && (e.shortMessage || e.message)) || "Sign-in did not work. Please try again.";
+      setSignFor({ text: text, err: String(msg).slice(0, 160) });
+    }
+  };
+
   var send = function () {
+    if (signFor) return;
     if (/^\s*\/(img|image)\b/i.test(input)) draw(input); else ask(input);
   };
 
@@ -12835,6 +12908,36 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
                     </div>
                   );
                 })
+              )}
+              {signFor && (
+                <div
+                  style={{
+                    alignSelf: "flex-start",
+                    maxWidth: "88%",
+                    padding: "12px 14px",
+                    borderRadius: 16,
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                    background: C.card2,
+                    border: "1px solid " + C.line,
+                    color: C.txt,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>One free signature</div>
+                  <div style={{ color: C.txt2 }}>
+                    Sign once to show this wallet is yours. It is free, sends no transaction, and lasts 7 days on this phone.
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-gold"
+                    style={{ marginTop: 10, minHeight: 44 }}
+                    disabled={!!signFor.busy}
+                    onClick={signAndSend}
+                  >
+                    {signFor.busy ? <span className="spin" /> : "Sign and send"}
+                  </button>
+                  {signFor.err ? <div style={{ color: C.txt3, fontSize: 12, marginTop: 8 }}>{signFor.err}</div> : null}
+                </div>
               )}
               {sending && (
                 <div

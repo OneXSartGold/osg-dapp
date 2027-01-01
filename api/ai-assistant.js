@@ -1,4 +1,8 @@
 // api/ai-assistant.js
+import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { verifyMessage } from "ethers";
+import { readPass } from "./_chat.js";
+
 // OSG Assistant — Basic tier (Groq / Llama 3.3 70B)
 // Handles: OSG-only Q&A, creator-hiding, no investment advice, multilingual
 // NOTE: system prompt kept intentionally compact to reduce Groq free-tier token usage.
@@ -231,6 +235,55 @@ async function checkWalletQuota(wallet) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Sign-in. The hourly quota is counted per wallet, so the wallet has to be
+// the caller's own: the phone signs a free message once and gets a pass that
+// lasts seven days. A chat sign-in pass counts too. Without this, anyone
+// could use up another wallet's hour, or send under any number of made-up
+// addresses.
+// ---------------------------------------------------------------------------
+const SIGN_LIFE = 7 * 86400; // a pass lasts seven days
+const SIGN_WINDOW = 600; // the signed time may be this many seconds off
+const SIGNINS_PER_IP_HOUR = 10; // new passes one address may ask for in an hour
+const nowS = () => Math.floor(Date.now() / 1000);
+const isWallet = (w) => /^0x[0-9a-f]{40}$/.test(w);
+export const signText = (w, at) =>
+  "OSG Assistant sign-in\n\nThis shows the wallet is yours, so your hourly messages stay yours.\nIt is FREE and does NOT send a transaction.\n\nWallet: " + w + "\nTime: " + at;
+// Made from the store's own token, as the chat passes are, so it needs no new
+// setting. Null when the store is not configured: then nothing is enforced,
+// the same as the quota.
+const passKey = () =>
+  process.env.UPSTASH_REDIS_REST_TOKEN
+    ? createHash("sha256").update("osg-ai-v1|" + process.env.UPSTASH_REDIS_REST_TOKEN).digest()
+    : null;
+const passMac = (key, head) => createHmac("sha256", key).update("pass|" + head).digest();
+export function makePass(w) {
+  const head = "a1." + w + "." + (nowS() + SIGN_LIFE);
+  return head + "." + passMac(passKey(), head).toString("hex");
+}
+/** The wallet a pass belongs to, or "" when the pass is not valid. */
+export function passWallet(t) {
+  const chat = readPass(t);
+  if (chat) return chat.w;
+  const x = String(t || "").split(".");
+  if (x.length !== 4 || x[0] !== "a1" || !isWallet(x[1]) || !(Number(x[2]) > nowS())) return "";
+  let got;
+  try { got = Buffer.from(x[3], "hex"); } catch (e) { return ""; }
+  const want = passMac(passKey(), x.slice(0, 3).join("."));
+  return got.length === want.length && timingSafeEqual(got, want) ? x[1] : "";
+}
+/** At most SIGNINS_PER_IP_HOUR new passes for one address in an hour. Fails open, like the quota. */
+async function signInAllowed(ip) {
+  try {
+    const key = "ai:in:" + ip + ":" + Math.floor(Date.now() / 3600000);
+    const count = await redisCommand(["INCR", key]);
+    if (Number(count) === 1) await redisCommand(["EXPIRE", key, 3600]);
+    return Number(count) <= SIGNINS_PER_IP_HOUR;
+  } catch (e) {
+    return true;
+  }
+}
+
 const RATE_LIMIT_WINDOW_MS = 10_000; // 10s window
 const RATE_LIMIT_MAX_REQUESTS = 8; // per IP per window, per warm instance
 /** @type {Map<string, number[]>} */
@@ -337,6 +390,23 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Sign-in: { signIn: { wallet, at, sig } } -> { pass, exp }
+    const si = req.body && req.body.signIn;
+    if (si && typeof si === "object") {
+      const w = String(si.wallet || "").toLowerCase(), at = Number(si.at);
+      if (!passKey()) return res.status(200).json({ pass: "", exp: 0 });
+      if (!isWallet(w) || !Number.isInteger(at) || typeof si.sig !== "string")
+        return res.status(400).json({ error: "Bad sign-in" });
+      if (Math.abs(nowS() - at) > SIGN_WINDOW)
+        return res.status(401).json({ error: "Sign-in expired. Check the phone's clock and try again." });
+      let who = "";
+      try { who = verifyMessage(signText(w, at), si.sig).toLowerCase(); } catch (e) {}
+      if (who !== w) return res.status(401).json({ error: "Signature not valid" });
+      if (!(await signInAllowed(ip)))
+        return res.status(429).json({ error: "Too many sign-ins from here. Please try again in an hour." });
+      return res.status(200).json({ pass: makePass(w), exp: nowS() + SIGN_LIFE });
+    }
+
     /** @type {AiAssistantRequestBody} */
     const { message, history, liveContext, wallet } = req.body || {};
 
@@ -344,8 +414,8 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Message is required" });
     }
 
-    // The assistant is wallet-gated. We check the address is well-formed,
-// not that the caller owns it (see design note 3).
+    // The assistant is wallet-gated: a well-formed address, and below a pass
+// that shows the caller signed for it.
 const walletId =
   typeof wallet === "string" && /^0x[a-fA-F0-9]{40}$/.test(wallet.trim())
     ? wallet.trim().toLowerCase()
@@ -354,6 +424,15 @@ const walletId =
 if (!walletId) {
   return res.status(200).json({
     reply: "Please connect your wallet to use the OSG Assistant.",
+  });
+}
+
+// Before the quota, so a request without a pass cannot use up this wallet's hour.
+if (passKey() && passWallet(req.body.pass) !== walletId) {
+  return res.status(200).json({
+    needSign: true,
+    reply:
+      "Please sign once to use the OSG Assistant. It is free and sends no transaction. If you do not see a Sign button, refresh the page.",
   });
 }
 
