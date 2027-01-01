@@ -133,6 +133,39 @@ export async function readClaimedDay() {
   return sum < 0n ? 0n : sum;
 }
 
+// The edge cache is keyed by the whole URL, so extra query text would reach
+// this function every time and each run costs RPC calls. A warm instance
+// therefore keeps the last answer for five minutes, shares one read between
+// requests that arrive together, and on a failed read gives the last answer
+// again while it is under fifteen minutes old.
+const FRESH_MS = 300000;
+const STALE_MS = 900000;
+const keptAnswers = new Map();
+export function forgetKept() {
+  keptAnswers.clear();
+}
+export async function kept(key, read) {
+  let k = keptAnswers.get(key);
+  if (!k) keptAnswers.set(key, (k = { t: 0, v: undefined, p: null }));
+  if (k.v !== undefined && Date.now() - k.t < FRESH_MS) return k.v;
+  if (!k.p)
+    k.p = read()
+      .then((v) => {
+        k.v = v;
+        k.t = Date.now();
+        return v;
+      })
+      .finally(() => {
+        k.p = null;
+      });
+  try {
+    return await k.p;
+  } catch (e) {
+    if (k.v !== undefined && Date.now() - k.t < STALE_MS) return k.v;
+    throw e;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -147,7 +180,7 @@ export default async function handler(req, res) {
   }
   if (q === "claimed24h") {
     try {
-      const v = await readClaimedDay();
+      const v = await kept("claimed24h", readClaimedDay);
       res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900");
       return res.status(200).send(formatUnits6(v));
     } catch (e) {
@@ -160,7 +193,7 @@ export default async function handler(req, res) {
     return res.status(200).send(MAX_SUPPLY);
   }
   try {
-    const s = await readSupply();
+    const s = await kept("supply", readSupply);
     const value = q === "total" ? s.total : s.total - s.treasury - s.storage;
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).send(formatUnits6(value));
