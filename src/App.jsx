@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, Component } from "react";
 import { createPortal } from "react-dom";
 import qrcode from "qrcode-generator";
 import SafetyCheck from "./SafetyCheck.jsx";
-import { MakeLpCard, LpPage, makeLpOn } from "./MakeLp.jsx";
+import { MakeLpCard, LpPage } from "./MakeLp.jsx";
 import { useStar, useLegs } from "./StarBonus.jsx";
 import ReferralPage from "./ReferralPage.jsx";
 import { NEW_HOME_CSS, ChainHero, RoundMenu, Welcome, YourOsg, menuNews, newHomeOn, useStakes, useWalletName, welcomeStep } from "./NewHome.jsx";
@@ -43,11 +43,6 @@ PAIR_ABI,
   SPOT_V6_ABI,
   REFERRAL_V6_SLOTS,
 } from "./contracts.js";
-import {
-  calculateRequiredPOL,
-  ensureOSGApproval,
-  addLiquidity as addLiquidityTx,
-} from "./addLiquidity.js";
 import {
   deriveKeypair,
   encryptMessage,
@@ -254,411 +249,7 @@ const I18N = {
     tEmptyMsg: "Type a message first!",
     loadingMsgs: "Loading messages…",
   },
-  hi: {
-    lbl: "हिं",
-    connect: "कनेक्ट",
-    connectWallet: "वॉलेट कनेक्ट करें",
-    switchNet: "नेटवर्क बदलें",
-    dashboard: "होम",
-    staking: "स्टेक",
-    referral: "रेफरल",
-    swap: "स्वैप",
-    messenger: "चैट",
-    osgBalance: "OSG बैलेंस",
-    yourStaked: "आपका स्टेक",
-    pendingReward: "लंबित इनाम",
-    poolStaked: "पूल कुल स्टेक",
-    currentlyLocked: "वर्तमान में लॉक",
-    claimable: "क्लेम योग्य",
-    allUsers: "सभी यूज़र",
-    poolEmission: "पूल और एमिशन",
-    activeStakers: "सक्रिय स्टेकर",
-    dailyEmission: "दैनिक एमिशन",
-    yourEarned: "आपकी कुल कमाई",
-    yourShare: "आपका हिस्सा",
-    halving: "हाविंग #",
-    rewardDist: "इनाम वितरित · पुराना पूल",
-    verified: "सत्यापित कॉन्ट्रैक्ट",
-    amtStake: "स्टेक राशि",
-    balance: "बैलेंस",
-    referrerOpt: "रेफरर (केवल पहली स्टेक)",
-    twoStep:
-      "स्टेकिंग के दो चरण: पहले टोकन Approve करें, फिर Stake। इनाम रोज़ एमिशन से मिलते हैं।",
-    addToStake: "स्टेक में जोड़ें",
-    stakeBtn: "स्टेक करें",
-    unstakeTab: "अनस्टेक",
-    claimTab: "क्लेम",
-    currentlyStaked: "वर्तमान स्टेक",
-    reqUnstakeInfo:
-      "अनस्टेक के लिए पहले Request भेजें → कूलडाउन के बाद टोकन निकाले जा सकते हैं।",
-    requestUnstake: "अनस्टेक अनुरोध",
-    cooldownDone: "कूलडाउन पूरा — अब निकाल सकते हैं!",
-    cooldownWait: "कूलडाउन जारी — कृपया थोड़ा इंतज़ार करें।",
-    withdrawNow: "अभी निकालें",
-    cancel: "रद्द करें",
-    claimableReward: "क्लेम योग्य इनाम",
-    thisChunk: "OSG (यह चंक)",
-    totalPending: "कुल लंबित",
-    claimReward: "इनाम क्लेम करें",
-    refEarned: "रेफरल कमाई",
-    totalRefs: "कुल रेफरल",
-    pendingRef: "लंबित रेफरल",
-    teamBonus: "टीम बोनस",
-    osgTotal: "OSG कुल",
-    directTeam: "प्रत्यक्ष + टीम",
-    yourRefLink: "आपका रेफरल लिंक",
-    copy: "कॉपी",
-    shareLink:
-      "यह लिंक शेयर करें। इससे आने वाला Stake पेज पर आपकी टीम से जुड़ता है — पहले जुड़ाव, फिर स्टेक।",
-    upline: "आपकी अपलाइन",
-    empty: "— खाली —",
-    yourReferrer: "आपका रेफरर",
-    noReferrer: "कोई रेफरर नहीं",
-    swapTitle: "POL → OSG स्वैप",
-    swapDesc:
-      "लिक्विडिटी पूल अभी लाइव नहीं है। जुड़ते ही इन-ऐप स्वैप यहीं उपलब्ध होगा।",
-    swapMeanwhile: "तब तक आप QuickSwap पर सीधे स्वैप कर सकते हैं।",
-    openQuickswap: "QuickSwap खोलें",
-    comingSoon: "जल्द आ रहा है",
-    msgTitle: "OSG मैसेंजर",
-    targetLaunch: "लक्षित लॉन्च: Q3 2026",
-    connectSee: "असली डेटा देखने के लिए वॉलेट कनेक्ट करें",
-    tEnterAmt: "राशि दर्ज करें!",
-    tConnFirst: "पहले वॉलेट कनेक्ट करें!",
-    tSwitchPoly: "Polygon पर स्विच करें!",
-    tInstall: "वॉलेट नहीं मिला। यह पेज अपने वॉलेट के ब्राउज़र में खोलें।",
-    tApproving: "1/2 — Approve हो रहा है…",
-    tStaking: "2/2 — स्टेक हो रहा है…",
-    tStakeOk: "स्टेक सफल!",
-    tStakeFail: "स्टेक विफल",
-    tUnstakeReq: "अनस्टेक अनुरोध — कूलडाउन शुरू!",
-    tUnstakeOk: "अनस्टेक — टोकन वापस!",
-    tCancelled: "अनस्टेक रद्द",
-    tClaimed: "इनाम क्लेम हुआ!",
-    tClaimFail: "क्लेम विफल",
-    tConnected: "वॉलेट कनेक्ट!",
-    tConnFail: "कनेक्शन विफल",
-    tCopied: "रेफरल लिंक कॉपी हुआ!",
-    tFailed: "विफल",
-    chatTitle: "संदेश",
-    chatSub: "Polygon पर वॉलेट-टू-वॉलेट चैट।",
-    recipient: "प्राप्तकर्ता पता",
-    typeMsg: "संदेश लिखें…",
-    send: "भेजें",
-    noMsgs: "अभी कोई संदेश नहीं। बातचीत शुरू करें!",
-    you: "आप",
-    inbox: "इनबॉक्स",
-    feeNote: "प्रति संदेश थोड़ा नेटवर्क शुल्क लग सकता है।",
-    tSent: "संदेश भेजा गया!",
-    tBadAddr: "सही प्राप्तकर्ता पता डालें!",
-    tEmptyMsg: "पहले संदेश लिखें!",
-    loadingMsgs: "संदेश लोड हो रहे हैं…",
-  },
-  zh: {
-    lbl: "中文",
-    connect: "连接",
-    connectWallet: "连接钱包",
-    switchNet: "切换网络",
-    dashboard: "首页",
-    staking: "质押",
-    referral: "推荐",
-    swap: "兑换",
-    messenger: "聊天",
-    osgBalance: "OSG 余额",
-    yourStaked: "已质押",
-    pendingReward: "待领奖励",
-    poolStaked: "质押池总量",
-    currentlyLocked: "当前锁定",
-    claimable: "可领取",
-    allUsers: "所有用户",
-    poolEmission: "池与释放",
-    activeStakers: "活跃质押者",
-    dailyEmission: "每日释放",
-    yourEarned: "累计收益",
-    yourShare: "我的占比",
-    halving: "减半 #",
-    rewardDist: "已分配奖励 · 旧池",
-    verified: "已验证合约",
-    amtStake: "质押金额",
-    balance: "余额",
-    referrerOpt: "推荐人（仅首次质押）",
-    twoStep: "质押分两步：先授权代币，再质押。奖励每日从释放中获得。",
-    addToStake: "追加质押",
-    stakeBtn: "质押",
-    unstakeTab: "解押",
-    claimTab: "领取",
-    currentlyStaked: "当前质押",
-    reqUnstakeInfo: "解押需先发送请求 → 冷却期后可提取代币。",
-    requestUnstake: "申请解押",
-    cooldownDone: "冷却完成 — 现在可提取！",
-    cooldownWait: "冷却中 — 请稍候。",
-    withdrawNow: "立即提取",
-    cancel: "取消",
-    claimableReward: "可领取奖励",
-    thisChunk: "OSG（本期）",
-    totalPending: "待领总额",
-    claimReward: "领取奖励",
-    refEarned: "推荐收益",
-    totalRefs: "推荐总数",
-    pendingRef: "待领推荐",
-    teamBonus: "团队奖励",
-    osgTotal: "OSG 总计",
-    directTeam: "直推 + 团队",
-    yourRefLink: "你的推荐链接",
-    copy: "复制",
-    shareLink: "分享此链接。打开它的人可在质押页面加入你的团队 — 先绑定，再质押。",
-    upline: "你的上线（5级）",
-    empty: "— 空 —",
-    yourReferrer: "你的推荐人",
-    noReferrer: "未设置推荐人",
-    swapTitle: "POL → OSG 兑换",
-    swapDesc: "流动性池尚未上线。添加后，应用内兑换将在此处提供。",
-    swapMeanwhile: "在此期间，你可在 QuickSwap 直接兑换。",
-    openQuickswap: "打开 QuickSwap",
-    comingSoon: "即将推出",
-    msgTitle: "OSG 通讯",
-    targetLaunch: "预计上线：2026 Q3",
-    connectSee: "连接钱包以查看真实数据",
-    tEnterAmt: "请输入金额！",
-    tConnFirst: "请先连接钱包！",
-    tSwitchPoly: "请切换到 Polygon！",
-    tInstall: "未找到钱包。请在钱包的浏览器中打开此页面。",
-    tApproving: "1/2 — 授权中…",
-    tStaking: "2/2 — 质押中…",
-    tStakeOk: "质押成功！",
-    tStakeFail: "质押失败",
-    tUnstakeReq: "已申请解押 — 冷却开始！",
-    tUnstakeOk: "已解押 — 代币已返还！",
-    tCancelled: "解押已取消",
-    tClaimed: "奖励已领取！",
-    tClaimFail: "领取失败",
-    tConnected: "钱包已连接！",
-    tConnFail: "连接失败",
-    tCopied: "推荐链接已复制！",
-    tFailed: "失败",
-    chatTitle: "消息",
-    chatSub: "Polygon 上的钱包间聊天。",
-    recipient: "接收方地址",
-    typeMsg: "输入消息…",
-    send: "发送",
-    noMsgs: "还没有消息。开始对话吧！",
-    you: "你",
-    inbox: "收件箱",
-    feeNote: "每条消息可能收取少量网络费用。",
-    tSent: "消息已发送！",
-    tBadAddr: "请输入有效的接收方地址！",
-    tEmptyMsg: "请先输入消息！",
-    loadingMsgs: "正在加载消息…",
-  },
-  mr: {
-    lbl: "मरा",
-    connect: "कनेक्ट",
-    connectWallet: "वॉलेट कनेक्ट करा",
-    switchNet: "नेटवर्क बदला",
-    dashboard: "होम",
-    staking: "स्टेक",
-    referral: "रेफरल",
-    swap: "स्वॅप",
-    messenger: "चॅट",
-    osgBalance: "OSG बॅलन्स",
-    yourStaked: "तुमचा स्टेक",
-    pendingReward: "प्रलंबित बक्षीस",
-    poolStaked: "पूल एकूण स्टेक",
-    currentlyLocked: "सध्या लॉक",
-    claimable: "क्लेम करण्यायोग्य",
-    allUsers: "सर्व यूझर",
-    poolEmission: "पूल आणि एमिशन",
-    activeStakers: "सक्रिय स्टेकर",
-    dailyEmission: "दैनिक एमिशन",
-    yourEarned: "तुमची एकूण कमाई",
-    yourShare: "तुमचा हिस्सा",
-    halving: "हाविंग #",
-    rewardDist: "बक्षीस वितरित · जुना पूल",
-    verified: "सत्यापित कॉन्ट्रॅक्ट",
-    amtStake: "स्टेक रक्कम",
-    balance: "बॅलन्स",
-    referrerOpt: "रेफरर (फक्त पहिली स्टेक)",
-    twoStep:
-      "स्टेकिंगचे दोन टप्पे: आधी टोकन Approve करा, मग Stake. बक्षीस रोज एमिशनमधून मिळते.",
-    addToStake: "स्टेकमध्ये जोडा",
-    stakeBtn: "स्टेक करा",
-    unstakeTab: "अनस्टेक",
-    claimTab: "क्लेम",
-    currentlyStaked: "सध्याचा स्टेक",
-    reqUnstakeInfo:
-      "अनस्टेकसाठी आधी Request पाठवा → कूलडाउननंतर टोकन काढता येतील.",
-    requestUnstake: "अनस्टेक विनंती",
-    cooldownDone: "कूलडाउन पूर्ण — आता काढू शकता!",
-    cooldownWait: "कूलडाउन चालू — कृपया थोडं थांबा.",
-    withdrawNow: "आता काढा",
-    cancel: "रद्द करा",
-    claimableReward: "क्लेम करण्यायोग्य बक्षीस",
-    thisChunk: "OSG (हा चंक)",
-    totalPending: "एकूण प्रलंबित",
-    claimReward: "बक्षीस क्लेम करा",
-    refEarned: "रेफरल कमाई",
-    totalRefs: "एकूण रेफरल",
-    pendingRef: "प्रलंबित रेफरल",
-    teamBonus: "टीम बोनस",
-    osgTotal: "OSG एकूण",
-    directTeam: "थेट + टीम",
-    yourRefLink: "तुमचा रेफरल लिंक",
-    copy: "कॉपी",
-    shareLink:
-      "हा लिंक शेअर करा. यातून येणारा Stake पानावर तुमच्या टीममध्ये जोडला जातो — आधी जोडणी, मग स्टेक.",
-    upline: "तुमची अपलाइन",
-    empty: "— रिकामे —",
-    yourReferrer: "तुमचा रेफरर",
-    noReferrer: "रेफरर सेट नाही",
-    swapTitle: "POL → OSG स्वॅप",
-    swapDesc:
-      "लिक्विडिटी पूल अजून लाइव्ह नाही. जोडल्यावर इन-अॅप स्वॅप इथेच मिळेल.",
-    swapMeanwhile: "तोवर तुम्ही QuickSwap वर थेट स्वॅप करू शकता.",
-    openQuickswap: "QuickSwap उघडा",
-    comingSoon: "लवकरच येत आहे",
-    msgTitle: "OSG मेसेंजर",
-    targetLaunch: "लक्ष्य लॉन्च: Q3 2026",
-    connectSee: "खरा डेटा पाहण्यासाठी वॉलेट कनेक्ट करा",
-    tEnterAmt: "रक्कम टाका!",
-    tConnFirst: "आधी वॉलेट कनेक्ट करा!",
-    tSwitchPoly: "Polygon वर स्विच करा!",
-    tInstall: "वॉलेट सापडलं नाही. हे पान तुमच्या वॉलेटच्या ब्राउझरमध्ये उघडा.",
-    tApproving: "1/2 — Approve होत आहे…",
-    tStaking: "2/2 — स्टेक होत आहे…",
-    tStakeOk: "स्टेक यशस्वी!",
-    tStakeFail: "स्टेक अयशस्वी",
-    tUnstakeReq: "अनस्टेक विनंती — कूलडाउन सुरू!",
-    tUnstakeOk: "अनस्टेक — टोकन परत!",
-    tCancelled: "अनस्टेक रद्द",
-    tClaimed: "बक्षीस क्लेम झाले!",
-    tClaimFail: "क्लेम अयशस्वी",
-    tConnected: "वॉलेट कनेक्ट!",
-    tConnFail: "कनेक्शन अयशस्वी",
-    tCopied: "रेफरल लिंक कॉपी झाला!",
-    tFailed: "अयशस्वी",
-    chatTitle: "संदेश",
-    chatSub: "Polygon वर वॉलेट-टू-वॉलेट चॅट.",
-    recipient: "प्राप्तकर्ता पत्ता",
-    typeMsg: "संदेश लिहा…",
-    send: "पाठवा",
-    noMsgs: "अजून संदेश नाहीत. संवाद सुरू करा!",
-    you: "तुम्ही",
-    inbox: "इनबॉक्स",
-    feeNote: "प्रत्येक संदेशासाठी थोडं नेटवर्क शुल्क लागू शकतं.",
-    tSent: "संदेश पाठवला!",
-    tBadAddr: "वैध प्राप्तकर्ता पत्ता टाका!",
-    tEmptyMsg: "आधी संदेश लिहा!",
-    loadingMsgs: "संदेश लोड होत आहेत…",
-  },
-  es: {
-    lbl: "ES",
-    connect: "Conectar",
-    connectWallet: "Conectar billetera",
-    switchNet: "Cambiar red",
-    dashboard: "Inicio",
-    staking: "Staking",
-    referral: "Referido",
-    swap: "Cambiar",
-    messenger: "Chat",
-    osgBalance: "Saldo OSG",
-    yourStaked: "En staking",
-    pendingReward: "Recompensa pendiente",
-    poolStaked: "Total del pool",
-    currentlyLocked: "Bloqueado actualmente",
-    claimable: "Reclamable",
-    allUsers: "Todos los usuarios",
-    poolEmission: "Pool y emisión",
-    activeStakers: "Stakers activos",
-    dailyEmission: "Emisión diaria",
-    yourEarned: "Total ganado",
-    yourShare: "Tu parte",
-    halving: "Halving #",
-    rewardDist: "Distribuida · pool antiguo",
-    verified: "Contratos verificados",
-    amtStake: "Cantidad a stakear",
-    balance: "Saldo",
-    referrerOpt: "Referidor (solo primer stake)",
-    twoStep:
-      "El staking tiene dos pasos: primero Aprobar el token, luego Stakear. Las recompensas se ganan a diario.",
-    addToStake: "Añadir al stake",
-    stakeBtn: "Stakear",
-    unstakeTab: "Retirar",
-    claimTab: "Reclamar",
-    currentlyStaked: "En staking",
-    reqUnstakeInfo:
-      "Para retirar, primero envía una Solicitud → los tokens se podrán retirar tras el enfriamiento.",
-    requestUnstake: "Solicitar retiro",
-    cooldownDone: "¡Enfriamiento completo — ya puedes retirar!",
-    cooldownWait: "Enfriamiento en curso — espera un poco más.",
-    withdrawNow: "Retirar ahora",
-    cancel: "Cancelar",
-    claimableReward: "Recompensa reclamable",
-    thisChunk: "OSG (este tramo)",
-    totalPending: "Total pendiente",
-    claimReward: "Reclamar recompensa",
-    refEarned: "Ganado por referidos",
-    totalRefs: "Total referidos",
-    pendingRef: "Referido pendiente",
-    teamBonus: "Bono de equipo",
-    osgTotal: "OSG total",
-    directTeam: "Directo + equipo",
-    yourRefLink: "Tu enlace de referido",
-    copy: "Copiar",
-    shareLink:
-      "Comparte este enlace. Quien lo abra se une a tu equipo desde la página Stake — primero se vincula, luego hace staking.",
-    upline: "Tu línea ascendente",
-    empty: "— vacío —",
-    yourReferrer: "Tu referidor",
-    noReferrer: "Sin referidor",
-    swapTitle: "Cambiar POL → OSG",
-    swapDesc:
-      "El pool de liquidez aún no está activo. Cuando se añada, el cambio in-app estará aquí.",
-    swapMeanwhile:
-      "Mientras tanto, puedes cambiar directamente en QuickSwap abajo.",
-    openQuickswap: "Abrir QuickSwap",
-    comingSoon: "Próximamente",
-    msgTitle: "OSG MENSAJERO",
-    targetLaunch: "Lanzamiento previsto: Q3 2026",
-    connectSee: "Conecta tu billetera para ver datos reales",
-    tEnterAmt: "¡Ingresa una cantidad!",
-    tConnFirst: "¡Conecta la billetera primero!",
-    tSwitchPoly: "¡Cambia a Polygon!",
-    tInstall: "No se encontró una billetera. Abre esta página en el navegador de tu billetera.",
-    tApproving: "1/2 — Aprobando…",
-    tStaking: "2/2 — Stakeando…",
-    tStakeOk: "¡Stake exitoso!",
-    tStakeFail: "Stake fallido",
-    tUnstakeReq: "Retiro solicitado — ¡enfriamiento iniciado!",
-    tUnstakeOk: "Retirado — ¡tokens devueltos!",
-    tCancelled: "Retiro cancelado",
-    tClaimed: "¡Recompensa reclamada!",
-    tClaimFail: "Reclamo fallido",
-    tConnected: "¡Billetera conectada!",
-    tConnFail: "Conexión fallida",
-    tCopied: "¡Enlace de referido copiado!",
-    tFailed: "Fallido",
-    chatTitle: "Mensajes",
-    chatSub: "Chat de billetera a billetera en Polygon.",
-    recipient: "Dirección del destinatario",
-    typeMsg: "Escribe un mensaje…",
-    send: "Enviar",
-    noMsgs: "Aún no hay mensajes. ¡Inicia la conversación!",
-    you: "Tú",
-    inbox: "Bandeja",
-    feeNote: "Puede aplicarse una pequeña tarifa de red por mensaje.",
-    tSent: "¡Mensaje enviado!",
-    tBadAddr: "¡Ingresa una dirección de destinatario válida!",
-    tEmptyMsg: "¡Escribe un mensaje primero!",
-    loadingMsgs: "Cargando mensajes…",
-  },
 };
-const LANGS = [
-  { id: "en", fl: "🇬🇧", name: "English" },
-  { id: "hi", fl: "🇮🇳", name: "हिंदी" },
-  { id: "zh", fl: "🇨🇳", name: "中文" },
-  { id: "mr", fl: "🇮🇳", name: "मराठी" },
-  { id: "es", fl: "🇪🇸", name: "Español" },
-];
 
 // ── theme tokens ─────────────────────────────────────────
 const C = {
@@ -2431,7 +2022,7 @@ function TeamJoin({ wallet, refParam, ensureReady, showToast, openTeam }) {
   // Why the button is shut, shown on the button itself.
   const shutText = reg.ok ? "" : upline.failed ? "Checking…" : reg.reason ? "Can't join yet" : "Checking…";
 
-  if (joined && !flash && newHomeOn())
+  if (joined && !flash)
     return (
       <div className="nh-team">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" /></svg>
@@ -3075,8 +2666,7 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
 
   return (
     <div className="page stag">
-      {newHomeOn() ? (
-        <>
+      <>
           <ChainHero stakes={stakes} getReadProvider={getReadProvider} paused={welcome} plain={<EmissionHero />} />
           {wallet ? (
             <YourOsg
@@ -3092,13 +2682,9 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
             onOpen={function (view) { setTab(view || "makelp"); }}
           />
         </>
-      ) : (
-        <EmissionHero />
-      )}
       {/* MARKET HERO — balance + market */}
       {(function () {
         // Live POL price only; 0 means not loaded yet and shows "—".
-        var pol = typeof polUsd === "number" && polUsd > 0 ? polUsd : 0;
         return (
           <div
             style={{
@@ -3124,135 +2710,6 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                   ",transparent)",
               }}
             ></div>
-            {newHomeOn() ? null : (
-            <div
-              style={{
-                margin: "-18px -16px 0",
-                padding: "16px 16px 14px",
-                background:
-                  "radial-gradient(120% 90% at 50% 0%,var(--k-rgba_233_185_73_12, rgba(233,185,73,.12)) 0%,transparent 70%)",
-                borderBottom: "1px solid var(--k-rgba_233_185_73_2, rgba(233,185,73,.2))",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <img
-                  src={LOGO}
-                  alt="OSG"
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: "50%",
-                    flex: "none",
-                    boxShadow: "0 0 0 2px var(--k-rgba_233_185_73_2, rgba(233,185,73,.2))",
-                  }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontFamily: "'Bricolage Grotesque',sans-serif",
-                      fontWeight: 800,
-                      fontSize: 17,
-                      color: C.txt,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    OSG{" "}
-                    <span
-                      style={{
-                        fontFamily: "'Hanken Grotesk',sans-serif",
-                        fontWeight: 500,
-                        fontSize: 12,
-                        color: C.txt2,
-                      }}
-                    >
-                      OneX Smart Gold
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: C.txt3, marginTop: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    OSG / WPOL · QuickSwap V2
-                  </div>
-                </div>
-                <span
-                  style={{
-                    flex: "none",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: ".5px",
-                    color: mkt.live ? C.green : C.gold1,
-                    background: mkt.live
-                      ? "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))"
-                      : "var(--k-rgba_233_185_73_12, rgba(233,185,73,.12))",
-                    border:
-                      "1px solid " +
-                      (mkt.live ? "var(--k-rgba_70_208_138_35, rgba(70,208,138,.35))" : "var(--k-rgba_233_185_73_3, rgba(233,185,73,.3))"),
-                    padding: "4px 9px",
-                    borderRadius: 30,
-                  }}
-                >
-                  {mkt.live ? "● LIVE" : "PRE-MARKET"}
-                </span>
-              </div>
-              {/* 1 OSG = x POL = $y, one line, one size; shrinks to fit narrow phones */}
-              <div
-                ref={eqRef}
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  justifyContent: "space-between",
-                  gap: 6,
-                  marginTop: 16,
-                  fontFamily: "'Bricolage Grotesque',sans-serif",
-                  fontWeight: 800,
-                  fontSize: 27,
-                  letterSpacing: "-.8px",
-                  lineHeight: 1.1,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                }}
-              >
-                <span style={{ color: C.gold1 }}>1 OSG</span>
-                <span style={{ color: C.txt3, fontWeight: 600 }}>=</span>
-                <span style={{ color: C.txt }}>{priceTxt} POL</span>
-                <span style={{ color: C.txt3, fontWeight: 600 }}>=</span>
-                <span style={{ color: C.green }}>{usdTxt}</span>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  marginTop: 12,
-                }}
-              >
-                <span
-                  className="mono"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: _chCol,
-                    background: _chBg,
-                    border: "1px solid " + _chBd,
-                    borderRadius: 8,
-                    padding: "4px 9px",
-                  }}
-                >
-                  {_chTxt}
-                  <span style={{ fontFamily: "'Hanken Grotesk',sans-serif", fontSize: 11, fontWeight: 600, color: C.txt2 }}>
-                    24h
-                  </span>
-                </span>
-                <span style={{ fontSize: 12, color: C.txt2 }}>
-                  {pol > 0 ? "1 POL ≈ $" + pol.toFixed(4) : "POL price loading…"}
-                </span>
-              </div>
-            </div>
-            )}
             {halv && halv.nextIn > 0 && !halv.stopped
               ? (function () {
                   var s = Math.max(0, Math.floor((halv.nextAt - nowMs) / 1000));
@@ -3386,90 +2843,11 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
                 </div>
               </div>
             </div>
-            {newHomeOn() ? null : wallet ? (
-              <div style={Object.assign({}, homeTile, { marginTop: 6, padding: "9px 10px" })}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.txt2 }}>Your wallet</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 6 }}>
-                  <div>
-                    <div style={homeTileK}>OSG</div>
-                    <div className="mono" style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: toneNum(data.balance, "osg") }}>
-                      {isFinite(Number(data.balance)) ? fmt(data.balance) : "—"}
-                    </div>
-                    <div className="mono" style={{ fontSize: 11, color: C.txt2, marginTop: 2 }}>
-                      {priceUsdNow > 0 ? "≈ " + usdShort(Number(data.balance) * priceUsdNow) : "≈ $ —"}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={homeTileK}>POL</div>
-                    <div className="mono" style={{ fontSize: 15, fontWeight: 600, marginTop: 3, color: toneNum(data.polBalance, "info") }}>
-                      {isFinite(Number(data.polBalance)) ? fmt(data.polBalance) : "—"}
-                    </div>
-                    <div className="mono" style={{ fontSize: 11, color: C.txt2, marginTop: 2 }}>
-                      {pol > 0 ? "≈ " + usdShort(Number(data.polBalance) * pol) : "≈ $ —"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  marginTop: 6,
-                  border: "1px dashed " + C.line2,
-                  borderRadius: 12,
-                  padding: "10px 12px",
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.txt }}>Your wallet</div>
-                  <div style={{ fontSize: 11.5, color: C.txt2, marginTop: 2 }}>Connect to see your OSG and POL</div>
-                </div>
-                {onConnect ? (
-                  <button
-                    onClick={onConnect}
-                    style={{
-                      flex: "none",
-                      background: "transparent",
-                      color: C.gold1,
-                      border: "1px solid var(--k-rgba_233_185_73_35, rgba(233,185,73,.35))",
-                      borderRadius: 30,
-                      padding: "0 14px",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      whiteSpace: "nowrap",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Connect
-                  </button>
-                ) : null}
-              </div>
-            )}
-            {newHomeOn() ? null : makeLpOn(wallet) ? (
-              <MakeLpCard
-                key={wallet || "none"}
-                C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
-                onOpen={function (view) { setTab(view || "makelp"); }}
-              />
-            ) : (
-              <button
-                className="btn-gold"
-                onClick={function () {
-                  setTab("mining");
-                }}
-                style={{ marginTop: 12 }}
-              >
-                Start LP mining →
-              </button>
-            )}
           </div>
         );
       })()}
 
-      {newHomeOn() ? <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} openTeam={function () { setTab("referral"); window.scrollTo(0, 0); }} /> : null}
+      <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} openTeam={function () { setTab("referral"); window.scrollTo(0, 0); }} />
       {/* OneX Wallet for Android: one link to the official download page (the APK and its SHA-256 live only there). */}
       <div className="card" style={{ marginTop: 14, padding: "14px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -3490,83 +2868,8 @@ function Dashboard({ data, wallet, polUsd, holders, chg24, liqUsd, onConnect, t,
       </div>
 
       {/* compact Reward Secured */}
-      {!newHomeOn() && wallet && Number(data.storageReward) > 1 && (
-        <div
-          style={{
-            marginTop: 10,
-            background: "var(--k-rgba_70_208_138_06, rgba(70,208,138,.06))",
-            border: "1px solid var(--k-rgba_70_208_138_25, rgba(70,208,138,.25))",
-            borderRadius: 16,
-            padding: "13px 15px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 6,
-            }}
-          >
-            <span
-              style={{ fontSize: 11, color: C.txt2, letterSpacing: ".3px" }}
-            >
-              {t.rewardSafe || "Reward Secured"}
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                color: C.green,
-                background: "var(--k-rgba_70_208_138_12, rgba(70,208,138,.12))",
-                border: "1px solid var(--k-rgba_70_208_138_35, rgba(70,208,138,.35))",
-                padding: "3px 9px",
-                borderRadius: 99,
-                letterSpacing: ".4px",
-              }}
-            >
-              {t.safeTag || "SAFE"}
-            </span>
-          </div>
-          <div
-            className="mono"
-            style={{
-              fontSize: 22,
-              fontWeight: 700,
-              color: C.green,
-              letterSpacing: "-.5px",
-              lineHeight: 1,
-            }}
-          >
-            {fmt(data.storageReward, 2)}
-            <span
-              style={{
-                fontSize: 12,
-                color: C.txt2,
-                fontWeight: 600,
-                marginLeft: 5,
-              }}
-            >
-              OSG
-            </span>
-          </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: C.txt3,
-              marginTop: 6,
-              lineHeight: 1.4,
-            }}
-          >
-            ⓘ{" "}
-            {t.rewardSafeNote ||
-              "Safe & held on-chain. Up to 500 OSG/hr mints to your wallet — keep claiming, arrives in full."}
-          </div>
-        </div>
-      )}
 
       
-      {newHomeOn() ? null : <TeamJoin wallet={wallet} refParam={refParam} ensureReady={ensureReady} showToast={showToast} />}
     </div>
   );
 }
@@ -6874,24 +6177,6 @@ function Earn({ wallet, ensureReady, showToast }) {
                   </button>
                 </div>
 
-                {false && (
-                  <button
-                    className="btn-danger"
-                    style={{ marginTop: 8, fontSize: 12.5 }}
-                    disabled={busy["f" + r.id]}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          "Principal returns in full. Anything accrued but not yet taken is given up. Continue?",
-                        )
-                      )
-                        return;
-                      runTerm("forfeitAndWithdraw", r.id, "f" + r.id, "Withdrawing");
-                    }}
-                  >
-                    Forfeit and withdraw
-                  </button>
-                )}
               </div>
             );
           })}
@@ -7212,12 +6497,8 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
   const [lpBalance, setLpBalance] = useState("0");
   const [positions, setPositions] = useState([]);
   const [rankBps, setRankBps] = useState([0, 0, 0, 0, 0]);
-  const [osgIn, setOsgIn] = useState("");
   const [osgBal, setOsgBal] = useState(0);
   const [polBal, setPolBal] = useState(0);
-  const [agree, setAgree] = useState(false);
-  const [liqStep, setLiqStep] = useState(1);
-  const [busyLiq, setBusyLiq] = useState(false);
   const [pool, setPool] = useKept("lpPool", {
     osgPerLp: 0,
     polPerLp: 0,
@@ -7466,34 +6747,6 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
     : 0;
   const locked = lockUntil > nowSec;
 
-  async function doAddLiq() {
-    if (!wallet || busyLiq) return;
-    const amt = Number(osgIn);
-    if (!amt || amt <= 0) return;
-    setBusyLiq(true);
-    try {
-      const signer = await ensureReady();
-      if (!signer) {
-        setBusyLiq(false);
-        return;
-      }
-      const quote = await calculateRequiredPOL(signer.provider, String(osgIn));
-      if (liqStep === 1) {
-        await ensureOSGApproval(signer, quote.osgAmount);
-        setLiqStep(2);
-        showToast("OSG approved — now add liquidity", "ok");
-      } else {
-        await addLiquidityTx(signer, String(osgIn), quote.polAmount);
-        setLiqStep(3);
-        setOsgIn("");
-        showToast("Liquidity added — LP is in your wallet", "ok");
-        loadRead();
-      }
-    } catch (e) {
-      showToast(txErr(e, "Liquidity was not added"), "err");
-    }
-    setBusyLiq(false);
-  }
 
   async function doDeposit() {
     if (!amount || Number(amount) <= 0) {
@@ -7720,17 +6973,10 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
   const stakeBps = isTier ? liveBps || 0 : rateBps;
 
   // ---- add-liquidity preview, for the selected lock ----
-  const addLp = pool.osgRes > 0 ? (Number(osgIn) / pool.osgRes) * pool.lpSupply : 0;
   // 180 / 540 use the lpTiers lpWeight; if that read is missing, fall back
   // to the 365-day lpW so "Counted as" still shows the LP's value.
   const addW = isTier && tierLpW > 0 ? tierLpW : lpW;
-  const addCounted = addLp * addW;
   // 365 keeps dailyFor; 180 / 540 use the live tier rate, or null ("—").
-  const addPerDay = !isTier
-    ? dailyFor(addLp)
-    : liveBps != null
-      ? (addCounted * liveBps) / 10000
-      : null;
 
   // ---- every open position, both contracts ----
   const allPositions = positions
@@ -7964,8 +7210,7 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
       </div>
 
       {/* ---------- make LP: the same box as on the new Home ---------- */}
-      {newHomeOn() ? (
-        <>
+      <>
           <MakeLpCard
             key={wallet || "none"} fresh own={{ osg: osgBal, pol: polBal }}
             C={C} wallet={wallet} polUsd={polUsd} getReadProvider={getReadProvider} onConnect={onConnect}
@@ -7976,98 +7221,9 @@ function Mining({ wallet, polUsd, ensureReady, showToast, setTab, getReadProvide
             {calcBody(null)}
           </details>
         </>
-      ) : null}
       {/* ---------- LP calculator (same maths as Home) ---------- */}
-      {newHomeOn() ? null : <div id="miningCalc" style={heroCard}>
-        {shine}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: C.txt }}>LP Calculator</div>
-          <span style={{ fontSize: 11, color: C.txt3 }}>{lockDays + "-day lock"}</span>
-        </div>
-        {calcBody((osg) => {
-          setOsgIn(osg > 0 ? String(osg) : "");
-          const el = document.getElementById("addLiqCard");
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-        })}
-      </div>}
 
       <LegacyMining wallet={wallet} ensureReady={ensureReady} showToast={showToast} />{/* ---------- create LP ---------- */}
-      {newHomeOn() ? null : <div id="addLiqCard" style={heroCard}>
-        {shine}
-        <div className="sec">Add liquidity</div>
-        <div style={{ fontSize: 12.5, color: C.txt2, lineHeight: 1.6, marginTop: 8 }}>
-          Add OSG and POL together. The LP token lands in your wallet — you never
-          leave the app.
-        </div>
-
-        <div style={{ background: C.bg2 || "var(--k-0c0c12, #0c0c12)", border: "1px solid " + C.line, borderRadius: 14, padding: 14, marginTop: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.txt3 }}>
-            <span>OSG to add</span>
-            <span>Balance {osgBal.toFixed(2)}</span>
-          </div>
-          <input
-            value={osgIn}
-            onChange={(e) => setOsgIn(e.target.value.replace(/[^0-9.]/g, ""))}
-            placeholder="0.0"
-            inputMode="decimal"
-            style={{
-              width: "100%", background: "transparent", border: 0, outline: 0,
-              color: C.txt, fontFamily: "'JetBrains Mono',monospace",
-              fontSize: 24, fontWeight: 700, marginTop: 8, letterSpacing: "-.02em",
-            }}
-          />
-        </div>
-
-        {Number(osgIn) > 0 && pool.polPerOsg > 0 && (
-          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid " + C.line }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.txt2, padding: "5px 0" }}>
-              <span>POL needed</span>
-              <b style={{ color: C.blue, fontFamily: "'JetBrains Mono',monospace" }}>
-                {(Number(osgIn) * pool.polPerOsg).toFixed(2)}
-              </b>
-            </div>
-            {pool.osgPerLp > 0 && (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.txt2, padding: "5px 0" }}>
-                  <span>You receive</span>
-                  <b style={{ color: C.txt, fontFamily: "'JetBrains Mono',monospace" }}>
-                    {((Number(osgIn) / pool.osgRes) * pool.lpSupply).toFixed(2)} LP
-                  </b>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.txt2, padding: "5px 0" }}>
-                  <span>Counted as</span>
-                  <b style={{ color: toneNum(addCounted, "osg"), fontFamily: "'JetBrains Mono',monospace" }}>
-                    {addCounted.toFixed(0)} OSG
-                  </b>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.txt2, padding: "5px 0" }}>
-                  <span>Up to / day</span>
-                  <b style={{ color: toneNum(addPerDay != null ? addPerDay : "—", "good"), fontFamily: "'JetBrains Mono',monospace" }}>
-                    {addPerDay != null ? addPerDay.toFixed(addPerDay < 10 ? 3 : 2) + " OSG" : "—"}
-                  </b>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        <label style={{ display: "flex", gap: 9, alignItems: "flex-start", marginTop: 14, fontSize: 12, color: C.txt2, lineHeight: 1.5, cursor: "pointer" }}>
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 2 }} />
-          <span>I understand the value of my LP can go down as well as up.</span>
-        </label>
-
-        <button
-          className="btn-gold"
-          style={{ marginTop: 14 }}
-          disabled={busyLiq || !wallet || !agree || !(Number(osgIn) > 0)}
-          onClick={doAddLiq}
-        >
-          {busyLiq ? <span className="spin" /> : "Add liquidity"}
-        </button>
-        <div style={{ fontSize: 11.5, color: C.txt3, marginTop: 9, lineHeight: 1.55 }}>
-          Keep about 2 POL spare for gas. Slippage 1.5%; unused POL is refunded.
-        </div>
-      </div>}
 
       {/* ---------- stake LP ---------- */}
       <div style={heroCard}>
@@ -10659,7 +9815,6 @@ function FireworksCanvas({ trigger }) {
 }
 function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvider, askTick }) {
   // On a phone the button sits half behind the edge, clear of the buttons in the cards.
-  const edge = window.innerWidth < 560 ? -14 : 18;
   const [open, setOpen] = useState(false);
   // On the new Home it opens from the Menu, not from a button of its own.
   useEffect(function () { if (askTick) setOpen(true); }, [askTick]);
@@ -10686,60 +9841,6 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
         ? "basic"
         : "locked";
   const unlocked = tier !== "locked";
-  const [pos, setPos] = useState(null);
-  const dragInfo = useRef({
-    moved: false,
-    startX: 0,
-    startY: 0,
-    origX: 0,
-    origY: 0,
-  });
-  var getBtnPos = function () {
-    if (pos) return pos;
-    return { x: window.innerWidth - edge - 54, y: window.innerHeight - 96 - 54 };
-  };
-  var onBtnDown = function (e) {
-    if (e.target.setPointerCapture) {
-      try {
-        e.target.setPointerCapture(e.pointerId);
-      } catch (err) {}
-    }
-    var cur = getBtnPos();
-    dragInfo.current = {
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: cur.x,
-      origY: cur.y,
-    };
-  };
-  var onBtnMove = function (e) {
-    if (!dragInfo.current.startX && !dragInfo.current.startY) return;
-    var dx = e.clientX - dragInfo.current.startX;
-    var dy = e.clientY - dragInfo.current.startY;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) dragInfo.current.moved = true;
-    if (dragInfo.current.moved) {
-      var nx = Math.max(
-        6,
-        Math.min(window.innerWidth - 60, dragInfo.current.origX + dx),
-      );
-      var ny = Math.max(
-        6,
-        Math.min(window.innerHeight - 60, dragInfo.current.origY + dy),
-      );
-      setPos({ x: nx, y: ny });
-    }
-  };
-  var onBtnUp = function () {
-    if (!dragInfo.current.moved) setOpen(true);
-    dragInfo.current = {
-      moved: false,
-      startX: 0,
-      startY: 0,
-      origX: 0,
-      origY: 0,
-    };
-  };
 
   useEffect(
     function () {
@@ -11135,34 +10236,6 @@ function AIAssistant({ wallet, staked, liveData, holders, polUsd, getReadProvide
 
   return (
     <>
-      {newHomeOn() ? null : <div
-        className="ai-fab"
-        onPointerDown={onBtnDown}
-        onPointerMove={onBtnMove}
-        onPointerUp={onBtnUp}
-        style={{
-          position: "fixed",
-          left: pos ? pos.x : "auto",
-          top: pos ? pos.y : "auto",
-          right: pos ? "auto" : edge,
-          bottom: pos ? "auto" : 96,
-          width: 54,
-          height: 54,
-          borderRadius: "50%",
-          touchAction: "none",
-          background: "linear-gradient(135deg," + C.gold1 + "," + C.gold2 + ")",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 22,
-          color: "var(--k-1a1206, #1a1206)",
-          boxShadow: "0 6px 20px var(--k-rgba_233_185_73_45, rgba(233,185,73,.45))",
-          cursor: "pointer",
-          zIndex: 80,
-        }}
-      >
-        🤖
-      </div>}
 
       {open && (
         <div
@@ -12091,7 +11164,7 @@ export default function App() {
   const [unread, setUnread] = useState(0);
   useEffect(function () {
     setUnread(0);
-    if (!newHomeOn() || !wallet || tab === "messenger") return;
+    if (!wallet || tab === "messenger") return;
     var off = false;
     async function look() {
       var s = loadSession(wallet);
@@ -12108,7 +11181,7 @@ export default function App() {
   const [walletName, setWalletName] = useWalletName(wallet);
   const [welcome, setWelcome] = useState(() => welcomeStep());
   const [menuHint, setMenuHint] = useState(false);
-  useEffect(() => { if (newHomeOn() && !welcome && menuNews()) setMenuHint(true); }, [welcome]);
+  useEffect(() => { if (!welcome && menuNews()) setMenuHint(true); }, [welcome]);
   useEffect(() => {
     if (!wallet) { setMyRank(0); return; }
     var off = false;
@@ -12739,7 +11812,7 @@ export default function App() {
   return (
     <>
       <style>{STYLES}</style>
-      {newHomeOn() && <style>{NEW_HOME_CSS}</style>}
+      <style>{NEW_HOME_CSS}</style>
       {welcome ? (
         <Welcome
           wallet={wallet} getReadProvider={() => getReadProvider()}
@@ -13043,50 +12116,13 @@ export default function App() {
           </TabGuard>
         </main>
         {/* BOTTOM NAV */}
-        {!chatFullscreen && newHomeOn() && (
-          <RoundMenu
+        {!chatFullscreen && <RoundMenu
             items={navItems.concat([["ask", <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500l1.700 5.300 5.300 1.700-5.300 1.700L12 18.500l-1.700-5.300L5 11.500l5.300-1.700z" /></svg>, "Ask"]])}
             unread={unread} tab={tab} hint={menuHint} onTab={function (id) { if (id === "ask") setAskTick(function (n) { return n + 1; }); else setTab(id); }}
-          />
-        )}
-        {!chatFullscreen && !newHomeOn() && (
-          <nav className="nav">
-            {navItems.map(([id, icon, label, isNew]) => (
-              <button
-                key={id}
-                className={tab === id ? "on" : ""}
-                style={{ position: "relative" }}
-                onClick={() => setTab(id)}
-              >
-                {icon}
-                <span>{label}</span>
-                {isNew && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: -2,
-                      right: -1,
-                      fontSize: 7,
-                      letterSpacing: ".07em",
-                      fontWeight: 700,
-                      color: C.green,
-                      background: "rgba(70,208,138,.13)",
-                      border: "1px solid rgba(70,208,138,.45)",
-                      padding: "1px 4px",
-                      borderRadius: 999,
-                      lineHeight: 1.4,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    NEW
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-        )}{" "}
+          />}
+        {" "}
         {/* Hidden, not removed, on the LP screens and in Chat: the button covered their figures and buttons. */}
-        <div style={{ display: newHomeOn() ? "contents" : tab === "messenger" || tab === "makelp" || tab === "lpout" || tab === "lpstake" ? "none" : "contents" }}>
+        <div style={{ display: "contents" }}>
           <AIAssistant
             askTick={askTick}
             wallet={wallet}
@@ -13099,7 +12135,7 @@ export default function App() {
         </div>
       </div>
       {toast && (
-        <div className={"toast" + (chatFullscreen && newHomeOn() ? " up" : "")} role="status" aria-live="polite" onClick={closeToast} title="Tap to close">
+        <div className={"toast" + (chatFullscreen ? " up" : "")} role="status" aria-live="polite" onClick={closeToast} title="Tap to close">
           {toast}
           <span className="toast-x" aria-hidden="true">
             ×
